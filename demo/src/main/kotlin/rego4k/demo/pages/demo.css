@@ -153,10 +153,26 @@ body.window main { flex: 1; min-height: 0; }
 .decisions .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: var(--space-2) 0 0; font-size: var(--text-sm); }
 .decisions .hint, .decisions .time { color: var(--color-muted); }
 .decisions #decision h2 { margin-left: 0; }
-.decisions #decision code { font: var(--text-xs) var(--font-mono); }
+.decisions #decision code { font: var(--text-xs) var(--font-mono); overflow-wrap: anywhere; }
 .decisions #decision .status { font-weight: var(--weight-bold); }
 .decisions #decision pre { font: var(--weight-body) var(--text-xs)/var(--leading-code) var(--font-mono); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); overflow: auto; margin: var(--space-1) 0 var(--space-3); }
 .decisions .text-error { color: var(--color-error); }
+
+/* The verification of the signed decision: the result, the facts in two columns, a mark for each digest, the files
+   to download and the command of cosign. The command keeps its lines, and scrolls sideways on a narrow screen. */
+.decisions .verification { margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+.decisions .verification h3 { font-size: var(--text-sm); margin: var(--space-3) 0 var(--space-1); }
+.decisions .verification p { margin: var(--space-2) 0; }
+.decisions .verified { color: var(--color-accent); font-weight: var(--weight-bold); }
+.decisions .verification .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0; }
+.decisions .verification dt { color: var(--color-muted); }
+.decisions .verification dd { margin: 0; overflow-wrap: anywhere; }
+.decisions .verification ul { list-style: none; padding: 0; margin: var(--space-2) 0; }
+.decisions .digests li::before { content: "\2713  "; color: var(--color-accent); font-weight: var(--weight-bold); }
+.decisions .digests li.mismatch::before { content: "\2717  "; color: var(--color-error); }
+.decisions .downloads { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.decisions .downloads a { color: var(--color-accent); font-family: var(--font-mono); font-size: var(--text-xs); }
+.decisions #decision pre.command { white-space: pre; }
 
 /* The fields that make a new bundle on the page of the policies, and a new example on the page of the decisions. */
 .page #bundles input, .decisions .new-example input { font: inherit; padding: var(--space-2) var(--space-3); border: var(--line) solid var(--color-border); background: var(--color-surface); color: var(--color-text); }

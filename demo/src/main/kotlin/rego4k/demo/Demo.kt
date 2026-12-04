@@ -23,15 +23,13 @@ import rego4k.demo.limits.DemoLimits
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
+import rego4k.demo.verifications.DemoKeys
 import rego4k.server.DecisionServer
 import rego4k.server.debugger.DebuggerModule
 import rego4k.server.docs.ApiDocs
 import rego4k.server.opa.OpaApi
 import rego4k.server.shaking.TreeShaking
 import rego4k.server.signing.SignedDecisions
-import rego4k.signing.algorithms.SignatureAlgorithm
-import rego4k.signing.signer.SigningKey
-import rego4k.signing.verifier.Key
 import rego4k.signing.verifier.Principal
 
 /**
@@ -55,7 +53,7 @@ import rego4k.signing.verifier.Principal
  * Each request goes through the [limits] first, and the debugger takes at most [DemoLimits.EDITOR].
  *
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
- * tests of `rego4k-signing-verifier`, in `keys/`: it is not a secret.
+ * tests of `rego4k-signing-verifier` (see [DemoKeys]): it is not a secret.
  */
 class Demo(
     directory: DemoDirectory = DemoBundles.BUILT_IN,
@@ -72,7 +70,7 @@ class Demo(
         listOf(
             ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME),
             OpaApi.module(bundles),
-            SignedDecisions.module(bundles, SigningKey("rego4k-demo", Key(key("demo.key"), SignatureAlgorithm.ES256), key("demo-chain.pem"))),
+            SignedDecisions.module(bundles, DemoKeys.signingKey),
             // The debugger can save only to a writable directory. With the built-in bundles, it changes the files only on
             // the page, and it has no Save and no note.
             DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR),
@@ -94,6 +92,3 @@ class Demo(
 
 /** The principal of each request to the demo, which authenticates nobody. */
 private val VISITOR = Principal("rego4k-demo", "visitor")
-
-/** The text of the key file [name] in `keys/`, next to this file. */
-private fun key(name: String) = DemoFiles.file("keys/$name").readText()

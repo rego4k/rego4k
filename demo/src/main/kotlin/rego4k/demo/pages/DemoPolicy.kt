@@ -34,6 +34,9 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     /** The URL of the page of the decisions with the input of the [example], for example `/policies/kubernetes/decisions?example=compliant-pod`. */
     fun decisionsUrl(example: SourceFile): String = "$decisionsPath?example=${encode(example.exampleName)}"
 
+    /** The path of the action that verifies the signed decision of the page of the decisions. */
+    val verifyPath: String get() = "$decisionsPath/verify"
+
     /** The path of the action that saves the input of the page of the decisions as a new example. */
     val newExamplePath: String get() = "$decisionsPath/examples"
 

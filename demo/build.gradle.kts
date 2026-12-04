@@ -142,6 +142,7 @@ tasks.named<JavaExec>("run") {
 dependencies {
     implementation(project(":server-policies"))
     implementation(project(":server-signing"))
+    implementation(project(":signing-verifier"))
     implementation(project(":server-debugger"))
     implementation(project(":server-shaking"))
     implementation(project(":server-docs"))

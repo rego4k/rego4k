@@ -30,6 +30,20 @@ of `POST /bundles/default/v1/data/httpapi/authz/decision`: `{"allow": true, "rol
 is the signed decision: the in-toto statement that the server signed, with the output, the hashes of the input and
 the bundle, and the principal `visitor`. Change the input, for example the user to `bob`, and decide again.
 
+Click **Verify** below the signed decision. The page verifies the DSSE envelope with `rego4k-signing-verifier`
+(`DemoKeys`): the signature, and the certificate chain to the root certificate in `keys/demo-root.pem`. It shows the
+key ID, the certificate, the principal and the timestamp. It also compares the digests of the statement with the input
+on the page, the data of the bundle and the bundle that the server hosts. If you change the input after **Decide**,
+the input digest does not match. The page also gives the envelope, the canonical input and the public key as files, and
+the command of cosign v2 that verifies them:
+
+```sh
+cosign verify-blob-attestation --key demo.pub --signature decision.json \
+  --type https://rego4k.dev/decision/v1 --insecure-ignore-tlog=true input.json
+```
+
+The page keeps the envelope in the Datastar signal `envelope`, so the server keeps no state.
+
 Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
 `decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step. The panel on
 the left has two tabs: **Bundles** loads another bundle, and **Files** chooses a file of the bundle. The arrow at the

@@ -15,6 +15,7 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import rego4k.debugger.colours.jsonSpans
 import rego4k.debugger.components.spans
+import rego4k.debugger.models.Action
 import rego4k.debugger.models.EditorText
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
@@ -33,13 +34,18 @@ internal class Decisions(private val server: HttpHandler) {
     /** The calls of the decision of the [policy] with the JSON text [input] as the input. An empty text is no input. */
     fun of(policy: DemoPolicy, input: String): List<Call> {
         val body = if (input.isBlank()) "{}" else """{"input": $input}"""
-        return listOf(call("result", "The decision", policy.dataPath, body), call("signed", "The signed decision", policy.signedPath, body))
+        return listOf(call("result", "The decision", policy.dataPath, body), call(SIGNED, "The signed decision", policy.signedPath, body))
     }
 
     private fun call(id: String, title: String, path: String, body: String): Call {
         val start = System.nanoTime()
         val response = server(Request(POST, path).body(body))
         return Call(id, title, path, response, Duration.ofNanos(System.nanoTime() - start))
+    }
+
+    companion object {
+        /** The id of the call of the signed decision. */
+        const val SIGNED = "signed"
     }
 
     /**
@@ -73,11 +79,12 @@ internal class Decisions(private val server: HttpHandler) {
 }
 
 /**
- * The element `decision`: the [calls] of the decision of the [input]. If the input is not JSON, the element shows its
+ * The element `decision`: the [calls] of the decision of the [input] for the [policy]. Below a signed decision, the
+ * element `verification` verifies it (see [verification]). If the input is not JSON, the element shows its
  * errors, because the page does not call the server. If there are no calls, it tells how to ask for the decision.
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decision(input: EditorText, calls: List<Decisions.Call>) {
+internal fun FlowContent.decision(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>) {
     section {
         id = "decision"
         when {
@@ -100,6 +107,8 @@ internal fun FlowContent.decision(input: EditorText, calls: List<Decisions.Call>
                 id = call.id
                 spans(jsonSpans(call.text))
             }
+            if (call.id == Decisions.SIGNED && call.response.status == OK) verification(Action(policy.verifyPath), null)
         }
     }
 }
+

@@ -35,10 +35,10 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * The page of the decisions of the [policy] with the [input]. The element `main` holds the signal `input`, around the
- * element `decisions` that the actions patch.
+ * element `decisions` that the actions patch, and the signal `envelope` of the signed decision.
  */
 internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
-    attributes["data-signals"] = inputSignal(input.text)
+    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{")
     decisions(policy, input, emptyList(), null)
 }
 
@@ -81,7 +81,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
                 span("hint") { +DECIDE_KEY.label }
             }
         }
-        decision(input, calls)
+        decision(policy, input, calls)
     }
 }
 

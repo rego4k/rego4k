@@ -37,6 +37,9 @@ import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.directories.BundleDirectory
 import rego4k.demo.directories.DemoDirectory
 import rego4k.demo.directories.DirectoryException
+import rego4k.demo.verifications.DemoKeys
+import rego4k.demo.verifications.Verification
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.optins.Rego4kVolatile
@@ -58,6 +61,10 @@ import rego4k.values.Str
  *   of the first example if there is no parameter `example`.
  * - `POST /policies/{name}/decisions`: ask the decision server for the decision of the input in the signals. The
  *   response replaces the element `decision`. If the input is not JSON, the page does not call the server.
+ *   The response also patches the signal `envelope` with the DSSE envelope of the signed decision, or "" if the server
+ *   did not sign it.
+ * - `POST /policies/{name}/decisions/verify`: verify the envelope in the signal `envelope` (see [Verification]), and
+ *   compare its digests with the input in the signals. The response replaces the element `verification`.
  * - `POST /policies/{name}/decisions/examples`: save the input in the signals as a new example with the name in the
  *   signal `newExample`. The response replaces the element `decisions`.
  * - `POST /policies/{name}/decisions/examples/{example}`: copy the example into the signal `input`. The response
@@ -66,7 +73,7 @@ import rego4k.values.Str
  *   The editor sends this action to a path relative to the page of the decisions.
  */
 @OptIn(Rego4kVolatile::class)
-class PolicyPages(private val directory: DemoDirectory, private val catalog: DemoCatalog, bundles: HostedBundles, server: HttpHandler) {
+class PolicyPages(private val directory: DemoDirectory, private val catalog: DemoCatalog, private val bundles: HostedBundles, server: HttpHandler) {
     private val calls = Decisions(server)
     private val colours = Colours(bundles.rego)
 
@@ -103,8 +110,25 @@ class PolicyPages(private val directory: DemoDirectory, private val catalog: Dem
             val input = input(signal(request, Field.INPUT.signal))
             when {
                 policy == null -> notFound
-                input.errors.isNotEmpty() -> patch { decision(input, emptyList()) }
-                else -> patch { decision(input, calls.of(policy, input.text)) }
+                input.errors.isNotEmpty() -> patch(envelopeSignal("")) { decision(policy, input, emptyList()) }
+                else -> {
+                    val calls = calls.of(policy, input.text)
+                    val signed = calls.firstOrNull { it.id == Decisions.SIGNED && it.response.status == OK }
+                    patch(envelopeSignal(signed?.response?.bodyString().orEmpty())) { decision(policy, input, calls) }
+                }
+            }
+        },
+        "/policies/{name}/decisions/verify" bind POST to { request ->
+            val policy = policy(request.path("name")!!)
+            val envelope = signal(request, ENVELOPE)
+            val input = input(signal(request, Field.INPUT.signal))
+            val value = if (input.errors.isEmpty() && input.text.isNotBlank()) JsonReader.parse(input.text) else null
+            when {
+                policy == null -> notFound
+                value == null -> patch { verification(Action(policy.verifyPath), null, "The input on this page is not JSON, so the page cannot compare its digest.") }
+                else -> patch {
+                    verification(Action(policy.verifyPath), Verification.of(envelope, value, bundles.policy(BundleName(policy.name)), DemoKeys.verifier, DemoKeys.trust))
+                }
             }
         },
         "/policies/{name}/decisions/examples" bind POST to { request ->
@@ -199,3 +223,9 @@ private val EXAMPLE_NAME = Regex("[a-z0-9][a-z0-9-]{0,63}")
 
 /** The JSON of the signals with the input [text], as `data-signals` and a patch of the signals give them. */
 internal fun inputSignal(text: String): String = JsonWriter.write(Obj.of(Field.INPUT.signal to Str(text)), escapeHtml = false).toString()
+
+/** The JSON of the signals with the [envelope] of the signed decision, as `data-signals` and a patch of the signals give them. */
+internal fun envelopeSignal(envelope: String): String = JsonWriter.write(Obj.of(ENVELOPE to Str(envelope)), escapeHtml = false).toString()
+
+/** The signal of the DSSE envelope of the last signed decision on the page of the decisions, or "" if there is none. */
+internal const val ENVELOPE = "envelope"

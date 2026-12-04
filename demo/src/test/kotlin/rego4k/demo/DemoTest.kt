@@ -19,7 +19,9 @@ import rego4k.encodings.JsonReader
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
+import rego4k.signing.encodings.CanonicalJson
 import java.io.File
+import java.util.Base64
 import java.net.URI
 
 /** The pages of the demo in the Datastar web driver: a user browses the policies, chooses examples and opens the debugger. */
@@ -187,6 +189,58 @@ class DemoTest {
         assertTrue(text("signed").contains("\"entrypoint\": \"httpapi/authz/decision\"")) { text("signed") }
         assertTrue(text("signed").contains("\"subject\": \"visitor\"")) { text("signed") }
     }
+
+    @Test
+    fun `before Decide, the page has no Verify button, and Verify after Decide shows a valid decision with its digests`() {
+        driver.get("/policies/default")
+        driver.findElement(By.id("example-carol-deletes-a-user")).click()
+        driver.findElement(By.id("decide")).click()
+        assertTrue(driver.findElements(By.id("verify")).isEmpty())
+        driver.findElement(By.id("decide")).click()
+        assertTrue(text("verification").contains("Verify the envelope")) { text("verification") }
+        driver.findElement(By.id("verify")).click()
+        assertTrue(text("verification-result").startsWith("Valid:")) { text("verification-result") }
+        val facts = text("verification-facts")
+        assertTrue(facts.contains("rego4k-demo") && facts.contains("CN=leaf") && facts.contains("visitor (issuer rego4k-demo)")) { facts }
+        assertEquals(listOf("match", "match", "match"), driver.findElements(By.cssSelector("#digests li")).map { it.getAttribute("class") })
+    }
+
+    @Test
+    fun `Verify gives the files and the cosign command, and the input file is the canonical input that the subject digests`() {
+        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
+        driver.findElement(By.id("decide")).click()
+        driver.findElement(By.id("verify")).click()
+        assertEquals(COSIGN, text("cosign-command"))
+        val envelope = download("download-decision-json")
+        assertTrue(envelope.contains("\"payloadType\":\"application/vnd.in-toto+json\"")) { envelope }
+        val input = download("download-input-json")
+        assertEquals(JsonReader.parse(example("default", "carol-deletes-a-user")), JsonReader.parse(input))
+        assertEquals(CanonicalJson.write(JsonReader.parse(input)), input)
+        assertTrue(download("download-demo-pub").startsWith("-----BEGIN PUBLIC KEY-----"))
+    }
+
+    @Test
+    fun `after a change of the input, Verify tells that the input digest is not the digest of the input on the page`() {
+        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
+        driver.findElement(By.id("decide")).click()
+        type("""{"user": "bob", "method": "DELETE", "path": "/users/dave"}""")
+        driver.findElement(By.id("verify")).click()
+        assertTrue(text("verification-result").startsWith("Valid:"))
+        assertEquals(listOf("mismatch", "match", "match"), driver.findElements(By.cssSelector("#digests li")).map { it.getAttribute("class") })
+        type("")
+        driver.findElement(By.id("verify")).click()
+        assertEquals("The input on this page is not JSON, so the page cannot compare its digest.", text("verification-result"))
+    }
+
+    @Test
+    fun `an envelope that is not valid gives the reason`() {
+        val response = demo(Request(POST, "/policies/default/decisions/verify").header("Content-Type", "application/json").body("""{"input": "{}", "envelope": "{}"}"""))
+        assertTrue(response.bodyString().contains("Not valid: the envelope has no array signatures")) { response.bodyString() }
+    }
+
+    /** The text of the `data:` URL of the link with the [id]. */
+    private fun download(id: String) =
+        String(Base64.getDecoder().decode(driver.findElement(By.id(id)).getAttribute("href")!!.substringAfter(";base64,")))
 
     @Test
     fun `an edited input gives another decision`() {
@@ -361,5 +415,10 @@ class DemoTest {
         assertEquals(OK, response.status)
         assertEquals("""{"result":true}""", response.bodyString())
         assertEquals(NOT_FOUND, demo(Request(GET, "/policies/payroll")).status)
+    }
+
+    private companion object {
+        /** The command of cosign v2, with the flags of `doc/cosign_verify-blob-attestation.md` of cosign v2.5.3. */
+        val COSIGN = "cosign verify-blob-attestation --key demo.pub --signature decision.json \\\n  --type https://rego4k.dev/decision/v1 --insecure-ignore-tlog=true input.json"
     }
 }
