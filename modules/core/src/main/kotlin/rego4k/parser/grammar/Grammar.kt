@@ -16,6 +16,7 @@ import kotlin.reflect.KProperty
 import rego4k.ast.sources.Comment
 import rego4k.ast.sources.Location
 import rego4k.optins.Rego4kVolatile
+import rego4k.values.Str
 
 /**
  * One parse of one source text: the state of the parse, and the parsers of the grammar.
@@ -27,23 +28,30 @@ import rego4k.optins.Rego4kVolatile
  */
 @Rego4kVolatile class Grammar(val file: String, private val source: String) {
     /**
-     * The first token of OPA's scanner with a null character or a byte-order mark, and the errors of the scanner for it.
-     * A byte-order mark can start the source text. OPA's parser reads the token as an illegal token, after the errors.
+     * The first token of OPA's scanner with a null character, a byte-order mark or a byte that is not UTF-8, and the errors
+     * of the scanner for it. A byte-order mark can start the source text. OPA's parser reads the token as an illegal token,
+     * after the errors. A lone surrogate is a byte that is not UTF-8 (see `Str.escapedText`).
      */
     private val illegalToken: Pair<Int, List<String>>? = (0 until source.length)
-        .firstOrNull { source[it] == '\u0000' || (source[it] == '\uFEFF' && it > 0) }
+        .firstOrNull { scannerCharacterError(it) != null }
         ?.let { scannedToken(source, it) }
         ?.let { token ->
             // The scanner reads the characters after the first character of a token, and the character after the token.
             val read = (if (token.first == 0) 0 else token.first + 1)..minOf(token.last + 1, source.length - 1)
-            token.first to read.mapNotNull { i ->
-                when {
-                    source[i] == '\u0000' -> "illegal null character"
-                    source[i] == '\uFEFF' && i > 0 -> "illegal byte-order mark"
-                    else -> null
-                }
-            }
+            token.first to read.mapNotNull(::scannerCharacterError)
         }
+
+    /** The error of OPA's scanner when it reads the character at [i] of the source: an illegal character or byte. */
+    private fun scannerCharacterError(i: Int): String? {
+        val c = source[i]
+        return when {
+            c == '\u0000' -> "illegal null character"
+            c == '\uFEFF' && i > 0 -> "illegal byte-order mark"
+            c.isHighSurrogate() && source.getOrNull(i + 1)?.isLowSurrogate() != true -> "illegal utf-8 character"
+            c.isLowSurrogate() && source.getOrNull(i - 1)?.isHighSurrogate() != true -> "illegal utf-8 character"
+            else -> null
+        }
+    }
 
     /** The source text that the parsers read. No parser reads the first character of the [illegalToken]. */
     val src: String = illegalToken?.let { (start, _) -> source.replaceRange(start, start + 1, "\u0000") } ?: source
@@ -393,9 +401,9 @@ import rego4k.optins.Rego4kVolatile
      * As in OPA, the `^` is below the last character at or before [offset] that is not whitespace.
      */
     fun error(offset: Int, message: String): RegoException {
-        val bytes = source.toByteArray(Charsets.UTF_8)
+        val bytes = sourceBytes
         if (bytes.isEmpty()) return RegoException.parse(location(offset), message)
-        var at = minOf(source.substring(0, minOf(offset, source.length)).toByteArray(Charsets.UTF_8).size, bytes.size - 1)
+        var at = minOf(Str.ofEscapedText(source.substring(0, minOf(offset, source.length))).bytes().size, bytes.size - 1)
         while (at > 0 && isGoSpace(bytes[at])) at--
         var begin = at
         while (begin > 0 && !isNewline(bytes[begin])) begin--
@@ -403,8 +411,11 @@ import rego4k.optins.Rego4kVolatile
         var end = at
         while (end < bytes.size && !isNewline(bytes[end])) end++
         begin = minOf(begin, end)
-        return RegoException.parse(errorLocation(offset), message, ParserErrorDetail(String(bytes, begin, end - begin, Charsets.UTF_8), at - begin))
+        return RegoException.parse(errorLocation(offset), message, ParserErrorDetail(Str(bytes.copyOfRange(begin, end)).value, at - begin))
     }
+
+    /** The bytes of the source text, as OPA's parser reads them. Each lone surrogate is a byte that is not UTF-8. */
+    private val sourceBytes: ByteArray by lazy { Str.ofEscapedText(source).bytes() }
 
     /**
      * The location of an error at [offset]. As in OPA's scanner, the end of the source is in the column of the last character

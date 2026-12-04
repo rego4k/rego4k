@@ -303,3 +303,31 @@ cases:
   query: 'x := sprintf("%v", [["\u007f", "\u0080", "\u009f", "\u00a0", "\ufffe", "\ud83f\udffe", hex.decode("ff")]])'
   want_result:
   - x: "[\"\\x7f\", \"\\u0080\", \"\\u009f\", \"\\u00a0\", \"\\ufffe\", \"\\U0001fffe\", \"\\xff\"]"
+- note: "bytes/rego.parse_module reports a byte that is not UTF-8"
+  query: "rego.parse_module(\"p\", hex.decode(\"f0\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: p:1: rego_parse_error: illegal utf-8 character\n\t�\n\t^"
+- note: "bytes/rego.parse_module reports a byte that is not UTF-8 in a comment at the start of the comment"
+  query: "rego.parse_module(\"p\", concat(\"\", [\"package p\\n# a \", hex.decode(\"ff\"), \"\\nr := 1\\n\"]))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: p:2: rego_parse_error: illegal utf-8 character\n\t# a �\n\t^"
+- note: "bytes/rego.parse_module reports each byte of a short UTF-8 sequence in a string"
+  query: "rego.parse_module(\"p\", concat(\"\", [\"package p\\nr := \\\"a\", hex.decode(\"e282\"), \"b\\\"\\n\"]))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 4 errors occurred:\np:2: rego_parse_error: illegal utf-8 character\n\tr := \"a��b\"\n\t     ^\np:2: rego_parse_error: illegal utf-8 character\n\tr := \"a��b\"\n\t     ^\np:2: rego_parse_error: illegal token\n\tr := \"a��b\"\n\t     ^\np:2: rego_parse_error: illegal token\n\tr := \"a��b\"\n\t     ^"
+- note: "bytes/rego.parse_module reports only the first token with a byte that is not UTF-8"
+  query: "rego.parse_module(\"p\", concat(\"\", [\"package p\\nr := 1 \", hex.decode(\"ff\"), \"\\ns := \", hex.decode(\"fe\"), \"\\n\"]))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: p:2: rego_parse_error: illegal utf-8 character\n\tr := 1 �\n\t     ^"
+- note: "bytes/rego.parse_module shows the line of a byte that is not UTF-8 after a character of two bytes"
+  query: "rego.parse_module(\"p\", concat(\"\", [\"package p\\nr := \\\"é\\\" \", hex.decode(\"ff\"), \"\\n\"]))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: p:2: rego_parse_error: illegal utf-8 character\n\tr := \"é\" �\n\t        ^"
+- note: "bytes/rego.parse_module accepts the UTF-8 bytes of U+FFFD"
+  query: "x := rego.parse_module(\"p\", concat(\"\", [\"package p\\nr := \\\"\", hex.decode(\"efbfbd\"), \"\\\"\\n\"])).rules[0].head.value.value"
+  want_result: [{"x": "�"}]

@@ -808,6 +808,9 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     - `JsonWriter` writes the text, so a byte that is not UTF-8 becomes U+FFFD, as in OPA. `RegoText` writes it as
       `\xff`, as Go's `strconv.Quote` does. `sprintf` writes the bytes for `%s` and `%v`.
     - `yaml.unmarshal` and `yaml.is_valid` reject bytes that are not UTF-8, with the messages of libyaml.
+    - `rego.parse_module` gives the parser `Str.escapedText()`. In this text, each byte that is not UTF-8 is a lone
+      surrogate (U+DC80 to U+DCFF). The parser reports each lone surrogate as OPA's "illegal utf-8 character", in the
+      same way as a null character. `Str.ofEscapedText` gives the bytes of the line in the error again.
     - The regex builtins, `glob.match`, `uri.parse` (`GoUrl` reads bytes), `io.jwt.*`, `units.parse`, `sprintf` and
       `strings.render_template` keep or read the bytes, as OPA does. `JsonReader.unmarshal`, `parse` and
       `parseFirst` take a `Str`, so that a message shows a byte that is not UTF-8 as `'\xff'`.

@@ -15,7 +15,8 @@ object Rego {
         Builtin.Pure("rego.parse_module", Type.function("filename" to ScalarType.STRING, "rego" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Parses the input Rego string and returns an object representation of the AST.") { args ->
             // OPA reads the file name first. Its error for the module text also names operand 1.
             val filename = args.str(0)
-            val text = (args[1] as? Str)?.value ?: throw typeError(1, args[1], "string")
+            // The escaped text keeps each byte that is not UTF-8, so that the parser reports it, as OPA does.
+            val text = (args[1] as? Str)?.escapedText() ?: throw typeError(1, args[1], "string")
             val m = try {
                 Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(text, filename)
             } catch (e: RegoException) {

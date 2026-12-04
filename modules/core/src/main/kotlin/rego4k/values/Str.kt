@@ -69,6 +69,15 @@ class Str : Value {
         }
     }
 
+    /**
+     * The text of the string, with each byte that is not UTF-8 as the lone surrogate U+DC80 to U+DCFF, as Python's
+     * `surrogateescape` writes it. Thus the text keeps all the information of the bytes. The parser reads such text: it
+     * reports each lone surrogate as a byte that is not UTF-8, as OPA's scanner does. [ofEscapedText] gives the bytes again.
+     */
+    fun escapedText(): String = if (isValidUtf8) value else buildString(utf8.size) {
+        forEachRune(onRune = { appendCodePoint(it) }, onInvalidByte = { append((0xDC00 + it).toChar()) })
+    }
+
     /** Compares the bytes, as Go compares strings. */
     fun compareBytes(other: Str): Int = java.util.Arrays.compareUnsigned(utf8, other.utf8)
 
@@ -90,6 +99,25 @@ class Str : Value {
                     write(part.utf8)
                 }
             }.toByteArray())
+
+        /**
+         * The string of [text] from [escapedText]: each lone surrogate U+DC80 to U+DCFF is its low byte. Each other lone
+         * surrogate becomes U+FFFD.
+         */
+        fun ofEscapedText(text: String): Str {
+            if (text.none { it.isSurrogate() }) return Str(text)
+            val bytes = java.io.ByteArrayOutputStream(text.length)
+            var i = 0
+            while (i < text.length) {
+                val pair = text[i].isHighSurrogate() && text.getOrNull(i + 1)?.isLowSurrogate() == true
+                val end = i + if (pair) 2 else 1
+                val c = text[i]
+                if (!pair && c in '\uDC80'..'\uDCFF') bytes.write(c.code and 0xFF)
+                else bytes.write(withoutLoneSurrogates(text.substring(i, end)).toByteArray(Charsets.UTF_8))
+                i = end
+            }
+            return Str(bytes.toByteArray())
+        }
 
         /** [text] with U+FFFD for each lone surrogate. If [text] has no lone surrogate, the result is [text]. */
         private fun withoutLoneSurrogates(text: String): String {
