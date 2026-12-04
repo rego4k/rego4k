@@ -18,9 +18,9 @@ The task `screenshots` of the [demo](../../../demo/README.md) takes this screens
 
 The example has a policy with the rules `allow` and `deny`, a data file and an input. Press Ctrl+Enter to start. The
 status line then says `Paused at step 1: Enter query`. Press F11 a few times to step into the query, and watch the
-Bindings panel fill. Click the line number of `item.price > 100` to set a breakpoint, and press F8. The debugger runs
-to that line, and the Input panel marks `input.items[1].price` in blue: that is the value that the line reads. Click
-**Step back** to go back one step. The keys are the keys of IDE debuggers: F11 steps into, F10 steps over,
+locals fill in the section **Variables**. Click the line number of `item.price > 100` to set a breakpoint, and press F8.
+The debugger runs to that line. Press F11 twice: the tree of the input opens at `items[0].price` and marks it in blue,
+because that is the value that the line reads. Click **Step back** to go back one step. The keys are the keys of IDE debuggers: F11 steps into, F10 steps over,
 Shift+F11 steps out and F8 continues. Each key also has a button.
 
 To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`.
@@ -180,33 +180,49 @@ Debugger(rego, PlainButtons())
 
 The components cannot break the protocol of the page by mistake. An element starts an action only with
 `on(action)`, and an input field gets its value only with `bind(field)`. The models give the actions and the fields,
-so each action has a route on the server. An editor of Rego or JSON is a `textEditor(components, text)`, which makes
+so each action has a route on the server. A part that the user opens and closes, for example a section, a tab or a
+node of a tree, has a `Toggle` of a model. Give it to elements with `toggle(toggle)`, `choose(toggle, open)`,
+`shownWhen(toggle)` and `classWhen(cssClass, toggle)`. The browser keeps the state of each toggle in the signal `open`,
+with no request. The page sends the signal with each action, so a response keeps what the user opened. An editor of Rego or JSON is a `textEditor(components, text)`, which makes
 the elements that a change of the text patches. `ComponentsTest` steps through a policy with other components.
 
 ## What you see
 
-The page is laid out as an IDE. The explorer on the left is a tree of folders. A module is in the folder of its
+The page is laid out as an IDE, as the debugger of Regal in VS Code. The panel on the left has two tabs if the
+debugger has a catalog: **Bundles** opens a bundle, and **Files** shows the files of the page. A bundle opens in the
+tab **Files**. The button with the arrow closes the panel, and the source then gets its width. The explorer in the
+tab **Files** is a tree of folders. A module is in the folder of its
 package, so `package billing.rules` is in `billing/rules`. A data file is a `data.json` in the folder of its path in
 the data document, as in a bundle. Click a file to edit it. The editors colour Rego and JSON as you type, and mark
 parse errors with a red wavy line, with OPA's message below the editor. The **Format** button indents the JSON
 documents.
 
-Press **Debug** and the page starts a replay. The focused file becomes code with line numbers. The line of the current
+Press **Debug** and the page starts a replay. The bar above the code has the query and the step buttons. Each button
+is an icon, with its name and its key in its title. The focused file becomes code with line numbers. The line of the current
 step has a yellow background, and a box marks the source text of the step. Each step opens the file of the step.
 Click a line number to set or remove a breakpoint. The query is the first row of the explorer, and you can step
 through it and set breakpoints on it too. At an `Index` step, the rules that OPA's rule index skips are grey and
 struck through.
 
-The panels on the right show the state at the current step:
+The sections on the right show the state at the current step. A click on the title of a section closes it or opens it.
 
-- **Step**: the event of the trace, for example `Read input.user.roles = ["dev", "admin"]`.
-- **Bindings**: the vars of the current body, with their names in the source. The compiler renames a var of a nested
-  body, for example `x` to `x$2`, and the row shows that name in its title. **Show N vars of the compiler** also
-  shows the vars that the compiler makes, for example `$local3`.
-- **Input**: the input as a JSON tree. The part that the last read examined has a blue background.
-- **Output document**: the values that the rules gave so far, at their paths in `data`. The last value is green.
-- **Data**, **Result** and **Trace**: the base data, the result at the end, and the last 500 steps of the trace as OPA's
-  `--explain full` writes them. Click a line of the trace to go to its step.
+- **Variables**: trees of JSON. Each row shows a value on one line, and a click on a collection shows its members.
+  - **Locals**: the vars of the current body, with their names in the source. The compiler renames a var of a nested
+    body, for example `x` to `x$2`, and the row shows that name in its title. **Show N vars of the compiler** also
+    shows the vars that the compiler makes, for example `$local3`.
+  - **Input** and **Data**: the documents. The part that the last read examined has a blue background. A step that
+    reads a document opens the tree at the part that it reads.
+  - **Output document**: the values that the rules gave so far, at their paths in `data`. The last value is green.
+  - **Result**: the result at the end.
+- **Call stack**: the last 500 steps of the trace, the newest first. Each row has the number of the step, the
+  operation (`Enter`, `Eval`, `Unify`, `Read`, `Redo`, `Exit`, `Fail` and so on), the expression, indented by its
+  depth, and the file and the line. Its title shows the event of the current step. Click a row to go to its step.
+- **Breakpoints**: each breakpoint with its file and line. Click one to show its file, and click × to remove it.
+
+The page has no watch of expressions.
+
+The browser opens and closes the sections, the trees, the tabs and the panel on the left with no request. A step
+keeps them as you left them.
 
 **Step over** pauses at the next step of the current query or of a query that holds it. Thus it runs the rules of
 an expression without a pause. **Step out** pauses at the `Exit` of the current query, or at the first step outside it.
@@ -290,7 +306,7 @@ to approve it.
 
 - `DebuggerTest` tests the HTTP API in memory: the same signals give the same response from two instances, each
   command replays to its step, and a body that is not correct gets 400.
-- `PageTest`, `ReplayTest`, `CatalogTest` and `ComponentsTest` click through the page in `DatastarWebDriver`, a browser
+- `PageTest`, `PanelsTest`, `ReplayTest`, `CatalogTest` and `ComponentsTest` click through the page in `DatastarWebDriver`, a browser
   in memory that runs the Datastar attributes. `ReplayTest` steps through `rand.intn` and an in-memory `http.send` back
   and forth, and the handler of `http.send` gets one request. `CatalogTest` saves files to a `WritableCatalog` in
   memory, with a file that changed since the page read it and a read-only bundle.

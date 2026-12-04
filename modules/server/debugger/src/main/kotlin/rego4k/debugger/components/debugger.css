@@ -8,30 +8,43 @@
   font: 14px/1.4 var(--sans);
 }
 
+/* The header has the name of the page and the status line. */
 :where(#debugger) header {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
+  gap: 4px 16px;
+  align-items: baseline;
   padding: 8px 16px;
   border-bottom: 1px solid var(--border);
 }
 
-:where(#debugger) h1 { font-size: 16px; margin: 0; }
+:where(#debugger) h1 { font-size: 16px; margin: 0; white-space: nowrap; }
 :where(#debugger) h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 
-.query { display: flex; gap: 6px; align-items: center; flex: 1 1 280px; min-width: 0; }
+/* The bar above the source: the query, then the command buttons. */
+.source-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.query { display: flex; gap: 6px; align-items: center; flex: 1 1 240px; min-width: 0; }
 .query .text-editor { flex: 1; }
 .query textarea.text { height: calc(1.4em + 12px); resize: none; }
 .query .text-errors { display: none; }
 .query-text { font-family: var(--mono); font-size: 13px; padding: 4px 6px; min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.query .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 
-.controls { display: flex; flex-wrap: wrap; gap: 4px; }
+/* The command buttons. The step buttons are icons in a compact group, with their names in their titles. Debug and
+   Edit also show their names. */
+.controls { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.controls:has(.start) { border: 0; padding: 0; background: none; }
 :where(#debugger) button { font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; }
 :where(#debugger) button:disabled { opacity: 0.4; cursor: default; }
-:where(#debugger) button.start { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+:where(#debugger) .controls button { display: inline-flex; gap: 6px; align-items: center; padding: 5px 7px; border-color: transparent; background: none; color: var(--accent); }
+:where(#debugger) .controls button:hover:not(:disabled) { background: var(--current); }
+:where(#debugger) .controls button.edit { color: var(--text); margin-left: 4px; border-left: 1px solid var(--border); border-radius: 0 6px 6px 0; }
+:where(#debugger) .controls button.start { padding: 5px 14px; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.controls .icon { flex: none; display: block; }
+/* The name of a step button is for screen readers, and in the title for a mouse. */
+.controls button:not(.start):not(.edit) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.status { padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
+.status { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; min-width: 0; flex: 1 1 240px; }
 .status.error { color: var(--error); }
 .status.note { color: var(--muted); }
 
@@ -42,60 +55,104 @@
 html, body { height: 100%; }
 .debugger-signals { height: 100%; }
 #debugger { height: 100%; display: flex; flex-direction: column; }
-#debugger > header, #debugger > .status { flex: 0 0 auto; }
-/* The element main is an IDE (see sources.css) below the header. While the page edits, it has two columns. */
+#debugger > header { flex: 0 0 auto; }
+/* The element main is an IDE (see sources.css) below the header: the explorer, the sources and, in a replay, the
+   panels. If the user closes the explorer, its column is only as wide as its button. */
 :where(#debugger) main { flex: 1 1 auto; }
-:where(#debugger) main.editing { grid-template-columns: 200px minmax(0, 1fr); }
+:where(#debugger) main.editing { grid-template-columns: 220px minmax(0, 1fr); }
+:where(#debugger) main.replaying { grid-template-columns: 220px minmax(0, 1.3fr) minmax(0, 1fr); }
+:where(#debugger) main.editing.explorer-closed { grid-template-columns: 40px minmax(0, 1fr); }
+:where(#debugger) main.replaying.explorer-closed { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr); }
 @media (max-width: 900px) {
-  :where(#debugger) main.editing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  :where(#debugger) main.editing, :where(#debugger) main.editing.explorer-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  :where(#debugger) main.replaying, :where(#debugger) main.replaying.explorer-closed { grid-template-columns: minmax(0, 1fr); }
 }
 
 :where(#debugger) input, :where(#debugger) textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
 
+.sources { display: flex; flex-direction: column; gap: 10px; }
 .module { margin-top: 4px; }
 #editor { height: 360px; }
 .name { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
 .name input { font-family: var(--mono); padding: 2px 6px; }
 .documents .label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px; }
 .documents textarea.text { height: 120px; }
-.query .label { color: var(--text); }
+:where(#debugger) main.replaying .sources { overflow: hidden; }
+:where(#debugger) main.replaying .sources > .code { flex: 1 1 auto; min-height: 0; max-height: none; }
 
 .part { display: contents; }
-.explorer h2 { margin: 4px 8px; }
-.bundles { list-style: none; margin: 0 0 8px; padding: 0; }
-.bundles li { padding: 3px 8px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+
+/* The panel on the left: the tabs and the button that closes the panel, then the bundles or the files. */
+.explorer { display: flex; flex-direction: column; padding: 0; overflow: hidden; align-self: stretch; }
+.panel-bar { display: flex; align-items: stretch; padding: 0 4px; border-bottom: 1px solid var(--border); flex: none; }
+.panel-bar .tabs { display: flex; align-items: stretch; gap: 2px; }
+:where(#debugger) .panel-bar .tab { padding: 7px 8px 5px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+:where(#debugger) .panel-bar .tab.chosen { color: var(--text); border-bottom-color: var(--accent); }
+:where(#debugger) .panel-bar .tab:hover { color: var(--text); }
+:where(#debugger) .panel-bar .collapse { margin-left: auto; padding: 4px; border: 0; background: none; color: var(--muted); align-self: center; }
+:where(#debugger) .panel-bar .collapse:hover { color: var(--text); }
+.panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 0; }
+.explorer-closed > .explorer .panel-bar { border-bottom: 0; justify-content: center; }
+.explorer-closed > .explorer .collapse { margin: 4px auto; }
+.explorer-closed > .explorer .collapse .icon { transform: rotate(180deg); }
+
+.bundles { list-style: none; margin: 0; padding: 0; }
+.bundles li { padding: 4px 10px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
 .bundles li:hover { background: var(--current); }
-.bundles .opened { background: var(--current); font-weight: 600; }
+.bundles .opened { background: var(--current); font-weight: 600; box-shadow: inset 2px 0 var(--accent); }
 .bundles .revision, .bundles .hash { color: var(--muted); font-family: var(--mono); font-size: 11px; }
 .examples { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 4px; }
 .examples button { padding: 1px 8px; font-size: 12px; }
 
-.panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-content: start; }
-.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px; min-width: 0; }
-.panel.wide { grid-column: 1 / -1; }
-@media (max-width: 600px) { .panels { grid-template-columns: minmax(0, 1fr); } }
+/* The panels of a replay: sections that the user closes and opens, as in the side bar of an IDE. */
+.panels { display: flex; flex-direction: column; gap: 0; padding: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.panel-section { border-bottom: 1px solid var(--border); min-width: 0; }
+.panel-section:last-child { border-bottom: 0; }
+.section-title { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; cursor: pointer; user-select: none; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; min-width: 0; position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.section-title::before, .scope-title::before, .tree .row::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); font-size: 11px; text-transform: none; }
+.panel-section.open > .section-title::before, .scope.open > .scope-title::before, .tree .row.parent.open::before { content: "▾"; }
+.section-title:hover, .scope-title:hover { color: var(--accent); }
+.section-title .step { flex: 1; min-width: 0; text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--muted); font-family: var(--mono); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.section-body { padding: 0 0 8px; }
+.empty { color: var(--muted); font-size: 12px; padding: 2px 10px 2px 28px; font-style: italic; }
 
-.step { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
-.read { font-family: var(--mono); font-weight: 400; color: var(--accent); }
-
-#bindings { border-collapse: collapse; font-family: var(--mono); font-size: 12px; width: 100%; }
-#bindings td { border-top: 1px solid var(--border); padding: 2px 6px; vertical-align: top; word-break: break-all; }
-#bindings td:first-child { color: var(--muted); white-space: nowrap; }
-#bindings pre.value { margin: 0; font: inherit; white-space: pre-wrap; }
-
-/* Each panel has a fixed height and scrolls itself, so that the content of a step does not move the panels below it. */
-.panels > .panel:not(.wide) { height: 280px; overflow: auto; }
+/* The variables: a scope for each document, and a tree of rows in each. */
+.scope-title { padding: 2px 10px; cursor: pointer; user-select: none; font-weight: 600; font-size: 13px; }
+.scope-body > .read { font-family: var(--mono); font-size: 11px; color: var(--accent); padding: 0 10px 2px 28px; overflow-wrap: anywhere; }
+:where(#debugger) button.generated { margin: 2px 0 4px 28px; padding: 1px 8px; font-size: 12px; }
 .tree { font-family: var(--mono); font-size: 12px; }
-.tree .row { white-space: pre; }
+.tree .row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 10px 1px calc(14px + (var(--depth) + 1) * 14px); }
+.tree .row::before { visibility: hidden; margin-left: -1em; }
+.tree .row.parent { cursor: pointer; }
+.tree .row.parent::before { visibility: visible; }
+.tree .row:hover { background: var(--current); }
 .tree .row.hit { background: var(--read); box-shadow: inset 2px 0 var(--read-border); }
 .tree .row.changed { background: var(--changed); }
 .tree .key { color: var(--accent); }
 
-:where(#debugger) main.replaying .sources { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
-:where(#debugger) main.replaying .sources > .code { flex: 1 1 60%; min-height: 0; max-height: none; }
-.trace-panel { flex: 0 0 35%; min-height: 0; display: flex; flex-direction: column; }
-.trace { font-family: var(--mono); font-size: 12px; flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; }
-.trace { overflow-x: hidden; }
-.trace div { cursor: pointer; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.trace div:hover { background: var(--panel-hover, rgba(127, 127, 127, 0.15)); }
-.trace .current { background: var(--current); }
+/* The call stack: one frame for each step, the newest first. */
+.stack { font-family: var(--mono); font-size: 12px; max-height: 320px; overflow: hidden auto; }
+.frame { display: flex; gap: 8px; align-items: baseline; padding: 1px 10px; cursor: pointer; white-space: nowrap; }
+.frame:hover { background: var(--current); }
+.frame.current { background: var(--current); box-shadow: inset 2px 0 var(--accent); }
+.frame .number { flex: 0 0 3.5em; text-align: right; color: var(--muted); }
+.frame .operation { flex: 0 0 4.5em; font-weight: 600; }
+.frame .op-enter, .frame .op-exit { color: var(--accent); }
+.frame .op-fail, .frame .op-error { color: var(--error); }
+.frame .op-redo { color: var(--muted); }
+.frame .text { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: calc(var(--depth) * 0.8em); }
+.frame .location { flex: none; color: var(--muted); font-size: 11px; }
+
+/* The breakpoints. */
+.breakpoints { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12px; }
+.breakpoint { display: flex; align-items: center; gap: 8px; padding: 1px 10px 1px 14px; }
+.breakpoint::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--breakpoint); }
+.breakpoint .place { flex: 1; cursor: pointer; }
+.breakpoint .place:hover { color: var(--accent); }
+:where(#debugger) .breakpoint .remove { padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1; }
+:where(#debugger) .breakpoint .remove:hover { color: var(--error); }
+
+@media (max-width: 900px) {
+  /* The panels stack below the source, and the call stack is shorter. */
+  .stack { max-height: 200px; }
+}

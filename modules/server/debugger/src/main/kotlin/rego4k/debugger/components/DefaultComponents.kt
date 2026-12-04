@@ -5,7 +5,6 @@ import kotlinx.html.HEAD
 import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.h1
-import kotlinx.html.h2
 import kotlinx.html.header
 import kotlinx.html.id
 import kotlinx.html.input
@@ -18,13 +17,11 @@ import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.spellCheck
 import kotlinx.html.style
-import kotlinx.html.table
-import kotlinx.html.td
 import kotlinx.html.title
 import kotlinx.html.ul
-import kotlinx.html.tr
 import kotlinx.html.unsafe
 import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.Breakpoints
 import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.EditorText
@@ -37,14 +34,17 @@ import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
 import rego4k.debugger.models.StepPanel
+import rego4k.debugger.models.Toggle
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
 import rego4k.optins.Rego4kVolatile
 
 /**
- * The look of the debugger: a header with the query and the buttons, the sources on the left, and the panels on the
- * right. The stylesheets `sources.css` and `debugger.css` are next to this file. They have a light and a dark theme. Each method is open, so
- * that a subclass can change one part.
+ * The look of the debugger, in the layout of the debuggers of IDEs. The explorer is on the left, with a tab for the
+ * bundles and a tab for the files. The query and the step buttons are above the source. In a replay, the sections on
+ * the right show the variables, the call stack and the breakpoints. The variables are a tree of the locals, the input,
+ * the data, the output document and the result. The stylesheets `sources.css` and `debugger.css` are next to this
+ * file. They have a light and a dark theme. Each method is open, so that a subclass can change one part.
  *
  * The elements have fixed ids, for example `status`, `code`, `bindings` and `input-tree`, so that a test can find them.
  */
@@ -58,35 +58,99 @@ open class DefaultComponents : DebuggerComponents {
     override fun FlowContent.layout(parts: Parts) = with(parts) {
         header {
             h1 { +"rego4k debugger" }
-            toolbar()
+            messages()
         }
-        messages()
-        // While the page edits, the page is an IDE: the explorer and the editors use all the space.
+        // While the page edits, the page is an IDE: the explorer and the editors use all the space. If the user closes
+        // the explorer, the source gets its width.
         main(if (replaying) "ide replaying" else "ide editing") {
+            classWhen("explorer-closed", toggles.explorer, open = false)
             nav("explorer") {
-                catalog()
-                explorer()
+                id = "explorer-panel"
+                explorerPanel(parts)
             }
-            // In a replay, the trace stays in view below the code, and the panels of the step scroll in their column.
             section("sources") {
+                div("source-bar") { toolbar() }
                 source()
-                if (replaying) {
-                    div("panel trace-panel") {
-                        h2 { +"Trace" }
-                        trace()
-                    }
-                }
             }
             if (replaying) {
                 section("panels") {
                     id = "panels"
-                    panel("Step") { step() }
-                    panel("Bindings") { bindings() }
-                    div("panel") { input() }
-                    panel("Output document") { output() }
-                    panel("Data") { data() }
-                    panel("Result") { result() }
+                    panelSection("Variables", "variables", toggles.variables) {
+                        bindings()
+                        input()
+                        data()
+                        output()
+                        result()
+                    }
+                    panelSection("Call stack", "call-stack", toggles.callStack, { step() }) { trace() }
+                    panelSection("Breakpoints", "breakpoint-list", toggles.breakpoints) { breakpoints() }
                 }
+            }
+        }
+    }
+
+    /**
+     * The panel on the left of the [parts]: the tabs **Bundles** and **Files** if the debugger has a catalog, else only
+     * the files, and a button that closes the panel and opens it again.
+     */
+    protected fun FlowContent.explorerPanel(parts: Parts) = with(parts) {
+        div("panel-bar") {
+            div("tabs") {
+                shownWhen(toggles.explorer)
+                if (catalogued) {
+                    button(classes = "tab") {
+                        id = "tab-bundles"
+                        title = "Choose a bundle"
+                        choose(toggles.bundles, open = true)
+                        classWhen("chosen", toggles.bundles)
+                        +"Bundles"
+                    }
+                    button(classes = "tab") {
+                        id = "tab-files"
+                        title = "Choose a file of the bundle"
+                        choose(toggles.bundles, open = false)
+                        classWhen("chosen", toggles.bundles, open = false)
+                        +"Files"
+                    }
+                } else {
+                    span("tab chosen") { +"Files" }
+                }
+            }
+            button(classes = "collapse") {
+                id = "toggle-explorer"
+                title = "Close or open the panel of the files"
+                toggle(toggles.explorer)
+                unsafe { +icon("""<path d="M10 3 5 8l5 5"/>""") }
+            }
+        }
+        div("panel-body") {
+            shownWhen(toggles.explorer)
+            if (catalogued) {
+                div("tab-page") { id = "bundles-tab"; shownWhen(toggles.bundles); catalog() }
+                div("tab-page") { id = "files-tab"; shownWhen(toggles.bundles, open = false); explorer() }
+            } else {
+                explorer()
+            }
+        }
+    }
+
+    /**
+     * A section of the panels of a replay with a [title] and its [content], that the [toggle] opens and closes. Its
+     * title has the id `<id>-section`. The [header] comes after the title, for example the current step.
+     */
+    protected fun FlowContent.panelSection(title: String, id: String, toggle: Toggle, header: FlowContent.() -> Unit = {}, content: FlowContent.() -> Unit) {
+        div("panel-section") {
+            classWhen("open", toggle)
+            div("section-title") {
+                this.id = "$id-section"
+                this.title = "Close or open the section"
+                toggle(toggle)
+                span("name") { +title }
+                header()
+            }
+            div("section-body") {
+                shownWhen(toggle)
+                content()
             }
         }
     }
@@ -105,7 +169,8 @@ open class DefaultComponents : DebuggerComponents {
                     title = command.title
                     disabled = !command.enabled
                     on(command.action)
-                    +command.label
+                    ICONS[command.id]?.let { unsafe { +icon(it) } }
+                    span("label") { +command.label }
                 }
             }
         }
@@ -120,7 +185,6 @@ open class DefaultComponents : DebuggerComponents {
     }
 
     override fun FlowContent.catalog(catalog: Catalog) {
-        h2 { +"Bundles" }
         ul("bundles") {
             id = "catalog"
             for (bundle in catalog.bundles) {
@@ -133,7 +197,6 @@ open class DefaultComponents : DebuggerComponents {
                 }
             }
         }
-        h2 { +"Files" }
     }
 
     override fun FlowContent.explorer(explorer: Explorer) {
@@ -230,19 +293,12 @@ open class DefaultComponents : DebuggerComponents {
     }
 
     override fun FlowContent.step(step: StepPanel) {
-        div("step") { id = "step"; +step.text }
+        div("step") { id = "step"; title = step.text; +step.text }
     }
 
     override fun FlowContent.bindings(bindings: Bindings) {
-        table {
-            id = "bindings"
-            for (binding in bindings.bindings) {
-                tr {
-                    if (binding.compiledName != binding.name) title = "The compiler calls it ${binding.compiledName}"
-                    td { +binding.name }
-                    td { pre("value") { +binding.value } }
-                }
-            }
+        scope("Locals", "bindings", bindings.tree) {
+            if (bindings.tree.rows.isEmpty()) div("empty") { +"No vars" }
         }
         if (bindings.generated || bindings.hidden > 0) {
             button(classes = "generated") {
@@ -253,61 +309,111 @@ open class DefaultComponents : DebuggerComponents {
         }
     }
 
-    override fun FlowContent.input(input: InputPanel) {
-        h2 {
-            +"Input "
-            span("read") { id = "read"; +input.read }
-        }
-        tree("input-tree", input.tree)
+    override fun FlowContent.input(input: InputPanel) = scope("Input", "input-tree", input.tree) {
+        if (input.read != "") div("read") { id = "read"; +input.read }
     }
 
-    override fun FlowContent.output(output: JsonTree) = tree("output-tree", output)
+    override fun FlowContent.output(output: JsonTree) = scope("Output document", "output-tree", output) {}
 
-    override fun FlowContent.data(data: JsonTree) = tree("data-tree", data)
+    override fun FlowContent.data(data: JsonTree) = scope("Data", "data-tree", data) {}
 
-    override fun FlowContent.result(result: JsonTree) = tree("result", result)
+    override fun FlowContent.result(result: JsonTree) = scope("Result", "result", result) {
+        if (result.rows.isEmpty()) div("empty") { +"The result shows at the end." }
+    }
 
     override fun FlowContent.trace(trace: Trace) {
-        pre("trace") {
+        // The newest step comes first, as in the call stack of an IDE.
+        div("stack") {
             id = "trace"
-            title = "A click on a line shows its step"
-            scrollToEnd(trace.lines.map { it.text }.hashCode())
-            for (line in trace.lines) {
-                div(if (line.current) "current" else null) {
+            for (line in trace.lines.asReversed()) {
+                div(if (line.current) "frame current" else "frame") {
                     if (line.current) scrollIntoView()
                     on(line.select)
-                    title = line.text
-                    +line.text
+                    title = "Show step ${line.step}"
+                    span("number") { +line.step.toString() }
+                    span("operation op-${line.operation.lowercase()}") { +line.operation }
+                    span("text") { style = "--depth: ${maxOf(0, line.depth - 1)}"; +line.text }
+                    span("location") { +line.location }
                 }
             }
         }
     }
 
-    /** A panel with a [title] and its [content]. */
-    protected fun FlowContent.panel(title: String, content: FlowContent.() -> Unit) {
-        div("panel") {
-            h2 { +title }
-            content()
+    override fun FlowContent.breakpoints(breakpoints: Breakpoints) {
+        ul("breakpoints") {
+            id = "breakpoints"
+            for (breakpoint in breakpoints.breakpoints) {
+                li("breakpoint") {
+                    span("place") {
+                        breakpoint.focus?.let { title = "Show the file of the breakpoint"; on(it) }
+                        +"${breakpoint.file}:${breakpoint.row}"
+                    }
+                    button(classes = "remove") { title = "Remove the breakpoint"; on(breakpoint.remove); +"×" }
+                }
+            }
+        }
+        if (breakpoints.breakpoints.isEmpty()) div("empty") { +"Click a line number to set a breakpoint." }
+    }
+
+    /**
+     * A scope of the variables with a [title], for example `Input`: a row that opens and closes the [tree], then the
+     * [extra] content and the rows of the tree in a box with the [id]. The row of the title has the id `<id>-scope`.
+     */
+    protected fun FlowContent.scope(title: String, id: String, tree: JsonTree, extra: FlowContent.() -> Unit) {
+        div("scope") {
+            classWhen("open", tree.toggle)
+            div("scope-title") {
+                this.id = "$id-scope"
+                toggle(tree.toggle)
+                +title
+            }
+            div("scope-body") {
+                shownWhen(tree.toggle)
+                extra()
+                tree(id, tree)
+            }
         }
     }
 
-    /** The JSON [tree] in a box with the [id]. The rows that the last read examined, or that the rules changed, have a color. */
+    /**
+     * The rows of the JSON [tree] in a box with the [id]. A click on the row of a collection opens or closes its
+     * members. The rows that the last read examined, or that the rules changed, have a colour.
+     */
     protected fun FlowContent.tree(id: String, tree: JsonTree) {
         div("tree") {
             this.id = id
             var scrolled = false
             for (row in tree.rows) {
-                val classes = listOfNotNull("row", "hit".takeIf { row.hit }, "changed".takeIf { row.changed })
+                val classes = listOfNotNull("row", "parent".takeIf { row.toggle != null }, "hit".takeIf { row.hit }, "changed".takeIf { row.changed })
                 div(classes.joinToString(" ")) {
+                    style = "--depth: ${row.depth}"
+                    shownWhen(row.shownBy)
+                    row.toggle?.let { toggle(it); classWhen("open", it) }
+                    row.title?.let { title = it }
                     if ((row.hit || row.changed) && !scrolled) scrollIntoView().also { scrolled = true }
-                    +"  ".repeat(row.depth)
                     row.key?.let { span("key") { +it }; +": " }
-                    +row.text
+                    span("value") { +row.text }
                 }
             }
         }
     }
 }
+
+/** An icon of 16 by 16 pixels with the [paths] of an SVG, in the colour of the text. */
+private fun icon(paths: String) =
+    """<svg class="icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" """ +
+        """stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">$paths</svg>"""
+
+/** The paths of the icons of the command buttons, by the ids of the buttons. */
+private val ICONS = mapOf(
+    "start" to """<path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/>""",
+    "step_back" to """<path d="M6 3 3 6l3 3"/><path d="M3 6h7a3 3 0 0 1 0 6H7"/>""",
+    "step_into" to """<path d="M8 1.5v7"/><path d="m5 5.5 3 3 3-3"/><circle cx="8" cy="13" r="1.4" fill="currentColor"/>""",
+    "step_over" to """<path d="M2.5 9a5.5 5.5 0 0 1 10.5-3"/><path d="M13.5 2.5v3.5H10"/><circle cx="8" cy="13" r="1.4" fill="currentColor"/>""",
+    "step_out" to """<path d="M8 9.5v-7"/><path d="m5 5.5 3-3 3 3"/><circle cx="8" cy="13" r="1.4" fill="currentColor"/>""",
+    "continue" to """<path d="M3 3v10"/><path d="M6.5 3v10l7-5z" fill="currentColor"/>""",
+    "edit" to """<path d="M3 13l.8-3.2 7.4-7.4 2.4 2.4-7.4 7.4z"/><path d="M9.8 3.8l2.4 2.4"/>""",
+)
 
 /**
  * The styles of the sources, in a `style` element: the colours of the page in a light and a dark theme, the classes

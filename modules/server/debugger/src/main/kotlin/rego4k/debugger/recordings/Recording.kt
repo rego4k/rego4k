@@ -60,7 +60,7 @@ class Recording(input: Value?, data: Value) {
 
     /** The state now, with the [status] of the evaluation, the [event] of a pause, and the [results] or the [error] at the end. */
     fun snapshot(status: Status, event: TraceEvent?, results: List<Map<String, Value>>, error: String?) =
-        Snapshot(status, steps, event, location, bindings, read?.let(documents::examined), output.value, changed, trace.map(TraceEvent::toString), results, error)
+        Snapshot(status, steps, event, location, bindings, read?.let(documents::examined), output.value, changed, trace.toList(), results, error)
 }
 
 /** The number of lines of the trace that a [Snapshot] holds. */

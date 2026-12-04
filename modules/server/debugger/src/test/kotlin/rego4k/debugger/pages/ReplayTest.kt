@@ -50,7 +50,7 @@ class ReplayTest {
     fun `two calls of rand_intn with the same args give the same number, as in one query of OPA`() {
         page.debug(IMPURE, "x := data.app.numbers")
         page.click("continue")
-        val numbers = Regex("\\d+").findAll(page.texts("#result .row").joinToString(" ")).map { it.value }.toList()
+        val numbers = Regex("\\d+").findAll(page.texts("#result .row:not(.parent) .value").joinToString(" ")).map { it.value }.toList()
         assertEquals(3, numbers.size) { numbers.toString() }
         assertEquals(numbers[0], numbers[2])
     }

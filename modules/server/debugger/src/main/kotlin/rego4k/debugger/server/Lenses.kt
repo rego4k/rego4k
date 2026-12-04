@@ -65,3 +65,6 @@ private val COLOURED = listOf(Field.QUERY, Field.EDITOR, Field.INPUT)
 
 /** The row of a line of the code view in the path, from 1. */
 @Rego4kVolatile val row = Path.int().of("row", "The line in the source of the tab, from 1")
+
+/** The index of a breakpoint in the path, in the order of the files and the rows of the breakpoints. */
+@Rego4kVolatile val breakpoint = Path.int().of("index", "The index of a breakpoint, in the order of the files and the rows")

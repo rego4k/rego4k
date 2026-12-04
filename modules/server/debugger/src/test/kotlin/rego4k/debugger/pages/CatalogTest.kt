@@ -63,8 +63,15 @@ class CatalogTest {
 
     @Test
     fun `the page shows the catalog, and opens a bundle with its tree, a query and the first example input`() {
-        assertEquals(listOf("billing76c1f4a2b9d0e", "empty00"), page.texts("#catalog li").map { it.replace(" ", "") })
+        // The first view shows the tab of the bundles, and no bundle is open.
+        assertEquals(listOf("Bundles"), page.shown(".panel-bar .tab.chosen"))
+        assertEquals(listOf("billing76c1f4a2b9d0e", "empty00"), page.shown("#catalog li").map { it.replace(" ", "") })
+        assertEquals(emptyList<String>(), page.shown("#explorer li"))
         open("billing")
+        // A bundle opens in the tab of the files.
+        assertEquals(listOf("Files"), page.shown(".panel-bar .tab.chosen"))
+        assertEquals(emptyList<String>(), page.shown("#catalog li"))
+        assertEquals(listOf("billing", "examples", "huge.input.json", "data.json", "policy.rego", "policy_test.rego"), page.shown("#explorer li"))
         assertEquals(listOf("billing", "examples", "huge.input.json", "data.json", "policy.rego", "policy_test.rego"), page.texts("#explorer li"))
         assertEquals("billing", page.texts("#catalog .opened .name").single())
         assertEquals("data.billing", page.text("query"))
@@ -135,7 +142,11 @@ class CatalogTest {
         assertEquals(listOf("Save"), page.texts("#save"))
     }
 
-    private fun open(name: String) = page.driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith(name) }.click()
+    /** Clicks the tab of the bundles, then the bundle [name]. */
+    private fun open(name: String) {
+        page.click("tab-bundles")
+        page.driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith(name) }.click()
+    }
 
     private fun example(name: String) = page.driver.findElements(By.cssSelector("#examples button")).single { it.text == name }.click()
 }

@@ -21,6 +21,8 @@ import rego4k.optins.Rego4kVolatile
  * - [generatedVars]: the bindings show the vars that the compiler made, for example `$local3`.
  * - The [views]: for each large part of the page in a replay, a key of the content that the page shows, for example
  *   the location of the step in the code view. The response of a command patches only the parts whose key changes.
+ * - [open]: the state of each toggle of the page (see `rego4k.debugger.models.Toggle`), by its name. The browser
+ *   changes it with no request, and the page sends it, so that a response keeps what the user opened.
  */
 data class Signals(
     val files: List<SourceFile>,
@@ -37,6 +39,7 @@ data class Signals(
     val recorded: Recorded?,
     val generatedVars: Boolean,
     val views: Map<String, String>,
+    val open: Map<String, Boolean> = emptyMap(),
 ) {
     /** True while the page edits the sources, before a start and after `Edit`. */
     val editing: Boolean get() = step == 0
@@ -46,6 +49,9 @@ data class Signals(
 
     /** The [focus] file: a file, or the query with the file name "", as in the locations of its steps. */
     val source: SourceFile get() = files.getOrNull(focus) ?: SourceFile("", query)
+
+    /** The [breakpoints] in the order of their files and rows. */
+    val breakpointList: List<Breakpoint> get() = breakpoints.sortedWith(compareBy({ it.file }, { it.row }))
 
     /** The folders of the explorer: the folder of each file and the folders above it, in the order of their paths. */
     val folders: List<List<String>> get() = folders(files)

@@ -48,6 +48,7 @@ class Action(val path: String, val key: Key? = null) {
         const val FORMAT = "api/format"
         const val GENERATED_VARS = "api/generated-vars"
         const val BREAKPOINTS = "api/breakpoints"
+        const val REMOVE_BREAKPOINT = "api/breakpoints/remove"
         const val TEXTS = "api/texts"
         const val SAVE = "api/save"
 
@@ -93,6 +94,9 @@ class Action(val path: String, val key: Key? = null) {
         /** Sets or removes the breakpoint on the line [row] of the source that the code view shows. */
         fun breakpoint(row: Int) = Action("$BREAKPOINTS/$row")
 
+        /** Removes the breakpoint [index] of the breakpoints in their order (see `Signals.breakpointList`). */
+        fun removeBreakpoint(index: Int) = Action("$REMOVE_BREAKPOINT/$index")
+
         /** The keys of the debuggers of IDEs. */
         private val keys = mapOf(
             Command.START to Key("Enter", ctrl = true),
@@ -103,6 +107,15 @@ class Action(val path: String, val key: Key? = null) {
         )
     }
 }
+
+/**
+ * A part of the page that the user opens and closes in the browser, with no request to the server: a panel, a tab, a
+ * section or a node of a tree. Its state is the value at its [name] in the Datastar signal `open`, true if it is open.
+ * A component gives a toggle to an element with `toggle`, `choose`, `shownWhen` and `classWhen` (see
+ * `rego4k.debugger.components`). The page sends the signal `open` with each action, and the response gives it back.
+ * Thus a patch of the page keeps what the user opened.
+ */
+data class Toggle(val name: String)
 
 /** The name of the [Command] in a path, for example `step_into`. */
 val Command.pathName: String get() = name.lowercase()

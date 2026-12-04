@@ -4,6 +4,7 @@ import kotlinx.html.Tag
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.Key
+import rego4k.debugger.models.Toggle
 
 // The Datastar attributes that a component gives to its elements. Only these functions write the attributes of the
 // actions and the fields, so that each component sends the requests that the server expects.
@@ -23,6 +24,34 @@ fun Tag.bind(field: Field) {
     attributes["data-bind"] = field.signal
 }
 
+/** A click on this element opens the [toggle] if it is closed, or closes it if it is open, in the browser. */
+fun Tag.toggle(toggle: Toggle) {
+    attributes["data-on:click"] = "${signal(toggle)} = !${signal(toggle)}"
+}
+
+/** A click on this element opens the [toggle] if [open], or closes it, in the browser. For example a tab. */
+fun Tag.choose(toggle: Toggle, open: Boolean) {
+    attributes["data-on:click"] = "${signal(toggle)} = $open"
+}
+
+/** The element shows only while each of the [toggles] is open. */
+fun Tag.shownWhen(toggles: List<Toggle>) {
+    if (toggles.isNotEmpty()) attributes["data-show"] = toggles.joinToString(" && ") { signal(it) }
+}
+
+/** The element shows only while the [toggle] is [open], or only while it is closed. */
+fun Tag.shownWhen(toggle: Toggle, open: Boolean = true) {
+    attributes["data-show"] = if (open) signal(toggle) else "!${signal(toggle)}"
+}
+
+/** The element has the [cssClass] only while the [toggle] is [open], or only while it is closed. */
+fun Tag.classWhen(cssClass: String, toggle: Toggle, open: Boolean = true) {
+    attributes["data-class:$cssClass"] = if (open) signal(toggle) else "!${signal(toggle)}"
+}
+
+/** The Datastar signal of the state of the [toggle]: its key in the signal `open`. */
+private fun signal(toggle: Toggle) = "\$open.${toggle.name}"
+
 /**
  * When the element shows, the browser scrolls the nearest box around it that can scroll, so that the element is in
  * view. It does not scroll the page or the other boxes around it, as `Element.scrollIntoView` does, so the toolbar of
@@ -38,15 +67,6 @@ private const val SCROLL_ITS_BOX = "for (let box = el.parentElement; box; box = 
     " const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();" +
     " if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;" +
     " break; }"
-
-/**
- * The browser scrolls this box to its end when the box shows, and again for each new [version] of its content, for
- * example a trace with the newest line last. A patch keeps an attribute that does not change, and Datastar runs the
- * expression again only for a new attribute. Thus the expression holds the version.
- */
-fun Tag.scrollToEnd(version: Int) {
-    attributes["data-init"] = "el.scrollTop = el.scrollHeight; $version"
-}
 
 /** The JavaScript condition that the `KeyboardEvent` `evt` is the [key]. */
 private fun pressed(key: Key): String = listOf(

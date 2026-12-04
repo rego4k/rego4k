@@ -58,7 +58,8 @@ import rego4k.optins.Rego4kVolatile
  *   request (see `Mount` of `rego4k-server-core`).
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/files/add`,
- *   `POST /api/files/remove` and `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
+ *   `POST /api/files/remove`, `POST /api/breakpoints/{row}` and `POST /api/breakpoints/remove/{index}`: the other
+ *   actions of the page (see [Action]).
  * - `GET /colours.js`: the colours of the editors in the browser, at each key.
  * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
@@ -140,6 +141,10 @@ class Debugger(
             summary = "Copy an example input of the files into the input"
             example()
         } bindContract POST to { index -> { request -> act(request) { requests.example(it, index) } } }
+        routes += Action.REMOVE_BREAKPOINT / breakpoint meta {
+            summary = "Remove a breakpoint, by its index in the order of the files and the rows"
+            example()
+        } bindContract POST to { index -> { request -> act(request) { requests.removeBreakpoint(it, index) } } }
         routes += Action.BREAKPOINTS / row meta {
             summary = "Set or remove a breakpoint on a line of the source of the tab"
             example()
@@ -182,9 +187,10 @@ class Debugger(
      */
     private fun respond(state: PageState, before: Signals): Response {
         val views = views(state)
-        val signals = state.signals.copy(views = views.map { (part, key) -> part.name.lowercase() to key }.toMap())
-        val html = if (before.editing || state.replayed == null) pages.element(state)
-        else pages.parts(state, Part.entries.filter { part -> views[part] == null || before.views[part.name.lowercase()] != views[part] })
+        val model = pages.model(state)
+        val signals = state.signals.copy(views = views.map { (part, key) -> part.name.lowercase() to key }.toMap(), open = model.open)
+        val html = if (before.editing || state.replayed == null) pages.element(model)
+        else pages.parts(model, Part.entries.filter { part -> views[part] == null || before.views[part.name.lowercase()] != views[part] })
         return Response(OK).with(
             events of listOf(
                 PatchSignals(Signal.of(writeSignals(signals))),
@@ -196,13 +202,15 @@ class Debugger(
 
     /**
      * The example of the body and of the response of each action, for the OpenAPI description. The example has a
-     * breakpoint, a closed folder and a hash, because the description cannot make the schema of an empty array.
+     * breakpoint, a closed folder, a hash and a toggle, because the description cannot make the schema of an empty array
+     * or object.
      */
     private fun RouteMetaDsl.example() {
         val example = Signals.EXAMPLE.copy(
             breakpoints = setOf(Breakpoint("policy.rego", 7)),
             closed = setOf(listOf("app")),
             hashes = Signals.EXAMPLE.files.take(1).associate { it.name to it.hash },
+            open = mapOf("variables" to true),
         )
         receiving(signals to example)
         returning(OK, events to listOf(PatchSignals(Signal.of(writeSignals(example))), PatchElements(Element.of("""<div id="debugger">...</div>"""))))

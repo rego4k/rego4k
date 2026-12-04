@@ -3,6 +3,7 @@ package rego4k.debugger.components
 import kotlinx.html.FlowContent
 import kotlinx.html.div
 import kotlinx.html.id
+import rego4k.debugger.models.LayoutToggles
 import rego4k.debugger.models.PageModel
 import rego4k.optins.Rego4kVolatile
 
@@ -27,6 +28,12 @@ class Parts @Rego4kVolatile constructor(private val components: DebuggerComponen
      * bindings, the documents, the result and the trace) only in a replay.
      */
     val replaying: Boolean get() = page.code != null
+
+    /** True if the debugger has a catalog of bundles. Then a layout can show the bundles and the files in two tabs. */
+    val catalogued: Boolean get() = page.catalog != null
+
+    /** The toggles of the layout: the explorer panel, its tabs, and the sections of a replay. */
+    val toggles: LayoutToggles get() = page.toggles
 
     fun FlowContent.toolbar() = part(Part.TOOLBAR) { with(components) { toolbar(page.toolbar) } }
 
@@ -59,6 +66,8 @@ class Parts @Rego4kVolatile constructor(private val components: DebuggerComponen
 
     fun FlowContent.trace() = part(Part.TRACE) { with(components) { trace(page.trace) } }
 
+    fun FlowContent.breakpoints() = part(Part.BREAKPOINTS) { with(components) { breakpoints(page.breakpoints) } }
+
     /** Renders the [part] alone, for a patch of its element. */
     @Rego4kVolatile fun FlowContent.render(part: Part) = when (part) {
         Part.TOOLBAR -> toolbar()
@@ -73,6 +82,7 @@ class Parts @Rego4kVolatile constructor(private val components: DebuggerComponen
         Part.DATA -> data()
         Part.RESULT -> result()
         Part.TRACE -> trace()
+        Part.BREAKPOINTS -> breakpoints()
     }
 
     /** The element of the [part], with its [content]. */

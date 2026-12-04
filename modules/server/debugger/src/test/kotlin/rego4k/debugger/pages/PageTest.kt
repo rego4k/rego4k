@@ -56,19 +56,28 @@ class PageTest {
         assertEquals("data.admins", page.texts("#code .mark").single())
         assertEquals(listOf("role=\"dev\""), page.bindings())
         assertEquals("input[\"user\"][\"roles\"][0]", page.text("read"))
-        assertEquals(listOf("\"dev\","), page.texts("#input-tree .hit"))
+        assertEquals(listOf("0: \"dev\""), page.texts("#input-tree .hit"))
 
         page.clickUntil("step_into", "Read data.admins")
         assertEquals("data[\"admins\"]", page.text("read"))
-        assertEquals(listOf("\"admins\": [", "\"admin\"", "]"), page.texts("#data-tree .hit"))
+        assertEquals(listOf("admins: [\"admin\"]", "0: \"admin\""), page.texts("#data-tree .hit"))
+        // The step reads the data, so the tree shows the part that it reads.
+        assertEquals(listOf("admins: [\"admin\"]"), page.shown("#data-tree .hit"))
     }
 
     @Test
-    fun `the bindings show each value as pretty JSON`() {
+    fun `the locals show each value on one line, and a click on a value shows its members`() {
         page.debug(POLICY, "x := {\"a\": [1, \"<b>\"]}")
         page.click("step_into")
         page.click("step_over")
-        assertEquals(listOf("x={\n  \"a\": [\n    1,\n    \"<b>\"\n  ]\n}"), page.bindings())
+        assertEquals(listOf("x={\"a\": [1, \"<b>\"]}"), page.bindings())
+        assertEquals(listOf("x: {\"a\": [1, \"<b>\"]}"), page.shown("#bindings .row"))
+        page.row("bindings", "x")
+        assertEquals(listOf("x: {\"a\": [1, \"<b>\"]}", "a: [1, \"<b>\"]"), page.shown("#bindings .row"))
+        page.row("bindings", "a")
+        assertEquals(listOf("x: {\"a\": [1, \"<b>\"]}", "a: [1, \"<b>\"]", "0: 1", "1: \"<b>\""), page.shown("#bindings .row"))
+        page.row("bindings", "x")
+        assertEquals(listOf("x: {\"a\": [1, \"<b>\"]}"), page.shown("#bindings .row"))
     }
 
     @Test
@@ -100,7 +109,7 @@ class PageTest {
 
         page.click("continue")
         assertTrue(page.status().startsWith("Done after")) { page.status() }
-        assertEquals(listOf("\"deny\": [", "\"item b costs too much\"", "]"), page.texts("#output-tree .changed"))
+        assertEquals(listOf("deny: [\"item b costs too much\"]", "0: \"item b costs too much\""), page.texts("#output-tree .changed"))
         assertTrue(page.text("result").contains("\"allow\": true")) { page.text("result") }
         assertFalse(page.enabled("step_into"))
     }
@@ -123,9 +132,10 @@ class PageTest {
         page.click("step_into")
         assertTrue(page.status().matches(Regex("Done after \\d+ steps: 1 solution\\."))) { page.status() }
         assertTrue(page.text("result").contains("\"x\": true")) { page.text("result") }
-        val trace = page.texts("#trace div")
-        assertTrue(trace.indexOf("| Exit x = data.app.allow") < trace.indexOf("Redo x = data.app.allow")) { trace.toString() }
-        assertEquals(emptyList<String>(), trace.filter { it.trimStart('|', ' ').startsWith("Fail") && "x = data.app.allow" in it })
+        // The call stack shows the newest step first.
+        val trace = page.frames()
+        assertTrue(trace.indexOf("Exit x = data.app.allow") > trace.indexOf("Redo x = data.app.allow")) { trace.toString() }
+        assertEquals(emptyList<String>(), trace.filter { it.startsWith("Fail") && "x = data.app.allow" in it })
         page.click("step_back")
         assertTrue(page.status().contains(": Exit x = data.app.allow")) { page.status() }
     }
@@ -136,13 +146,13 @@ class PageTest {
         page.focus("policy.rego")
         page.toggleBreakpoint(7)
         while (page.status().startsWith("Paused")) page.click("continue")
-        val line = page.driver.findElements(By.cssSelector("#trace div")).first { it.text.trimStart('|', ' ').startsWith("Eval internal.member_2") }
-        line.click()
+        val frames = page.driver.findElements(By.cssSelector("#trace .frame"))
+        frames[page.frames().indexOfLast { it.startsWith("Eval internal.member_2") }].click()
         assertTrue(page.status().contains("Eval internal.member_2(role, ")) { page.status() }
         assertEquals("policy.rego", page.texts("#explorer .focused").single())
         assertEquals("7", page.texts("#code .current .number").single())
         assertEquals(listOf("role=\"dev\""), page.bindings())
-        assertEquals(page.texts("#trace .current").single(), page.texts("#trace div").last())
+        assertEquals(page.texts("#trace .current").single(), page.texts("#trace .frame").first())
     }
 
     @Test
@@ -204,7 +214,7 @@ class PageTest {
         page.debug(MADE, "x := data.app.merged")
         page.clickUntil("step_into", "Read m.roles[0]")
         assertEquals("m[\"roles\"][0]: a value that the policy made, from input[\"user\"][\"roles\"][0]", page.text("read"))
-        assertEquals(listOf("\"dev\","), page.texts("#input-tree .hit"))
+        assertEquals(listOf("0: \"dev\""), page.texts("#input-tree .hit"))
     }
 
     @Test

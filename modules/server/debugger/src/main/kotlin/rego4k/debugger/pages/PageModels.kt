@@ -5,9 +5,11 @@ import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Action
-import rego4k.debugger.models.Binding
 import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.BreakpointRow
+import rego4k.debugger.models.Breakpoints
+import rego4k.debugger.models.LayoutToggles
 import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CatalogRow
 import rego4k.debugger.models.CodeView
@@ -20,7 +22,6 @@ import rego4k.debugger.models.FileKind
 import rego4k.debugger.models.FileRow
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
-import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
 import rego4k.debugger.models.PageModel
 import rego4k.debugger.models.StepPanel
@@ -50,6 +51,18 @@ import rego4k.optins.Rego4kVolatile
     val snapshot = replayed?.snapshot
     val read = snapshot?.read
     val examined = read?.examined
+    val event = snapshot?.event
+    val toggles = Toggles(state.signals.open)
+    // A step that reads a document or that gives a value of a rule reveals its part in the tree.
+    val readNow = examined?.takeIf { event is TraceEvent.Read }
+    val changedNow = snapshot?.changed?.takeIf { event is TraceEvent.RuleValue || event is TraceEvent.RuleMember }
+    val layout = LayoutToggles(
+        explorer = toggles.toggle("explorer", initially = true),
+        bundles = toggles.toggle("bundles", initially = catalog != null && state.signals.bundle == ""),
+        variables = toggles.toggle("variables", initially = true),
+        callStack = toggles.toggle("callStack", initially = true),
+        breakpoints = toggles.toggle("breakpoints", initially = true),
+    )
     return PageModel(
         toolbar = toolbar(state, colours),
         messages = messages(state),
@@ -57,18 +70,39 @@ import rego4k.optins.Rego4kVolatile
         explorer = explorer(state.signals, catalog),
         editors = state.signals.takeIf { replayed == null }?.let { editors(it, colours) },
         code = replayed?.let { codeView(state) },
-        step = StepPanel(snapshot?.event?.let(::stepText) ?: ""),
-        bindings = bindings(snapshot?.bindings.orEmpty(), state.signals.generatedVars),
-        input = InputPanel(read?.let(::readText) ?: "", jsonTree(replayed?.input, examined?.path?.takeIf { examined.root == "input" }, null)),
-        output = jsonTree(snapshot?.output, null, snapshot?.changed),
-        data = jsonTree(replayed?.data, examined?.path?.takeIf { examined.root == "data" }, null),
-        result = if (snapshot?.status == Status.DONE) jsonTree(results(snapshot.results), null, null) else JsonTree(emptyList()),
+        step = StepPanel(event?.let(::stepText) ?: ""),
+        bindings = bindings(toggles, snapshot?.bindings.orEmpty(), state.signals.generatedVars),
+        input = InputPanel(
+            read?.let(::readText) ?: "",
+            jsonTree(toggles, "input", false, replayed?.input, examined?.path?.takeIf { examined.root == "input" }, null, readNow?.path?.takeIf { readNow.root == "input" }),
+        ),
+        output = jsonTree(toggles, "output", false, snapshot?.output, null, snapshot?.changed, changedNow),
+        data = jsonTree(toggles, "data", false, replayed?.data, examined?.path?.takeIf { examined.root == "data" }, null, readNow?.path?.takeIf { readNow.root == "data" }),
+        result = if (snapshot?.status == Status.DONE) jsonTree(toggles, "result", true, results(snapshot.results), null, null, emptyList())
+        else jsonTree(toggles, "result", true, null, null, null, null),
         trace = Trace(
-            snapshot?.trace.orEmpty().mapIndexed { i, text ->
+            snapshot?.trace.orEmpty().mapIndexed { i, traced ->
                 val step = snapshot!!.steps - snapshot.trace.size + 1 + i
-                TraceLine(text, current = snapshot.status == Status.PAUSED && step == snapshot.steps, Action.step(step))
+                val text = stepText(traced)
+                TraceLine(
+                    step,
+                    operation = text.substringBefore(' '),
+                    text = text.substringAfter(' '),
+                    depth = traced.depth,
+                    location = traced.location?.let { "${it.file.ifEmpty { "query" }}:${it.row}" } ?: "",
+                    current = snapshot.status == Status.PAUSED && step == snapshot.steps,
+                    select = Action.step(step),
+                )
             },
         ),
+        breakpoints = Breakpoints(
+            state.signals.breakpointList.mapIndexed { i, breakpoint ->
+                val file = if (breakpoint.file == "") Signals.QUERY else state.signals.files.indexOfFirst { it.name == breakpoint.file }.takeIf { it >= 0 }
+                BreakpointRow(breakpoint.file.ifEmpty { "query" }, breakpoint.row, file?.let(Action::focus), Action.removeBreakpoint(i))
+            },
+        ),
+        toggles = layout,
+        open = toggles.states,
     )
 }
 
@@ -155,12 +189,15 @@ private fun codeView(state: PageState): CodeView {
 /**
  * The [bindings] with the names of their vars in the source, as `CompiledQuery` names them: the compiler renames a var
  * `x` of a nested body to `x$<n>`, and the name of a var that it makes starts with `$`. The vars that the compiler made
- * show only if [generated]. Each value is pretty JSON, with an indent of 2 spaces.
+ * show only if [generated].
  */
-private fun bindings(bindings: Map<String, Value>, generated: Boolean): Bindings {
-    val all = bindings.map { (name, value) -> Binding(if (name.startsWith("$")) name else name.substringBefore('$'), name, JsonWriter.pretty(value, "", "  ", escapeHtml = false)) }
-    val shown = if (generated) all else all.filterNot { it.compiledName.startsWith("$") }
-    return Bindings(shown, generated, all.size - shown.size, Action.generatedVars)
+private fun bindings(toggles: Toggles, bindings: Map<String, Value>, generated: Boolean): Bindings {
+    val shown = bindings.filterKeys { generated || !it.startsWith("$") }
+    val roots = shown.map { (name, value) ->
+        val source = if (name.startsWith("$")) name else name.substringBefore('$')
+        TreeRoot(source, value, listOf(Str(name)), title = "The compiler calls it $name".takeIf { name != source })
+    }
+    return Bindings(tree(toggles, "locals", true, roots, null, null, null), generated, bindings.size - shown.size, Action.generatedVars)
 }
 
 /** The text of the [event] without the `| ` of its depth. */

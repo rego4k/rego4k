@@ -1,6 +1,6 @@
 package rego4k.debugger.models
 
-/** The top of the page: the editor of the [query], read-only in a replay, and the command [buttons]. */
+/** The bar above the source: the editor of the [query], read-only in a replay, and the command [buttons]. */
 class Toolbar(val query: EditorText, val buttons: List<CommandButton>)
 
 /**

@@ -21,8 +21,8 @@ data class Snapshot(
     val output: Value,
     /** The path in [output] of the last value that the rules gave, or null if there is none yet. */
     val changed: List<Value>?,
-    /** The last lines of the trace, the newest last. */
-    val trace: List<String>,
+    /** The events of the last steps of the trace, the newest last. */
+    val trace: List<TraceEvent>,
     /** The results of the query, when the [status] is [Status.DONE]. */
     val results: List<Map<String, Value>>,
     /** The error, when the [status] is [Status.FAILED]. */

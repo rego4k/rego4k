@@ -96,7 +96,9 @@ import rego4k.optins.Rego4kVolatile
 
     /** Opens the bundle [name] of the catalog. If there is no such bundle, the page shows an error. */
     fun open(signals: Signals, name: String): PageState =
-        opened(name, null, null)?.let { PageState(it, null, null) } ?: PageState(signals.saved(), "The catalog has no bundle $name.", null)
+        // The page keeps its toggles, but it shows the tab of the files of the bundle.
+        opened(name, null, null)?.let { PageState(it.copy(open = signals.open - "bundles"), null, null) }
+            ?: PageState(signals.saved(), "The catalog has no bundle $name.", null)
 
     /** Copies the example input [index] of the files into the input, and edits again. */
     fun example(signals: Signals, index: Int): PageState {
@@ -157,6 +159,12 @@ import rego4k.optins.Rego4kVolatile
 
     /** Sets or removes the breakpoint on the line [row] of the focused file. */
     fun breakpoint(signals: Signals, row: Int) = command(signals.toggled(Breakpoint(signals.source.name, row)), Command.SHOW)
+
+    /** Removes the breakpoint [index] of [Signals.breakpointList]. */
+    fun removeBreakpoint(signals: Signals, index: Int): PageState {
+        val breakpoint = signals.breakpointList.getOrNull(index) ?: throw IllegalArgumentException("no breakpoint $index")
+        return command(signals.toggled(breakpoint), Command.SHOW)
+    }
 }
 
 /** The signals while the page edits: no step and no record, and the editors with a file. */

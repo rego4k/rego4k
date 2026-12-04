@@ -56,10 +56,23 @@ class DebuggerPage(debugger: HttpHandler) {
     /** The texts of the elements that match the CSS [selector]. */
     fun texts(selector: String): List<String> = driver.findElements(By.cssSelector(selector)).map { it.text }
 
-    /** The bindings in the table, as `name=value` lines. */
-    fun bindings(): List<String> = driver.findElements(By.cssSelector("#bindings tr")).map { row ->
-        row.findElements(By.tagName("td")).joinToString("=") { it.text }
+    /** The vars of the locals, as `name=value` lines, with the value on one line. */
+    fun bindings(): List<String> = driver.findElements(By.cssSelector("#bindings .row")).filter { "--depth: 0" in it.getDomAttribute("style").orEmpty() }
+        .map { row -> row.findElement(By.className("key")).text + "=" + row.findElement(By.className("value")).text }
+
+    /** The frames of the call stack, the newest first, as `<operation> <text>` lines. */
+    fun frames(): List<String> = driver.findElements(By.cssSelector("#trace .frame")).map { frame ->
+        frame.findElement(By.className("operation")).text + " " + frame.findElement(By.className("text")).text
     }
+
+    /** The texts of the elements that match the CSS [selector] and that show: the user sees them. */
+    fun shown(selector: String): List<String> = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
+
+    /** True if the element [id] shows. */
+    fun shows(id: String): Boolean = element(id).isDisplayed
+
+    /** Clicks the row of the tree in the box [tree] whose key is [key]: it opens or closes the row. */
+    fun row(tree: String, key: String) = driver.findElements(By.cssSelector("#$tree .row")).first { it.findElements(By.className("key")).singleOrNull()?.text == key }.click()
 
     private fun element(id: String) = driver.findElement(By.id(id))
 }

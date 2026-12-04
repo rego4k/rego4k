@@ -15,6 +15,7 @@ import rego4k.debugger.components.Parts
 import rego4k.debugger.components.errors
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Field
+import rego4k.debugger.models.PageModel
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.writeSignals
@@ -33,8 +34,12 @@ import rego4k.optins.Rego4kVolatile
     private val catalog: BundleCatalog?,
     private val frame: PageFrame,
 ) {
+    /** The models of the parts of the page in the [state]. */
+    fun model(state: PageState): PageModel = pageModel(state, colours, catalog)
+
     /** The whole page in the [state]. */
     fun document(state: PageState): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+        val model = model(state)
         val elements = PageElements(
             title = "Debugger",
             head = {
@@ -44,26 +49,26 @@ import rego4k.optins.Rego4kVolatile
             },
             content = {
                 div(classes = SIGNALS) {
-                    attributes["data-signals"] = writeSignals(state.signals)
-                    unsafe { +element(state) }
+                    attributes["data-signals"] = writeSignals(state.signals.copy(open = model.open))
+                    unsafe { +element(model) }
                 }
             },
         )
         frame.page(this, elements)
     }
 
-    /** The element with the id [ID] in the [state]. */
-    fun element(state: PageState): String = createHTML(prettyPrint = false).div {
+    /** The element with the id [ID] with the [model] of the page. */
+    fun element(model: PageModel): String = createHTML(prettyPrint = false).div {
         id = ID
-        with(components) { layout(Parts(components, pageModel(state, colours, catalog))) }
+        with(components) { layout(Parts(components, model)) }
     }
 
     /**
-     * The [parts] in the [state], each in its element with its id, for a patch of these elements. The parts that a
-     * layout does not place have no element in the page, and the client ignores their patch.
+     * The [parts] with the [model] of the page, each in its element with its id, for a patch of these elements. The
+     * parts that a layout does not place have no element in the page, and the client ignores their patch.
      */
-    fun parts(state: PageState, parts: Collection<Part>): String {
-        val all = Parts(components, pageModel(state, colours, catalog))
+    fun parts(model: PageModel, parts: Collection<Part>): String {
+        val all = Parts(components, model)
         return parts.joinToString("") { part -> createHTML(prettyPrint = false).div { with(all) { render(part) } }.removePrefix("<div>").removeSuffix("</div>") }
     }
 

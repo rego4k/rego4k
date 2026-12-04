@@ -3,6 +3,7 @@ package rego4k.debugger.components
 import kotlinx.html.FlowContent
 import kotlinx.html.HEAD
 import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.Breakpoints
 import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.EditorText
@@ -28,9 +29,12 @@ import rego4k.debugger.models.Trace
  * - An element starts an action only with [on], and a text field gets its value only with [bind]. The models give
  *   the actions ([rego4k.debugger.models.Action]) and the fields ([rego4k.debugger.models.Field]). A component cannot
  *   make an action of its own, so each action has a route of the server.
+ * - A part that the user opens and closes in the browser, for example a section or a node of a tree, has a
+ *   [rego4k.debugger.models.Toggle] of a model. Give it to elements with [toggle], [choose], [shownWhen] and
+ *   [classWhen]. The browser changes the state with no request, and a response keeps it.
  * - An editor of Rego or JSON is a [textEditor]. It has the ids that the response to a change of the text patches.
  * - The page has no state of its own: each request sends all the signals, and the server renders all the page again.
- *   Thus a component shows only its model.
+ *   Thus a component shows only its model, and the state of its toggles.
  *
  * ```
  * class Plain : DefaultComponents() {
@@ -52,7 +56,7 @@ interface DebuggerComponents {
      */
     fun FlowContent.layout(parts: Parts)
 
-    /** The editor of the query (see [textEditor]) and the command buttons. */
+    /** The editor of the query (see [textEditor]) and the command buttons, above the source. */
     fun FlowContent.toolbar(toolbar: Toolbar)
 
     /** The status line and the notes. */
@@ -82,7 +86,7 @@ interface DebuggerComponents {
     /** The event of the current step. */
     fun FlowContent.step(step: StepPanel)
 
-    /** The bindings of the current step. */
+    /** The bindings of the current step, as a tree of the vars (the locals). */
     fun FlowContent.bindings(bindings: Bindings)
 
     /** The input document, with the part that the last read examined. */
@@ -97,6 +101,9 @@ interface DebuggerComponents {
     /** The result of the query, at the end of the evaluation. */
     fun FlowContent.result(result: JsonTree)
 
-    /** The last lines of the trace. */
+    /** The last lines of the trace, as a call stack: one row for each step. */
     fun FlowContent.trace(trace: Trace)
+
+    /** The breakpoints, each with its file and row, and a way to remove it. */
+    fun FlowContent.breakpoints(breakpoints: Breakpoints)
 }

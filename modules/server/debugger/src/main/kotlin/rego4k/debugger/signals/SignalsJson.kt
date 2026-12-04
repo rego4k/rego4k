@@ -20,7 +20,8 @@ import java.time.ZoneId
 //
 // {"files": [{"name": "policy.rego", "text": "package app ..."}], "bundle": "", "hashes": [], "focus": 0, "editor": "package app ...",
 //  "fileName": "policy.rego", "query": "data.app", "input": "{...}", "closed": [["app"]],
-//  "breakpoints": [{"file": "policy.rego", "row": 7}], "step": 12, "recorded": "{\"time\": ...}", "views": {"source": "1f3a"}}
+//  "breakpoints": [{"file": "policy.rego", "row": 7}], "step": 12, "recorded": "{\"time\": ...}", "views": {"source": "1f3a"},
+//  "open": {"variables": true, "input": false, "n1f3a": true}}
 //
 // The signal `recorded` is the JSON of the recorded values as one string, or "" if there are none. The page does not
 // read it. As a string, it keeps the exact text of each value: a browser can change a number of a value, for example
@@ -59,6 +60,7 @@ fun readSignals(json: String): Signals {
         generatedVars = o["generatedVars"] == Bool.TRUE,
         // Datastar does not send a signal that is an empty object, so no views is no signal.
         views = (o["views"]?.let { obj(it, "views") } ?: Obj.EMPTY).entries.associate { (part, key) -> (part as Str).value to text(key, "the key of a view") },
+        open = (o["open"]?.let { obj(it, "open") } ?: Obj.EMPTY).entries.associate { (name, open) -> (name as Str).value to (open == Bool.TRUE) },
     )
 }
 
@@ -79,6 +81,7 @@ fun writeSignals(signals: Signals): String = JsonWriter.write(
         "recorded" to Str(signals.recorded?.let { JsonWriter.write(recordedJson(it), escapeHtml = false).toString() } ?: ""),
         "generatedVars" to Bool(signals.generatedVars),
         "views" to Obj(signals.views.map { (part, key) -> Str(part) to Str(key) }),
+        "open" to Obj(signals.open.map { (name, open) -> Str(name) to Bool(open) }),
     ),
     escapeHtml = false,
 ).toString()
