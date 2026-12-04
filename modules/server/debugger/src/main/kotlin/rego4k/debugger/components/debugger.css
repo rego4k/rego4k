@@ -21,28 +21,26 @@
 :where(#debugger) h1 { font-size: 16px; margin: 0; white-space: nowrap; }
 :where(#debugger) h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 
-/* The bar above the source: the query, then the command buttons. */
+/* The bar above the source: the button Debug and the query, then the buttons of a replay. */
 .source-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .query { display: flex; gap: 6px; align-items: center; flex: 1 1 240px; min-width: 0; }
 .query .text-editor { flex: 1; }
 .query textarea.text { height: calc(1.4em + 12px); resize: none; }
 .query .text-errors { display: none; }
 .query-text { font-family: var(--mono); font-size: 13px; padding: 4px 6px; min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.query .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* The command buttons. The step buttons are icons in a compact group, with their names in their titles. Debug and
    Edit also show their names. */
 .controls { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
-.controls:has(.start) { border: 0; padding: 0; background: none; }
 :where(#debugger) button { font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; }
 :where(#debugger) button:disabled { opacity: 0.4; cursor: default; }
 :where(#debugger) .controls button { display: inline-flex; gap: 6px; align-items: center; padding: 5px 7px; border-color: transparent; background: none; color: var(--accent); }
 :where(#debugger) .controls button:hover:not(:disabled) { background: var(--current); }
 :where(#debugger) .controls button.edit { color: var(--text); margin-left: 4px; border-left: 1px solid var(--border); border-radius: 0 6px 6px 0; }
-:where(#debugger) .controls button.start { padding: 5px 14px; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-.controls .icon { flex: none; display: block; }
+:where(#debugger) .query button.start { flex: none; display: inline-flex; gap: 6px; align-items: center; padding: 5px 14px; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.controls .icon, .query .start .icon { flex: none; display: block; }
 /* The name of a step button is for screen readers, and in the title for a mouse. */
-.controls button:not(.start):not(.edit) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.controls button:not(.edit) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .status { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; min-width: 0; flex: 1 1 240px; }
 .status.error { color: var(--error); }

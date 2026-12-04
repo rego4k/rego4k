@@ -25,7 +25,7 @@ class PanelsTest {
         assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
         assertEquals(listOf("Files"), page.shown(".panel-bar .tab"))
         assertEquals(listOf("app", "policy.rego", "data.json"), page.shown("#explorer li"))
-        assertEquals(listOf("Debug"), page.shown(".controls button"))
+        assertEquals(listOf("Debug"), page.shown(".source-bar button"))
         assertTrue(page.driver.findElements(By.id("panels")).isEmpty())
     }
 

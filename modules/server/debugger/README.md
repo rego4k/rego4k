@@ -219,7 +219,7 @@ the data document, as in a bundle. Click a file to edit it. The field above the 
 (see "Add, rename and delete files"). The editors colour Rego and JSON as you type, and mark parse errors with a red wavy line, with OPA's message below the editor. The **Format** button indents the JSON
 documents.
 
-Press **Debug** and the page starts a replay. The bar above the code has the query and the step buttons. Each button
+Press **Debug**, before the query, and the page starts a replay. The bar above the code has the query and the step buttons. Each button
 is an icon, with its name and its key in its title. The focused file becomes code with line numbers. The line of the current
 step has a yellow background, and a box marks the source text of the step. Each step opens the file of the step.
 Click a line number to set or remove a breakpoint. The query is the first row of the explorer, and you can step

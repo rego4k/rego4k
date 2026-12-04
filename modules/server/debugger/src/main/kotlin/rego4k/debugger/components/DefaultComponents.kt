@@ -23,6 +23,7 @@ import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.Breakpoints
 import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CodeView
+import rego4k.debugger.models.CommandButton
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
 import rego4k.debugger.models.Explorer
@@ -154,24 +155,27 @@ open class DefaultComponents : DebuggerComponents {
         }
     }
 
+    /** The button **Debug** (`start`) comes before the query, and the buttons of a replay come after it. */
     override fun FlowContent.toolbar(toolbar: Toolbar) {
+        val (start, steps) = toolbar.buttons.partition { it.id == "start" }
         div("query") {
-            span("label") { +"Query" }
+            for (command in start) commandButton(command)
             // A run cannot change its query, so a run shows the query as text, not as an editor.
-            if (toolbar.query.readOnly) div("query-text") { id = "query-text"; spans(toolbar.query.spans) }
+            if (toolbar.query.readOnly) div("query-text") { id = "query-text"; title = "The query"; spans(toolbar.query.spans) }
             else textEditor(this@DefaultComponents, toolbar.query)
         }
-        div("controls") {
-            for (command in toolbar.buttons) {
-                button(classes = command.id) {
-                    id = command.id
-                    title = command.title
-                    disabled = !command.enabled
-                    on(command.action)
-                    ICONS[command.id]?.let { unsafe { +icon(it) } }
-                    span("label") { +command.label }
-                }
-            }
+        if (steps.isNotEmpty()) div("controls") { for (command in steps) commandButton(command) }
+    }
+
+    /** The button of the [command], with its icon and its label. */
+    protected fun FlowContent.commandButton(command: CommandButton) {
+        button(classes = command.id) {
+            id = command.id
+            title = command.title
+            disabled = !command.enabled
+            on(command.action)
+            ICONS[command.id]?.let { unsafe { +icon(it) } }
+            span("label") { +command.label }
         }
     }
 
