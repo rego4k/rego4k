@@ -349,7 +349,7 @@ replay gives these values again, through `ImpureCalls` of core. So `http.send` s
 `rand.intn` gives the same number at each step. If another instance of the server has other time zone data, the page
 shows a note.
 
-The page uses [Datastar](https://data-star.dev) 1.0.5. The server renders all the HTML with kotlinx.html. Each button
+The page uses [Datastar](https://data-star.dev) 1.0.5, in the bundle with Rocket (its web components). The server renders all the HTML with kotlinx.html. Each button
 has a `data-on:click` attribute with a `@post` action, and each response is a stream of Datastar events. The server
 serves `datastar.js` (with its licence in `server/datastar-LICENSE.md`) itself, so the debugger needs no network.
 `DebuggerTest` checks its SHA-256.

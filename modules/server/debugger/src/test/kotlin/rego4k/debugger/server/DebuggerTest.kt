@@ -171,9 +171,9 @@ class DebuggerTest {
     }
 
     @Test
-    fun `the file of Datastar is the file of the release 1_0_5`() {
+    fun `the file of Datastar is the bundle with Rocket of the release 1_0_5`() {
         val digest = MessageDigest.getInstance("SHA-256").digest(File("src/main/kotlin/rego4k/debugger/server/datastar.js").readBytes())
-        assertEquals("7380e0344b7f937d80ad70ededa1c28578173157ee4748be1850991491d911fd", digest.joinToString("") { "%02x".format(it) })
+        assertEquals("9a79a02152dcb1fed31a8bb5352bc807fdf29f7ceb2e2c02732c9f9730ea5f93", digest.joinToString("") { "%02x".format(it) })
     }
 
     /** Posts the [signals] to the action at [path], and returns the signals and the HTML of the response. */

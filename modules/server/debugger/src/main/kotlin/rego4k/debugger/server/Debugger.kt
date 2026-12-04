@@ -47,7 +47,7 @@ import rego4k.optins.Rego4kVolatile
  * state. Each action gets all the signals of the page (see [Signals]), and its response patches the signals and the
  * page. Thus any instance of the server can answer any request, and the server can scale horizontally.
  *
- * - `GET /` is the page with the example (see [page]). `GET /datastar.js` is the Datastar client 1.0.5.
+ * - `GET /` is the page with the example (see [page]). `GET /datastar.js` is the Datastar client 1.0.5 with Rocket.
  * - `GET /?bundle=billing&query=data.billing.allow&input={...}` is the page with the files of the bundle `billing` of the
  *   [catalog]. Without a query, the query is the first example entrypoint of the bundle, or else the package of the
  *   first module. Without an input, the input is the first
@@ -254,7 +254,7 @@ class Debugger(
 private val KONDOR = KondorJson()
 
 /**
- * The Datastar client: `datastar.js`, next to this file. The build copies it to the classes (see `build.gradle.kts`),
+ * The Datastar client with Rocket, its web components: `datastar.js`, next to this file. The build copies it to the classes (see `build.gradle.kts`),
  * so that the debugger works in any working directory, also in the jar of an application. Another page of the
  * components serves it too, for example the tree shaking page of `rego4k-server-shaking`.
  */

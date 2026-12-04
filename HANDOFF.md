@@ -663,7 +663,7 @@ The modules are:
     errors, with their marks, not the signals, so that it cannot change the text while the user writes.
   - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Kondor, the JSON
     library of http4k in rego4k). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
-    serves the Datastar client 1.0.5 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
+    serves the Datastar client 1.0.5 in the bundle with Rocket beta.3 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
   - The task `pageFiles` (in the `build.gradle.kts` of the module) copies `datastar.js` and `debugger.css` to an output directory of the
     main source set, with no `resources` source set. The server reads them from the classpath, so it works in any
     working directory. `WorkingDirectoryTest` runs `main` in an empty directory.

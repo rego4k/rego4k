@@ -1,8 +1,9 @@
 # The licence of datastar.js
 
-`datastar.js` is the Datastar client v1.0.5: the file `bundles/datastar.js` of
-https://github.com/starfederation/datastar at the tag `v1.0.5`. The debugger serves it, so that the page works with no
-network and with a fixed version. `AssetsTest` examines its SHA-256. Datastar has the MIT licence:
+`datastar.js` is the Datastar client v1.0.5 with Rocket beta.3, the web components of Datastar: the file
+`bundles/datastar-rocket.js` of https://github.com/starfederation/datastar at the tag `v1.0.5`. The debugger serves it,
+so that the page works with no network and with a fixed version. `DebuggerTest` examines its SHA-256. The file
+`LICENSE.md` of the repository at that tag gives the MIT licence for all of it, Rocket included:
 
 ```text
 Copyright © Star Federation
