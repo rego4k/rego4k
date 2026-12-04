@@ -8,6 +8,7 @@ import parser4k.inOrder
 import parser4k.oneOf
 import parser4k.str
 import rego4k.values.Num
+import rego4k.values.Str
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
@@ -23,9 +24,14 @@ import rego4k.optins.Rego4kVolatile
 // Operators. Each operator becomes a [Call] of the builtin with the operator's name: `a + b` is `plus(a, b)`.
 // The precedence levels are in Term.kt. Calls with arguments, `f(x)`, are suffixes (Ref.kt).
 
-/** A call of the operator or function [op]. The ref of the operator has the location [operator] of its token, as in OPA. */
-@Rego4kVolatile fun call(op: String, args: List<Term>, location: Location?, operator: Location? = null) =
-    Call(Ref(Var(op, operator), emptyList(), operator), args, location)
+/**
+ * A call of the operator or function [op]. The ref of the operator has the location [operator] of its token, as in OPA.
+ * As in OPA, a name with dots is a ref with string keys: `internal.member_2` is `internal["member_2"]`.
+ */
+@Rego4kVolatile fun call(op: String, args: List<Term>, location: Location?, operator: Location? = null): Call {
+    val names = op.split('.')
+    return Call(Ref(Var(names[0], operator), names.drop(1).map { Scalar(Str(it), operator) }, operator), args, location)
+}
 
 /** One precedence level of binary operators, where the first operand is an [operand] too. */
 @Rego4kVolatile fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> =

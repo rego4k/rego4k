@@ -346,3 +346,6 @@ cases:
   query: "true"
   want_error_code: rego_type_error
   want_error: "test-0.rego:2: rego_type_error: undefined function [1]"
+- note: "parser/rego.parse_module: the operator in is a ref with a string key"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := \\\"x\\\", 1 in {\\\"x\\\": 1}\\ns := 1 in [1]\").rules[_].head.value.value[0]"
+  want_result: [{"x": {"type": "ref", "value": [{"type": "var", "value": "internal"}, {"type": "string", "value": "member_3"}]}}, {"x": {"type": "ref", "value": [{"type": "var", "value": "internal"}, {"type": "string", "value": "member_2"}]}}]
