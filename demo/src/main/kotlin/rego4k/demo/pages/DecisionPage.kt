@@ -7,6 +7,7 @@ import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.code
+import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
@@ -18,7 +19,10 @@ import kotlinx.html.nav
 import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
+import kotlinx.html.summary
 import kotlinx.html.title
+import kotlinx.html.ul
+import kotlinx.html.li
 import kotlinx.html.unsafe
 import rego4k.debugger.components.bind
 import rego4k.debugger.components.on
@@ -37,26 +41,28 @@ import rego4k.optins.Rego4kVolatile
 // `input`, so the page has no state on the server. Each action sends the signal, and the response patches the page.
 
 /**
- * The page of the decisions of the [policy] with the [input] of the [example], or of no example. The element `main`
+ * The page of the decisions of the [policy] with the [input] of the [example], or of no example, and a choice of the
+ * [bundles]. The element `main`
  * holds the signal `input`, around the element `decisions` that the actions patch, the signal `envelope` of the signed
  * decision, and the switch `pure`.
  */
-internal fun decisionPage(policy: DemoPolicy, example: SourceFile?, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
+internal fun decisionPage(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
     attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$PURE": false}"""
-    decisions(policy, example, input, emptyList(), null)
+    decisions(policy, bundles, example, input, emptyList(), null)
 }
 
 /**
  * The element `decisions`, an IDE in three columns:
- * - the examples of the [policy] in the explorer of the debugger (a click copies an example into the input), with the
- *   chosen [example] focused, the paths of the decision, and a link that opens the debugger with the input. If the
- *   bundle is writable, a form saves the input as a new example, with the [status] of the last save;
+ * - a choice of the [bundles] (see [bundleChoice]), the examples of the [policy] in the explorer of the debugger (a
+ *   click copies an example into the input), with the chosen [example] focused, the paths of the decision, and a link
+ *   that opens the debugger with the input. If the bundle is writable, a form saves the input as a new example, with
+ *   the [status] of the last save;
  * - the description of the chosen [example] (see [exampleDescription]), the [input] in the JSON editor of the
  *   debugger, and the button that asks for the decision;
  * - the [calls] of the decision (see [decision]).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decisions(policy: DemoPolicy, example: SourceFile?, input: EditorText, calls: List<Decisions.Call>, status: String?) {
+internal fun FlowContent.decisions(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText, calls: List<Decisions.Call>, status: String?) {
     div("ide") {
         id = "decisions"
         nav("explorer") {
@@ -64,6 +70,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, example: SourceFile?, inp
                 id = "title"
                 a(policy.path) { +policy.metadata.title }
             }
+            bundleChoice(policy, bundles)
             h2 { +"Examples" }
             val examples = policy.examples
             with(COMPONENTS) { explorer(Explorer(explorerRows(examples, examples.indexOf(example), emptySet(), emptySet(), { Action(policy.examplePath(examples[it])) }) { null })) }
@@ -110,6 +117,31 @@ private fun FlowContent.exampleDescription(policy: DemoPolicy, example: SourceFi
         id = "example-description"
         h2 { +"Example: ${example.exampleName}" }
         policy.description(example)?.let { markdown -> div("markdown") { unsafe { +descriptionHtml(markdown) } } }
+    }
+}
+
+/**
+ * The choice of the bundle: a list that opens and closes, with the bundle of the [policy] in its summary, and a link
+ * to the page of the decisions of each of the [bundles]. A link opens the bundle with its first example. It goes to
+ * `GET /decisions?bundle=<name>`, so the URL of each page names its bundle. The list is HTML, not a `select`, so it
+ * needs no script.
+ */
+private fun FlowContent.bundleChoice(policy: DemoPolicy, bundles: List<String>) {
+    details("bundle-choice") {
+        id = "bundle-choice"
+        summary {
+            title = "Choose another bundle"
+            +"Bundle "
+            code { +policy.name }
+        }
+        ul {
+            for (each in bundles) li {
+                a(decisionsOf(each), classes = if (each == policy.name) "chosen" else null) {
+                    id = "bundle-$each"
+                    +each
+                }
+            }
+        }
     }
 }
 

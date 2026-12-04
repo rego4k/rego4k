@@ -66,6 +66,15 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     val shakingUrl: String get() = "$SHAKING?bundle=${encode(name)}&entrypoint=${encode(metadata.decision)}"
 }
 
+/**
+ * The path that opens the page of the decisions of a bundle. Its query parameters `bundle` and `example` give the bundle
+ * and the example. Without them, it opens the first bundle with its first example.
+ */
+internal const val DECISIONS = "/decisions"
+
+/** The URL that opens the page of the decisions of the [bundle], for example `/decisions?bundle=kubernetes`. */
+internal fun decisionsOf(bundle: String): String = "$DECISIONS?bundle=${encode(bundle)}"
+
 /** The path of the tree shaking page. Its query parameters `bundle` and `entrypoint` give the bundle and the entrypoint. */
 internal const val SHAKING = "/shaking/"
 

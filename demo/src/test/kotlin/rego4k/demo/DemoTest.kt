@@ -6,6 +6,7 @@ import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -252,6 +253,38 @@ class DemoTest {
     }
 
     private fun description() = driver.findElement(By.cssSelector("#example-description .markdown")).text
+
+    @Test
+    fun `the choice of a bundle on the page of the decisions opens the bundle with its first example and its decision`() {
+        driver.get("/policies/default")
+        driver.findElement(By.id("decide")).click()
+        assertEquals(listOf("default"), chosenBundle())
+        driver.findElement(By.cssSelector("#bundle-choice summary")).click()
+        driver.findElement(By.id("bundle-kubernetes")).click()
+        assertEquals("/policies/kubernetes/decisions", driver.currentUrl)
+        assertEquals("Decisions: Kubernetes admission - rego4k demo", driver.title)
+        assertEquals(listOf("kubernetes"), chosenBundle())
+        assertEquals(example("kubernetes", "compliant-pod"), input())
+        assertEquals("Example: compliant-pod", text("example-description"))
+        assertTrue(text("decisions").contains("/bundles/kubernetes/v1/data/kubernetes/admission/review")) { text("decisions") }
+        driver.findElement(By.id("decide")).click()
+        assertEquals(listOf("200 OK", "200 OK"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
+        // The link of the chosen bundle opens it again, with its first example.
+        type("{}")
+        driver.findElement(By.id("bundle-kubernetes")).click()
+        assertEquals(example("kubernetes", "compliant-pod"), input())
+    }
+
+    @Test
+    fun `the path of the choice of a bundle names the bundle and the example, and an unknown bundle gives 404`() {
+        val response = demo(Request(GET, "/decisions?bundle=default&example=unknown-user"))
+        assertEquals(SEE_OTHER, response.status)
+        assertEquals("/policies/default/decisions?example=unknown-user", response.header("Location"))
+        assertEquals("/policies/kubernetes/decisions", demo(Request(GET, "/decisions?bundle=kubernetes&example=nothing")).header("Location"))
+        assertEquals(NOT_FOUND, demo(Request(GET, "/decisions?bundle=payroll")).status)
+    }
+
+    private fun chosenBundle() = driver.findElements(By.cssSelector("#bundle-choice a.chosen")).map { it.text }
 
     @Test
     fun `a click on an example copies it into the input`() {

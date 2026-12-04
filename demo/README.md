@@ -26,7 +26,8 @@ directory absolute, because Gradle runs the demo in the directory of the module.
 Open http://localhost:8181. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the
 decision server**. The page of the decisions opens. It has the layout of the debugger: the examples on the left, the
 input in the middle, and the decision on the right. Above the input is the description of the example,
-`examples/carol-deletes-a-user.md`, as Markdown. Click **Decide** or press Ctrl+Enter. The page shows the response
+`examples/carol-deletes-a-user.md`, as Markdown. The list **Bundle** above the examples opens the decisions of
+another bundle, with its first example. Click **Decide** or press Ctrl+Enter. The page shows the response
 of `POST /bundles/default/v1/data/httpapi/authz/decision`: `{"allow": true, "roles": ["viewer", "admin"]}`. Below it
 is the signed decision: the in-toto statement that the server signed, with the output, the hashes of the input and
 the bundle, and the principal `visitor`. Change the input, for example the user to `bob`, and decide again.

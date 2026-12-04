@@ -108,6 +108,13 @@ body.window main { flex: 1; min-height: 0; }
 .decisions h1 a:hover { color: var(--color-accent); }
 .decisions h2 { font-size: var(--text-xs); margin: var(--space-2); color: var(--color-muted); font-weight: var(--weight-bold); }
 .decisions .explorer p, .decisions .explorer form { margin: var(--space-1) var(--space-2); }
+/* The choice of the bundle: a list that opens below its summary, with a link to the decisions of each bundle. */
+.decisions .bundle-choice { margin: var(--space-1) var(--space-2) var(--space-2); font-size: var(--text-sm); }
+.decisions .bundle-choice summary { cursor: pointer; color: var(--color-muted); }
+.decisions .bundle-choice summary code { color: var(--color-text); }
+.decisions .bundle-choice ul { list-style: none; margin: var(--space-1) 0 0; padding: var(--space-1) 0; background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); }
+.decisions .bundle-choice a { display: block; padding: var(--space-1) var(--space-2); font: var(--text-xs) var(--font-mono); color: var(--color-text); text-decoration: none; overflow-wrap: anywhere; }
+.decisions .bundle-choice a:hover, .decisions .bundle-choice a.chosen { background: var(--color-accent-soft); color: var(--color-accent); }
 .decisions .explorer code { font-size: var(--text-xs); word-break: break-all; }
 .decisions .input { display: flex; flex-direction: column; }
 .decisions .input h2 { margin-left: 0; }

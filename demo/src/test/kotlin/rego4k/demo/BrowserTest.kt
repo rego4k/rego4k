@@ -83,6 +83,18 @@ class BrowserTest {
     }
 
     @Test
+    fun `the choice of a bundle on the page of the decisions opens the decisions of that bundle`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.open("http://localhost:${server.address.port}", "/decisions")
+        assertEquals("/policies/default/decisions", browser.text("location.pathname"))
+        browser.eval("document.querySelector('#bundle-choice summary').click()")
+        assertEquals("true", browser.text("document.getElementById('bundle-choice').open"))
+        browser.eval("document.getElementById('bundle-kubernetes').click()")
+        browser.waitUntil("location.pathname === '/policies/kubernetes/decisions' && document.getElementById('example-description') !== null")
+        assertEquals("Example: compliant-pod", browser.text("document.getElementById('example-description').textContent"))
+    }
+
+    @Test
     fun `the coloured text of the editor, the code view and the panels follow the chosen theme`(@TempDir storage: File) {
         val browser = Browser(storage)
         browser.open("http://localhost:${server.address.port}", "/debugger/")

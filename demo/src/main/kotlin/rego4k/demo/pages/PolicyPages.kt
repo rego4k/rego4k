@@ -12,6 +12,7 @@ import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.core.then
 import org.http4k.core.with
 import org.http4k.filter.ServerFilters
@@ -61,6 +62,8 @@ import rego4k.values.Str
  * - `POST /policies/{name}/examples/{example}`: choose an example. The response replaces the element `example`.
  * - `POST /policies/{name}/files/{path}`: show the file with the path in the code view. The response replaces the
  *   element `files`.
+ * - `GET /decisions?bundle={name}&example={example}`: a redirect to the page of the decisions of the bundle, or of the
+ *   first bundle if there is no parameter `bundle`. The choice of the bundle on the page of the decisions sends it.
  * - `GET /policies/{name}/decisions?example={example}`: the page of the decisions, with the input of the example, or
  *   of the first example if there is no parameter `example`.
  * - `POST /policies/{name}/decisions`: ask the decision server for the decision of the input in the signals. The
@@ -111,10 +114,19 @@ class PolicyPages(
             val file = policy?.file(request.path("path")!!)
             if (policy == null || file == null) notFound else patch { files(policy, file) }
         },
+        DECISIONS bind GET to { request ->
+            val name = request.query("bundle") ?: directory.bundles().firstOrNull()?.name
+            val policy = name?.let(::policy)
+            when {
+                name == null -> redirect("/")
+                policy == null -> notFound
+                else -> redirect(request.query("example")?.let(policy::example)?.let(policy::decisionsUrl) ?: policy.decisionsPath)
+            }
+        },
         "/policies/{name}/decisions" bind GET to { request ->
             val policy = policy(request.path("name")!!)
             val example = request.query("example")?.let { policy?.example(it) } ?: policy?.examples?.firstOrNull()
-            if (policy == null) notFound else html(decisionPage(policy, example, input(example?.text ?: "{}")))
+            if (policy == null) notFound else html(decisionPage(policy, names(), example, input(example?.text ?: "{}")))
         },
         "/policies/{name}/decisions" bind POST to { request ->
             val policy = policy(request.path("name")!!)
@@ -157,13 +169,13 @@ class PolicyPages(
                 }
             }
             val policy = policy(name)
-            if (policy == null) notFound else patch { decisions(policy, policy.example(example), input, emptyList(), status) }
+            if (policy == null) notFound else patch { decisions(policy, names(), policy.example(example), input, emptyList(), status) }
         },
         "/policies/{name}/decisions/examples/{example}" bind POST to { request ->
             val policy = policy(request.path("name")!!)
             val example = policy?.example(request.path("example")!!)
             if (policy == null || example == null) notFound
-            else patch(inputSignal(example.text)) { decisions(policy, example, input(example.text), emptyList(), null) }
+            else patch(inputSignal(example.text)) { decisions(policy, names(), example, input(example.text), emptyList(), null) }
         },
         "/policies/{name}/${Action.text(Field.INPUT).path}" bind POST to { request -> patch { errors(COMPONENTS, input(signal(request, Field.INPUT.signal))) } },
     ))
@@ -181,6 +193,9 @@ class PolicyPages(
 
     /** The JSON [text] of the input, coloured, with the error if it is not JSON. */
     private fun input(text: String) = colours.json(Field.INPUT, "the input", text, readOnly = false)
+
+    /** The names of the bundles of the directory, in their order. */
+    private fun names(): List<String> = directory.bundles().map { it.name }
 
     /** The policies of the bundles of the directory, and the errors of the bundles that the demo cannot read. */
     private fun policies(): Pair<List<DemoPolicy>, List<String>> {
@@ -225,6 +240,9 @@ class PolicyPages(
         return Response(OK).with(events of patches + PatchElements(Element.of(html.replace("\r", "&#13;"))))
     }
 }
+
+/** A redirect to the [location], as a response to a form or a link: the browser gets the location. */
+private fun redirect(location: String) = Response(SEE_OTHER).header("Location", location)
 
 private fun html(page: String) = Response(OK).header("Content-Type", "text/html; charset=utf-8").body(page)
 
