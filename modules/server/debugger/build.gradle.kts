@@ -55,6 +55,7 @@ dependencies {
     implementation(project(":builtins-stdlib"))
     implementation(project(":builtins-re2"))
     api(project(":testing-core"))
+    implementation(project(":formatter"))
 
     testImplementation(project(":builtins-http4k-send"))
     testImplementation(project(":server-policies"))

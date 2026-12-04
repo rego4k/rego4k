@@ -131,6 +131,14 @@ class DemoTest {
         assertTrue(text("tool-text").contains("\"package\": {")) { text("tool-text") }
     }
 
+    @Test
+    fun `Format in the debugger formats the module in the editor as opa fmt does`() {
+        driver.get("/policies/kubernetes")
+        driver.findElement(By.id("open-debugger")).click()
+        driver.findElement(By.id("tool-format")).click()
+        assertEquals("Format admission.rego is formatted already.", text("tool-summary"))
+    }
+
     /** The texts of the elements that match the CSS [selector] and that show. */
     private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
 

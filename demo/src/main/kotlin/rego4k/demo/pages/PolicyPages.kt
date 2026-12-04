@@ -25,6 +25,7 @@ import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind
 import org.http4k.routing.path
 import org.http4k.routing.routes
+import rego4k.demo.verifications.verification
 import rego4k.debugger.catalogs.FileChange
 import rego4k.debugger.catalogs.SaveException
 import rego4k.debugger.colours.Colours

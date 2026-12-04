@@ -258,6 +258,9 @@ The page has no watch of expressions.
 Below the editors, the bar **Tools** has a button for each tool of the debugger. A tool runs on the files, the query
 and the input of the page, and its output shows below the bar. A tool runs while the page edits, so a click in a
 replay ends the replay. The tools by default are `OPA_TOOLS` (package `rego4k.debugger.tools.opa`):
+- **Format** formats the module in the editor as `opa fmt` does (`Formatter` of `rego4k-formatter`), and puts the
+  result in the editor. The page keeps the text in its signals, so **Save** writes it. It also formats the JSON
+  documents, as the button **Format** of the input does.
 - **Test** runs the tests of the modules, as `opa test` does (`TestRunner` of `rego4k-testing-core`), with the data
   files as the data. Each test shows its outcome (`PASS`, `FAIL`, `ERROR` or `SKIPPED`), its name, its file and line,
   and its error or the output of `print`.

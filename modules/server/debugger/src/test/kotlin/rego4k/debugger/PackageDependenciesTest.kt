@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
  * - The `main` function uses `Builtins.stdlib(Re2Engine)` of `rego4k-builtins-stdlib` and `rego4k-builtins-re2`.
  * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
  * - The tools use `rego4k-testing-core` (`testing`), the test runner of `opa test`, and OPA's AST JSON
- *   (`ast.encodings` and `encodings`) of `opa parse`.
+ *   (`ast.encodings` and `encodings`) of `opa parse`, and the formatter of `opa fmt` (`formatter`).
  *
  * Inside the module, the packages are layers, from the bottom up: `recordings` (the state of an evaluation from its
  * trace), `replays` (the replay of a query to a step), `signals` (the state of the page), `catalogs` (the bundles of
@@ -45,7 +45,7 @@ class PackageDependenciesTest {
                     resideInAnyPackage(
                         "rego4k", "rego4k.debugger..", "rego4k.ast", "rego4k.ast.terms", "rego4k.ast.encodings", "rego4k.evaluator", "rego4k.evaluator.tracers", "rego4k.values..", "rego4k.ast.sources", "rego4k.caches", "rego4k.parser.grammar",
                         "rego4k.encodings..", "rego4k.errors..", "rego4k.builtins..", "rego4k.stdlib", "rego4k.full", "rego4k.re2", "rego4k.optins",
-                        "rego4k.testing",
+                        "rego4k.testing", "rego4k.formatter",
                     ),
                 ),
             )

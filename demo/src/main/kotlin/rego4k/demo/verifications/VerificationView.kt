@@ -1,4 +1,4 @@
-package rego4k.demo.pages
+package rego4k.demo.verifications
 
 import kotlinx.html.FlowContent
 import kotlinx.html.a
@@ -20,8 +20,6 @@ import kotlinx.html.DL
 import kotlinx.html.ul
 import rego4k.debugger.components.on
 import rego4k.debugger.models.Action
-import rego4k.demo.verifications.DemoKeys
-import rego4k.demo.verifications.Verification
 import rego4k.signing.verifier.Decision
 import java.util.Base64
 

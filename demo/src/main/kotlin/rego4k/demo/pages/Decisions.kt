@@ -13,6 +13,7 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import rego4k.demo.verifications.verification
 import rego4k.debugger.colours.jsonSpans
 import rego4k.debugger.components.spans
 import rego4k.debugger.models.Action

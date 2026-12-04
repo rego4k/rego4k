@@ -90,6 +90,30 @@ class ToolsTest {
     }
 
     @Test
+    fun `Format formats the module in the editor as opa fmt does, and keeps it in the editor`() {
+        replace("editor", "package app\nallow if {input.x==1}\n")
+        page.click("tool-format")
+        assertEquals("Format Formatted policy.rego, as opa fmt does.", page.text("tool-summary"))
+        assertEquals("package app\n\nallow if input.x == 1", page.text("editor").trim())
+        page.click("tool-format")
+        assertEquals("Format policy.rego is formatted already.", page.text("tool-summary"))
+    }
+
+    @Test
+    fun `Format of an empty module or a module that does not parse keeps the text, and shows the error`() {
+        replace("editor", "")
+        page.click("tool-format")
+        assertEquals("Format policy.rego does not parse, so it cannot be formatted.", page.text("tool-summary"))
+        replace("editor", "package app\nallow if {")
+        page.click("tool-format")
+        assertTrue(page.text("tool-text").contains("rego_parse_error")) { page.text("tool-text") }
+        assertEquals("package app\nallow if {", page.text("editor").trim())
+        page.focus("data.json")
+        page.click("tool-format")
+        assertEquals("Format Formatted the JSON documents. Open a Rego module in the editor to format it.", page.text("tool-summary"))
+    }
+
+    @Test
     fun `a tool in a replay ends the replay, and the editors show again with the output`() {
         page.debug(POLICY, "x := data.app.allow")
         assertEquals(emptyList<String>(), page.texts(".tool-bar button"))
