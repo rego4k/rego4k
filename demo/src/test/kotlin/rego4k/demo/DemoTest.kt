@@ -14,6 +14,7 @@ import org.openqa.selenium.By
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.pages.DocsLinks
 import rego4k.demo.pages.FONTSHARE
 import rego4k.encodings.JsonReader
 import rego4k.values.Arr
@@ -149,6 +150,18 @@ class DemoTest {
         driver.findElement(By.id("tool-partial")).click()
         assertTrue(text("tool-summary").startsWith("Partial ")) { text("tool-summary") }
         assertTrue(text("tool-text").contains("\"partial\"")) { text("tool-text") }
+    }
+
+    @Test
+    fun `each page has a footer with a chip for each module of the demo, which links to its section of the docs`() {
+        val chips = DocsLinks.MODULES.map { it.label }
+        driver.get("/")
+        assertEquals(chips, driver.findElements(By.cssSelector("#modules .chip")).map { it.text })
+        assertEquals("https://rego4k.dev/docs/modules/#rego4k-server-debugger", driver.findElement(By.id("module-rego4k-server-debugger")).getAttribute("href"))
+        driver.findElement(By.linkText("Debugger")).click()
+        assertEquals(chips, driver.findElements(By.cssSelector("#modules .chip")).map { it.text })
+        driver.findElement(By.linkText("OpenAPI")).click()
+        assertEquals(chips, driver.findElements(By.cssSelector("#modules .chip")).map { it.text })
     }
 
     /** The texts of the elements that match the CSS [selector] and that show. */

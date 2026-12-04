@@ -26,6 +26,13 @@ class DocsLinksTest {
         assertEquals(emptyList<String>(), missing)
     }
 
+    @Test
+    fun `the footer names each module of rego4k that the build file of the demo depends on, in its order`() {
+        val projects = Regex("""^\s*implementation\(project\(":([a-z0-9-]+)"\)\)""", RegexOption.MULTILINE)
+            .findAll(File("build.gradle.kts").readText()).map { "rego4k-" + it.groupValues[1] }.toList()
+        assertEquals(projects, DocsLinks.MODULES.map { it.label })
+    }
+
     /** The Markdown file of the page at the [path] of the site: `/docs/` is `docs/index.md`, `/docs/bundles/` is `docs/bundles.md`. */
     private fun markdown(path: String): File {
         val name = path.trim('/')

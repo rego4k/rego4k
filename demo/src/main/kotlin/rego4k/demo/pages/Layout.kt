@@ -5,6 +5,9 @@ import kotlinx.html.HEAD
 import kotlinx.html.HTML
 import kotlinx.html.MAIN
 import kotlinx.html.a
+import kotlinx.html.footer
+import kotlinx.html.li
+import kotlinx.html.ul
 import kotlinx.html.body
 import kotlinx.html.div
 import kotlinx.html.head
@@ -27,7 +30,8 @@ import rego4k.demo.files.DemoFiles
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.docs.pages.DocsFrame
 
-// The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
+// The layout of each page of the demo: the navigation at the top, the content below it, and the modules of the demo in
+// the footer. The debugger has the same
 // navigation (see PAGE_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
 
 /**
@@ -50,6 +54,7 @@ internal fun document(title: String, classes: String, docs: List<DocsLink>, inde
         navigation()
         docsLinks(docs)
         main { content() }
+        modules()
     }
 }
 
@@ -71,6 +76,7 @@ val PAGE_FRAME = PageFrame { page ->
             },
         )
         main { page.content(this) }
+        modules()
     }
 }
 
@@ -82,6 +88,21 @@ val DOCS_FRAME = DocsFrame { docs ->
         navigation()
         docsLinks(listOf(DocsLinks.OPENAPI))
         main { docs.content(this) }
+        modules()
+    }
+}
+
+/**
+ * The footer of each page: the modules of rego4k that the demo is built from ([DocsLinks.MODULES]), each as a chip that
+ * links to its section of the docs.
+ */
+private fun FlowContent.modules() {
+    footer("modules") {
+        id = "modules"
+        span { +"This demo is built from these modules:" }
+        ul("chips") {
+            for (module in DocsLinks.MODULES) li { a(module.href, classes = "chip") { id = module.id; +module.label } }
+        }
     }
 }
 

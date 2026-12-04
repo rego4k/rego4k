@@ -42,6 +42,16 @@ object DocsLinks {
     /** The page of the OpenAPI descriptions: the modules of the decision server. */
     val OPENAPI = DocsLink("docs-openapi", "The modules of the server", "/docs/server/", "the-modules")
 
+    /**
+     * The modules of rego4k that the demo depends on: the projects of `dependencies` in `demo/build.gradle.kts`, as
+     * artifacts. Each is a link to the section of the module on the page of the modules. The footer of each page shows
+     * them, and `DocsLinksTest` checks that the list is the list of the build file.
+     */
+    val MODULES = listOf(
+        "rego4k-server-policies", "rego4k-server-signing", "rego4k-signing-verifier", "rego4k-server-debugger",
+        "rego4k-server-shaking", "rego4k-server-docs", "rego4k-builtins-stdlib", "rego4k-builtins-re2", "rego4k-builtins-http4k-send",
+    ).map { DocsLink("module-$it", it, "/docs/modules/", it) }
+
     /** All the links. */
-    val ALL = listOf(POLICIES, POLICY, DECISIONS, SIGNED_DECISION, DEBUGGER, EDITOR, SHAKING, OPENAPI)
+    val ALL = listOf(POLICIES, POLICY, DECISIONS, SIGNED_DECISION, DEBUGGER, EDITOR, SHAKING, OPENAPI) + MODULES
 }

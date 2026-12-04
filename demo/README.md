@@ -82,6 +82,10 @@ The signed decision also links to the page of its format. All the links are in `
 needs one change in the demo. `DocsLinksTest` reads the pages of the site in `site/content/pages`, and fails if a page
 or a heading of a link does not exist.
 
+The footer of each page names the modules of rego4k that the demo is built from, each as a chip that links to its
+section on https://rego4k.dev/docs/modules/. The list is `DocsLinks.MODULES`. `DocsLinksTest` checks that it is the
+list of the projects in the `dependencies` of `build.gradle.kts`, so add a module to both.
+
 ## The distribution
 
 `./gradlew :demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds the
