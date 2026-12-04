@@ -1,0 +1,19 @@
+{
+  "action": "read",
+  "document": {
+    "classification": "internal",
+    "id": "staff-handbook",
+    "shares": [],
+    "teams": [
+      "people"
+    ]
+  },
+  "time": "2026-12-04T10:00:00Z",
+  "user": {
+    "name": "frank",
+    "roles": [
+      "contractor"
+    ],
+    "teams": []
+  }
+}

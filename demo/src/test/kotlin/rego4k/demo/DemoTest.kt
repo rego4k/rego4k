@@ -44,7 +44,7 @@ class DemoTest {
     fun `the list shows each policy, and a click opens the page of the policy`() {
         driver.get("/")
         assertEquals("Policies - rego4k demo", driver.title)
-        val titles = listOf("RBAC for an HTTP API", "Change windows", "Data filtering", "Expense approval with http.send", "Kubernetes admission", "Order approval with a shared library")
+        val titles = listOf("RBAC for an HTTP API", "Change windows", "Data filtering", "Expense approval with http.send", "Kubernetes admission", "Order approval with a shared library", "The policies of a company platform")
         assertEquals(titles, driver.findElements(By.cssSelector("#policies li a")).map { it.text })
         driver.findElement(By.linkText("Kubernetes admission")).click()
         assertEquals("Kubernetes admission", text("title"))
@@ -190,7 +190,7 @@ class DemoTest {
         driver.get("/debugger/")
         // No bundle is open, so the first view shows the tab of the bundles.
         assertEquals(listOf("Bundles"), shown(".panel-bar .tab.chosen"))
-        assertEquals(listOf("default", "change-windows", "documents", "expenses", "kubernetes", "orders"), shown("#catalog .name"))
+        assertEquals(listOf("default", "change-windows", "documents", "expenses", "kubernetes", "orders", "platform"), shown("#catalog .name"))
         assertEquals(emptyList<String>(), shown("#explorer li"))
 
         driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith("orders") }.click()
@@ -418,17 +418,52 @@ class DemoTest {
     }
 
     @Test
-    fun `tree shaking from the navigation shakes the first bundle for its first example entrypoint, and Shake with an empty field does the same`() {
+    fun `tree shaking from the navigation shakes the bundle platform for its first example entrypoint, and Shake with an empty field does the same`() {
         driver.get("/")
         driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
-        assertEquals("httpapi/authz/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
-        assertEquals(listOf("httpapi/authz/decision", "httpapi/authz/allow"), driver.findElements(By.cssSelector("#entrypoint-list option")).take(2).map { it.getAttribute("value") })
-        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/decision keeps")) { text("status") }
+        assertEquals("platform", driver.findElement(By.cssSelector("#bundle option[selected]")).text)
+        assertEquals("api/authz/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertEquals(
+            listOf("api/authz/decision", "documents/access/decision", "deployments/approval/decision", "billing/refunds/decision", "api/authz/rate_limit"),
+            driver.findElements(By.cssSelector("#entrypoint-list option")).take(5).map { it.getAttribute("value") },
+        )
+        assertTrue(text("status").startsWith("Tree shaking for api/authz/decision keeps 82 lines, deletes 326")) { text("status") }
+        assertEquals(listOf("5", "13"), listOf("kept-files", "removed-files").map(::text))
+        assertEquals(listOf("data.json", "policy.rego", "audit.rego", "roles.rego", "text.rego"), keptFiles())
+        assertEquals("api/authz/policy.rego: 32 lines kept, 6 deleted, 0 added", text("file-title"))
+        assertTrue(lines("deleted").contains("rate_limit := 600 if roles.has_role(input.user, \"service\")")) { lines("deleted").toString() }
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "roles.rego" }.click()
+        assertTrue(lines("deleted").contains("member_of(user, team) if team in user.teams")) { lines("deleted").toString() }
+
         val field = driver.findElement(By.id("entrypoints"))
         field.clear()
         driver.findElement(By.id("shake")).click()
-        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/decision keeps")) { text("status") }
+        assertTrue(text("status").startsWith("Tree shaking for api/authz/decision keeps 82 lines")) { text("status") }
     }
+
+    @Test
+    fun `tree shaking of the bundle platform for another example entrypoint keeps other files`() {
+        driver.get("/")
+        driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
+        val field = driver.findElement(By.id("entrypoints"))
+        field.clear()
+        field.sendKeys("deployments/approval/decision")
+        driver.findElement(By.id("shake")).click()
+        assertTrue(text("status").startsWith("Tree shaking for deployments/approval/decision keeps 79 lines, deletes 329")) { text("status") }
+        assertEquals(listOf("data.json", "policy.rego", "calendar.rego", "roles.rego"), keptFiles())
+
+        field.clear()
+        field.sendKeys("billing/refunds/decision")
+        driver.findElement(By.id("shake")).click()
+        assertTrue(text("status").startsWith("Tree shaking for billing/refunds/decision keeps 104 lines, deletes 304")) { text("status") }
+        assertEquals(listOf("data.json", "policy.rego", "audit.rego", "calendar.rego", "money.rego", "roles.rego", "text.rego"), keptFiles())
+    }
+
+    /** The text of each line of the code view with the [change], for example `deleted`. */
+    private fun lines(change: String) = driver.findElements(By.cssSelector("#code .line.$change .text")).map { it.text.trim() }
+
+    /** The names of the files of the explorer of the tree shaking page that the shaken bundle keeps. */
+    private fun keptFiles() = driver.findElements(By.cssSelector("#explorer li.file:not(.removed)")).map { it.text }
 
     @Test
     fun `the link from the page of a policy opens tree shaking for its decision, in the navigation of the demo`() {
@@ -449,7 +484,7 @@ class DemoTest {
 
     @Test
     fun `tree shaking for the decision of each policy keeps the files that the decision needs`() {
-        for (name in listOf("default", "kubernetes", "documents", "change-windows", "expenses", "orders")) {
+        for (name in listOf("default", "kubernetes", "documents", "change-windows", "expenses", "orders", "platform")) {
             driver.get("/policies/$name")
             driver.findElement(By.id("open-shaking")).click()
             assertTrue(text("status").startsWith("Tree shaking for ")) { "$name: ${text("status")}" }

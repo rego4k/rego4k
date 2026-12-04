@@ -1,0 +1,1 @@
+The support tool sends a refund to `billing/refunds/decision`. Heidi is in the finance team, and the refund of 120 GBP is 140.4 EUR, below her limit. The policy **allows** the refund, and the audit record masks the card number.

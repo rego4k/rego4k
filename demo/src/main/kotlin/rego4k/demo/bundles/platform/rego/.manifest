@@ -1,0 +1,19 @@
+{
+  "revision": "2026-12-04",
+  "roots": [
+    "api",
+    "billing",
+    "deployments",
+    "documents",
+    "lib"
+  ],
+  "metadata": {
+    "entrypoints": [
+      "api/authz/decision",
+      "documents/access/decision",
+      "deployments/approval/decision",
+      "billing/refunds/decision",
+      "api/authz/rate_limit"
+    ]
+  }
+}

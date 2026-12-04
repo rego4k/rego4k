@@ -63,6 +63,14 @@ through each line that tree shaking deletes, for example the rule `can_read` and
 the decision does not call. Click **Shaken** to see the text of the shaken file. On the right are the counts, the
 builtins that the shaken bundle needs, and a legend.
 
+Click **Tree shaking** in the navigation. The page opens on the bundle `platform`, with four decisions of a company
+platform and shared libraries in `lib/`. It shakes the bundle for the first example entrypoint, `api/authz/decision`.
+The code view shows `api/authz/policy.rego`, and strikes through the rule `rate_limit`, which the decision does not use.
+The explorer strikes through the packages of the other decisions, the tests, `lib/calendar.rego` and `lib/money.rego`.
+In `lib/roles.rego`, the code view strikes through the functions that only the other decisions use. Type
+`billing/refunds/decision` in the field, or choose it from the list, and click **Shake**. Now the page keeps
+`lib/money.rego` and `lib/calendar.rego`, and it removes the package `api`.
+
 The other paths go to the decision server, so an OPA client works too:
 
 ```sh
@@ -287,13 +295,14 @@ the demo, start it on their directory: `just demo demo/src/main/kotlin/rego4k/de
 | `documents` | `documents/filter/visible` | `engineer`, `finance-manager`, `auditor`, `contractor` | Data filtering: the policy gives the documents that the user can read, not yes or no. |
 | `change-windows` | `changes/window/decision` | `standard-change`, `emergency-change`, `emergency-without-approval` | `time.now_ns`, `time.clock` and `time.weekday` in `Europe/London`. These builtins are provided, so the signed decision records the time and the version of the zone data. |
 | `orders` | `orders/approval/decision` | `within-the-limit`, `over-the-limit`, `not-a-buyer` | Tree shaking: a shared library (`lib/roles.rego`, `lib/money.rego`, `lib/strings.rego`) of which the decision uses a few rules, a rule `can_read` that the decision does not use, and data (`tax`, `suppliers`) that it does not read. Open the tree shaking page from the page of the policy. |
+| `platform` | `api/authz/decision` | `api-alice-reads-a-report`, `api-alice-restarts-a-service`, `billing-heidi-refunds-an-order`, `billing-heidi-refunds-over-the-limit`, `deployments-grace-deploys-checkout`, `deployments-grace-deploys-in-the-freeze`, `documents-erin-reads-a-shared-roadmap`, `documents-frank-reads-the-handbook` | Tree shaking: four decisions in one bundle (`api/authz`, `documents/access`, `deployments/approval`, `billing/refunds`), each with its own entrypoint, the rule `api/authz/rate_limit`, and shared libraries (`lib/roles`, `lib/text`, `lib/calendar`, `lib/money`, `lib/audit`). Each decision uses some rules of some libraries. The tree shaking page opens on this bundle. The page of the policy evaluates `api/authz/decision`, so the examples of the other decisions give a denial there. Open the debugger with the query of their entrypoint. |
 | `expenses` | `expenses/approval/decision` | `manager-approves`, `self-approval`, `over-the-limit`, `unknown-employee` | `http.send` to a staff directory. `StaffDirectory` answers in memory. `http.send` is impure, so the server does not sign the decision: the signed decision gives 500. |
 
 To add a built-in bundle, add a directory in this layout.
 
-The bundles `default`, `expenses` and `orders` have Rego tests, as a team writes them: `policy_test.rego` (with test
-cases for the permissions), `approval_test.rego` of `expenses` (with `http.send` replaced by `with`) and
-`approval_test.rego` of `orders`. Run them with `just test-rego -b demo/src/main/kotlin/rego4k/demo/bundles/default/rego`,
+The bundles `default`, `expenses`, `orders` and `platform` have Rego tests, as a team writes them: `policy_test.rego`
+(with test cases for the permissions), `approval_test.rego` of `expenses` (with `http.send` replaced by `with`),
+`approval_test.rego` of `orders`, and a `policy_test.rego` for each decision of `platform`. Run them with `just test-rego -b demo/src/main/kotlin/rego4k/demo/bundles/default/rego`,
 or with `opa test -b`. The debugger offers the input of each test as an example.
 
 ## The pages
@@ -360,7 +369,8 @@ on an example, and the debugger with an example (it steps to the result). On the
 the examples, the decision and the signed decision, an edited input, an input that is not JSON, the decision of the
 policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
 descriptions from the navigation, and the tree shaking page from the page of each policy. For the bundle `orders`, it
-checks the removed files and the deleted lines.
+checks the removed files and the deleted lines. It opens the tree shaking page from the navigation, checks the dry run
+of the bundle `platform` for its first example entrypoint, and then shakes it for two other entrypoints.
 
 `DirectoryDemoTest` drives the demo on a temporary directory with `DatastarWebDriver`: an edit in the debugger that it
 saves, a file that another editor changed before the save, a `bundle.tar.gz` that is read-only, a new bundle, a name

@@ -1,0 +1,10 @@
+{
+  "services": {
+    "checkout": {"owner": "payments", "tier": 1},
+    "search": {"owner": "discovery", "tier": 2},
+    "reports": {"owner": "analytics", "tier": 3}
+  },
+  "freezes": [
+    {"start": "2026-12-21T00:00:00Z", "end": "2027-01-04T00:00:00Z", "reason": "the end of the year"}
+  ]
+}

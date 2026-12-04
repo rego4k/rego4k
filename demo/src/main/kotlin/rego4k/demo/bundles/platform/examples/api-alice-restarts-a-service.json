@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "path": "/services/checkout/restart",
+  "token": "eyJhbGciOiJFUzI1NiJ9.e30.c2lnbmF0dXJl",
+  "user": {
+    "name": "alice",
+    "roles": [
+      "viewer"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "action": "read",
+  "document": {
+    "classification": "Confidential",
+    "id": "roadmap-2027",
+    "shares": [
+      {
+        "expires": "2026-12-31T00:00:00Z",
+        "user": "erin"
+      }
+    ],
+    "teams": [
+      "product"
+    ]
+  },
+  "time": "2026-12-04T10:00:00Z",
+  "user": {
+    "name": "erin",
+    "roles": [],
+    "teams": [
+      "sales"
+    ]
+  }
+}

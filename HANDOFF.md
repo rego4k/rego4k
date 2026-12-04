@@ -473,6 +473,8 @@ The modules are:
     `TreeShaking.module(bundles, path, frame)` put the debugger and the tree shaking page in the navigation of the demo,
     with one `PAGE_FRAME`. The page of each policy links to the tree shaking page, with its decision as the entrypoint.
     The bundle `orders` has a shared library of which the decision uses a few rules, so tree shaking shows an effect.
+    The bundle `platform` has four decisions and five shared libraries. The tree shaking page opens on it
+    (`DemoBundles.firstToShake`), so its first view deletes 326 of 408 lines and removes 13 of 18 files.
     `DemoTest` drives all of it with `DatastarWebDriver`.
   - The demo has the look of the site (2026-12-03). `demo.css` uses only the tokens, and it maps the custom properties
     of the debugger (`--bg`, `--panel`, `--tok-keyword`, `--mono` and so on) to the tokens on the `body`. Code is on

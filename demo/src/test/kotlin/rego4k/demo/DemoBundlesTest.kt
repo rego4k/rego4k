@@ -22,7 +22,7 @@ class DemoBundlesTest {
     private val rego = Rego(Builtins.stdlib(Re2Engine) + Builtins.httpSend(StaffDirectory))
 
     @TestFactory
-    fun `the rego tests of the bundles`() = listOf("default", "expenses", "orders").map { name ->
+    fun `the rego tests of the bundles`() = listOf("default", "expenses", "orders", "platform").map { name ->
         dynamicContainer(name, RegoTests.junit(TestRunner(rego, traced = true), PolicyFiles.bundle(DemoFiles.file("bundles/$name/rego").toPath())))
     }
 }

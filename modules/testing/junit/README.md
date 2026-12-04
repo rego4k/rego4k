@@ -35,8 +35,8 @@ its Rego test. If a module does not parse or compile, the factory throws the err
 
 ## Use in rego4k
 
-The demo of the server ([`demo`](../../../demo/README.md)) has tests in its bundles `default`, `expenses` and
-`orders`. `DemoBundlesTest` runs them with this module.
+The demo of the server ([`demo`](../../../demo/README.md)) has tests in its bundles `default`, `expenses`,
+`orders` and `platform`. `DemoBundlesTest` runs them with this module.
 
 ## Why it is a separate module
 

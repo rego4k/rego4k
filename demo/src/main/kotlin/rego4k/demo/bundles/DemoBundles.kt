@@ -26,6 +26,8 @@ import rego4k.full.stdlib
  * - `change-windows`: a policy that reads the time with `time.now_ns`, a provided builtin.
  * - `expenses`: a policy that calls `http.send`. The [StaffDirectory] answers in memory.
  * - `orders`: a policy that uses a few rules of a shared library. Tree shaking removes the other rules.
+ * - `platform`: four decisions of a company platform with shared libraries. The tree shaking page opens on it (see
+ *   [firstToShake]).
  */
 object DemoBundles {
     /** The built-in bundles. The pages cannot change them. */
@@ -46,6 +48,15 @@ object DemoBundles {
         for (bundle in others) named(listOf(bundle)) { hosted.host(BundleName(bundle.name), bundle::bundle) }
         return hosted
     }
+
+    /** The bundle of the built-in bundles that shows tree shaking best: each decision uses only a part of the bundle. */
+    val PLATFORM = BundleName("platform")
+
+    /**
+     * The bundle that the tree shaking page shows first: [PLATFORM] if the [bundles] have it, or else the default bundle.
+     * The default bundle of the built-in bundles is one policy, and tree shaking deletes nothing from it.
+     */
+    fun firstToShake(bundles: HostedBundles): BundleName = PLATFORM.takeIf { bundles.policy(it) != null } ?: HostedBundles.DEFAULT
 
     /** The result of [host], with the path of the bundle in the message of an error of the compiler. */
     private fun <T> named(bundles: List<BundleDirectory>, host: () -> T): T = try {

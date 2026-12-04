@@ -1,0 +1,16 @@
+{
+  "public_prefixes": ["/health", "/status"],
+  "permissions": {
+    "viewer": [
+      {"method": "GET", "path": "/reports/*"},
+      {"method": "GET", "path": "/services/*"}
+    ],
+    "editor": [
+      {"method": "GET", "path": "/reports/*"},
+      {"method": "PUT", "path": "/reports/*"}
+    ],
+    "operator": [
+      {"method": "POST", "path": "/services/*/restart"}
+    ]
+  }
+}

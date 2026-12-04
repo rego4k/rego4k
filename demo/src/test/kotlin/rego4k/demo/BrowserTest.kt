@@ -187,7 +187,7 @@ class BrowserTest {
                 browser.click("tool-explain", "document.getElementById('tool-text') !== null")
                 browser.eval("document.getElementById('tools').scrollIntoView()")
             },
-            "shaking" to { browser, base -> browser.open(base, "/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision") },
+            "shaking" to { browser, base -> browser.open(base, "/shaking/") },
             "openapi" to { browser, base -> browser.load("$base/openapi") },
         )
     }

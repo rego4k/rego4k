@@ -1,0 +1,5 @@
+{
+  "max_days": 90,
+  "limits": {"finance": 500, "manager": 5000},
+  "rates": {"EUR": 1, "GBP": 1.17, "USD": 0.92}
+}
