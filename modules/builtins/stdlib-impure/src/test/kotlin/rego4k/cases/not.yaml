@@ -99,3 +99,15 @@ cases:
     r if { not input.x < 5 }
   query: "x := data.p"
   want_result: [{"x": {}}]
+# OPA moves the refs of an object term in a `not` in the order of the keys, so a string key comes before a ref key.
+- note: "not/the refs of an object term move in the order of the keys"
+  modules:
+  - |
+    package p
+
+    r := "a"
+
+    r := "b"
+  query: "not is_number({data.nope: 1, \"p\": data.p.r})"
+  want_error_code: eval_conflict_error
+  want_error: "rule data.p.r produced conflicting values"

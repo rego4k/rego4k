@@ -5,6 +5,7 @@ import rego4k.ast.Expr
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.ast.traversals.compareTerms
 import rego4k.optins.Rego4kVolatile
 
 // The rewrite of `not`, as OPA does it: `expandExpr` and `rewriteDynamics` in `v1/ast/compile.go`.
@@ -71,8 +72,9 @@ import rego4k.optins.Rego4kVolatile
         when (t) {
             is Ref -> bind(Ref(t.head, t.path.map { callRecursive(it) }), e, before)
             is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
-            is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
-            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            // As in OPA, the items of a set and the entries of an object move in the order of their terms.
+            is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { callRecursive(it) })
+            is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
             is ArrayCompr, is SetCompr, is ObjectCompr -> bind(t, e, before)
             else -> t
         }
