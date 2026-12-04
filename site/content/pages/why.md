@@ -283,7 +283,15 @@ They need no support modules.
 
 `Toolchain.embedded` implements the capability `PartialEvaluation` with it. The partial evaluator is a **second
 evaluator**, a port of OPA's, so that the residual queries are OPA's (see
-[Partial evaluation](/divergences/#partial-evaluation) in the divergences).
+[Partial evaluation](/divergences/#partial-evaluation) in the divergences). It has OPA's options:
+`PartialOptions(disableInlining, shallowInlining, nondeterministicBuiltins)`, and it type-checks the residual queries
+as OPA does.
+
+The same partial evaluation is in three other places:
+- `rego4k eval --partial -u input.document`, with the flags `--disable-inlining`, `--shallow-inlining` and
+  `--nondeterminstic-builtins` of `opa eval`.
+- `POST /v1/compile`, OPA's Compile API, in rego4k's server.
+- The transformation `partial` of the fuzz gate, which compares each generated program with `opa eval --partial`.
 
 `OpaPartialEvaluationTest` compares the JSON with `opa eval --partial` on its own policies and on each case of OPA's
 conformance suite, with `input` unknown. In **2168 of the 2193** cases, the JSON is the same.

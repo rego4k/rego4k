@@ -182,24 +182,46 @@ differences:
 ## Partial evaluation
 
 `OpaPartialEvaluationTest` compares the **partial evaluation** with OPA's. In **2168 of the 2193 cases** of OPA's suite
-(with `input` unknown, and without an expected error), and in each of its own 10 policies, the JSON is the same. The
-comparison renames the vars that the evaluators make.
+(with `input` unknown, and without an expected error), and in each of its own 15 policies, the JSON is the same. The
+comparison renames the vars that the evaluators make. With `--shallow-inlining`, **2144 of the 2193 cases** give the
+same JSON.
 
-`partial/differences.txt` lists the other **25 cases**:
+`partial/differences.txt` lists the other **25 cases** without options:
 
 - **A `not` without braces** in a module that enables `not { }`: OPA's AST has a `not` node, and rego4k has a negated
   expression. The residual queries have the other form (12 cases).
 - **A template string** in a closure that the evaluator saves: the body has one more expression of rego4k's compiler
   (7 cases).
 - **A `with` value** that replaces a function and needs an evaluation, for example `with f as [1 | true][0]` (4 cases).
-- **Type checks**: OPA type-checks each residual query and drops a query that fails. rego4k does not type-check them
-  (1 case).
+- **A type error**: for one case, OPA gives a type error, and rego4k gives a residual query with
+  `time.now_ns(time.now_ns())`. The reason is not known yet (1 case).
 - **`or` in a rule head**: one case gives one more residual expression. The reason is not known yet.
 
-The partial evaluator has **no option** for `--disable-inlining`, `--shallow-inlining` or
-`--nondeterminstic-builtins`.
+As OPA, the partial evaluator **type-checks** each residual query and each body of a support rule, and drops a body
+with a type error. It has OPA's options `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins`.
+With `--shallow-inlining`, the list has **49 cases**:
 
-It runs on a thread with a **large stack**, because it is a recursion of the JVM.
+- **A `not`**: OPA saves a `not` node, and rego4k saves a negated expression (23 cases).
+- **A template string**: rego4k's compiler keeps one more var. Without copy propagation, the residual query binds it
+  (21 cases).
+- **A `with` value** that replaces a function, as without the option (4 cases), and the type error of `time.now_ns`
+  (1 case).
+
+The **fuzz gate** compares the partial evaluation too (the transformation `partial`). 401 of its 4500 cases are
+different from OPA. Most of them have `with` modifiers, template strings, `print` or nondeterministic builtins. They
+are not analysed yet, and `known-differences.txt` lists them.
+
+`rego4k eval --partial` writes only `--format json`. It cannot write the residual queries as Rego text, so
+`--format pretty` and `--format source` are errors. The partial evaluator has **no trace**: `--explain` with
+`--partial` is an error, and the parameter `explain` of the Compile API (`POST /v1/compile`) gives no explanation.
+The evaluators also give other numbers to the vars that they make, for example `__local2__1` and `__local0__1`.
+
+The Compile API of rego4k's server has OPA's requests, responses and errors. OPA 1.23.0 stops the request with a panic
+for an unknown that is not a ref, for example `1`. rego4k gives 400 with `error(s) occurred while parsing unknowns`.
+For a query that is only a comment, OPA gives `missing required 'query' value`, and rego4k gives a parse error.
+rego4k does not have the route `/v1/compile/{path}`, which translates the residual queries to SQL or UCAST filters.
+
+The partial evaluator runs on a thread with a **large stack**, because it is a recursion of the JVM.
 
 ## Faults in OPA
 

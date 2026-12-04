@@ -1589,6 +1589,9 @@ and the generated vars in other ways. Some support rules (and the queries of OPA
 OPA's order depends on these names. Thus the support rules of a module are compared in a sorted order. The cases are:
 1. The policies in its directory `partial/`, with the data-filtering examples of OPA's documentation.
 2. Each case of OPA's conformance suite, with `input` unknown.
+3. Each case of OPA's conformance suite again, with `--shallow-inlining`. The id of such a case starts with `shallow:`.
+
+A policy of the directory `partial/` can give the flags of `opa eval` for the inlining in the comment `# options: ...`.
 A file lists the cases that are different, with the reasons. The test fails if a case that is not in the list is
 different, and if a case in the list is the same.
 
@@ -1672,15 +1675,25 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    `verification/capabilities` runs against it. The design and the answers to the questions are in "Partial evaluation
    (design)":
    - The comparison: `OpaPartialEvaluationTest` runs `opa eval --partial --format json` on its own policies and on each
-     case of OPA's suite with `input` unknown. 2168 of 2193 cases and all 10 policies give the same JSON. The site
+     case of OPA's suite with `input` unknown. 2168 of 2193 cases and all 15 policies give the same JSON. The site
      lists the differences in `site/content/pages/divergences.md`, and `site/content/pages/why.md` has the data-filtering example.
    - The builtins: each builtin can take an unknown operand. The evaluator saves the call. OPA's nondeterministic
      builtins are always saved.
    - The unknowns: the application gives refs as text, for example `input.document`, as `opa eval -u` does.
-   - Not done: the route `/v1/compile` of rego4k's server (`modules/server/policies`), the options
-     `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins`, the type check of the residual
-     queries, and a transformation of the fuzz generator that makes part of the input unknown. The JSON of
-     `opa eval --partial` names the support modules `modules`. `Opa.cli()` read `support` before, and gave none.
+   - Done (2026-12-04): the options `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins`
+     (`PartialOptions`, in `Rego.Policy.partial`, the capability and `rego4k eval --partial`). `OpaPartialEvaluationTest`
+     runs OPA's suite again with `--shallow-inlining`: 2144 of 2193 cases give the same JSON.
+   - Done: the type check of the residual queries and of the bodies of support rules (`Compiler.passesTypeCheck`, OPA's
+     `PassesTypeCheck`).
+   - Done: `POST /v1/compile` in rego4k's server, with OPA's body, options, parameters and errors. `CompileApiContract`
+     runs against `opa run --server` and rego4k. `PartialEvaluationTest` of `verification/capabilities` also runs
+     `OpaServer` against rego4k's server.
+   - Done: the transformation `partial` of the fuzz generator. 401 of the 4500 cases of the gate are different from
+     OPA. `known-differences.txt` lists them. They are not analysed yet: most have `with` modifiers, template strings,
+     `print` or nondeterministic builtins. Analyse them as the next step of this item.
+   - Not done: Rego text of the residual queries (`rego4k eval --partial --format pretty` and `source`), a trace of the
+     partial evaluator (`--explain` and the parameter `explain` of the Compile API), and OPA's route
+     `/v1/compile/{path}` with SQL and UCAST filters.
 5. **Done: signed input, for authority from end to end.** An upstream system signs the input that it sends to the
    signed-decision route, and the signed decision holds the signed input. One verifier checks the whole chain. See
    "A signed input" and "The chain of authority" in `modules/signing/verifier/README.md`, and "Signed input from an
