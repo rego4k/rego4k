@@ -5,12 +5,6 @@
 # modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See verification/fuzz/README.md.
 g1-1388/reversed	OPA_ERROR	39a644bfe435
-g1-1580/in-rule	VALUES	853c760cfa19
-g1-1580/layout	VALUES	853c760cfa19
-g1-1580/original	VALUES	853c760cfa19
-g1-1580/strict	VALUES	853c760cfa19
-g1-1580/swapped	VALUES	853c760cfa19
-g1-1580/withs-reversed	VALUES	853c760cfa19
 g1-1858/withs-reversed	VALUES	ba4b499d0fa2
 g1-2223/strict	OPA_ERROR	83861346e5bd
 g1-2289/reversed	ERROR_CODES	001930b10562

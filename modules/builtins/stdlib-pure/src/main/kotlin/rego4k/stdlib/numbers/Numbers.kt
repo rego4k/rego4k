@@ -15,8 +15,12 @@ object Numbers {
     /** The `big.Float` that OPA reads from the text of [n]. The text `-0` or `-0.0` gives a negative zero. */
     @Rego4kVolatile fun float(n: Num): GoFloat.F = GoFloat.of(n.value).copy(neg = n.text.startsWith('-'))
 
-    /** The number that OPA makes of a `big.Float` (`FloatToNumber`). A negative zero has the text `-0`. */
-    @Rego4kVolatile fun number(f: GoFloat.F): Num = if (f.neg && f.m.signum() == 0) Num(BigDecimal.ZERO, "-0") else Num(GoFloat.toDecimal(f))
+    /**
+     * The number that OPA makes of a `big.Float` with a mantissa of [prec] bits (`FloatToNumber`). It has the shortest
+     * decimal that rounds back to [f]. A negative zero has the text `-0`.
+     */
+    @Rego4kVolatile fun number(f: GoFloat.F, prec: Int = GoFloat.PREC): Num =
+        if (f.neg && f.m.signum() == 0) Num(BigDecimal.ZERO, "-0") else Num(GoFloat.toDecimal(f, prec))
 
     /** OPA's `smallInt`: the int64 of the text of [n], if it is in the int32 window. */
     private fun smallInt(n: Num): Long? = n.toInt64OrNull()?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }
@@ -70,8 +74,29 @@ object Numbers {
         Num(xi.rem(yi))
     }
 
-    private fun round(name: String, mode: RoundingMode, description: String) = Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER), description = description) { args ->
-        Num(args.num(0).value.setScale(0, mode))
+    /**
+     * A builtin with one number (`arithUnary` in OPA). An int in the int32 window gives [small]. OPA reads another
+     * number as a `big.Float` with a 64-bit mantissa, so it rounds a large number, and gives [large] of that value.
+     *
+     * ```rego
+     * abs(-3)                          # 3
+     * abs(12345678901234567890123)     # 12345678901234567890000
+     * ```
+     */
+    private fun unary(name: String, description: String, small: (Long) -> Long, large: (GoFloat.F) -> Num) =
+        Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER), description = description) { args ->
+            val n = args.num(0)
+            smallInt(n)?.let { Num(small(it)) } ?: large(float(n))
+        }
+
+    /** A rounding builtin: [mode] rounds the exact value of the `big.Float` to an integer, and gives a positive zero, as Go's `big.Float.Int` does. */
+    private fun round(name: String, mode: RoundingMode, description: String) =
+        unary(name, description, { it }) { f -> Num(GoFloat.toDecimalExact(f).setScale(0, mode)) }
+
+    /** OPA's `round`: it adds 0.5 away from zero with a 64-bit mantissa, and then rounds toward zero. */
+    private fun roundHalfAwayFromZero(f: GoFloat.F): Num {
+        val half = GoFloat.of(BigDecimal("0.5")).copy(neg = f.neg)
+        return Num(GoFloat.toDecimalExact(GoFloat.add(f, half)).setScale(0, RoundingMode.DOWN))
     }
 
     val all = listOf(
@@ -80,8 +105,8 @@ object Numbers {
         Builtin.Pure("mul", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Multiplies two numbers.") { args -> times(args.num(0), args.num(1)) },
         divide(),
         rem(),
-        Builtin.Pure("abs", Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER), description = "Returns the number without its sign.") { args -> Num(args.num(0).value.abs()) },
-        round("round", RoundingMode.HALF_UP, "Rounds the number to the nearest integer."),
+        unary("abs", "Returns the number without its sign.", { Math.abs(it) }) { f -> number(f.copy(neg = false)) },
+        unary("round", "Rounds the number to the nearest integer.", { it }, ::roundHalfAwayFromZero),
         round("ceil", RoundingMode.CEILING, "Rounds the number _up_ to the nearest integer."),
         round("floor", RoundingMode.FLOOR, "Rounds the number _down_ to the nearest integer."),
         Builtin.Pure("numbers.range", Type.function("a" to ScalarType.NUMBER, "b" to ScalarType.NUMBER, result = "range" to Type.arrayOf(ScalarType.NUMBER)), description = "Returns an array of numbers in the given (inclusive) range. If `a==b`, then `range == [a]`; if `a > b`, then `range` is in descending order.") { args ->

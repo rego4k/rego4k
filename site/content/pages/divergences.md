@@ -2,23 +2,6 @@
 
 In these cases, rego4k gives a different result from [OPA](https://www.openpolicyagent.org), on purpose.
 
-## Precision of numbers
-
-OPA computes these numbers with a Go `big.Float` (`arithmetic.go`):
-
-- `round`, `floor`, `ceil` and `abs` of a number outside the **int32 range**,
-- some **divisions** of large numbers,
-- `format_int` and `product`.
-
-`SetString` gives this `big.Float` a **mantissa of 64 bits**, so OPA loses precision. rego4k computes these numbers
-**exactly**:
-
-```rego divergences-precision
-```
-
-The two results differ only for a number that a mantissa of 64 bits cannot hold. Such a number has more than **19
-significant digits**, or an **exponent** of 28 or more.
-
 ## Regex with `java.util.regex`
 
 OPA uses Go's [RE2](https://github.com/google/re2) engine, the regex library of Google. `JavaRegexEngine` uses

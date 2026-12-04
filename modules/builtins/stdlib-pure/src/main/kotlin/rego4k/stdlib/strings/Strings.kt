@@ -11,6 +11,7 @@ import rego4k.stdlib.codepoints.mapCodePoints
 import rego4k.stdlib.codepoints.runeRange
 import rego4k.stdlib.codepoints.runes
 import rego4k.stdlib.codepoints.str
+import rego4k.stdlib.go.GoFloat
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoTemplate
 import rego4k.optins.Rego4kVolatile
@@ -70,10 +71,22 @@ object Strings {
     /** Go's `unicode.IsSpace`: tells if the code point [c] is white space. */
     @Rego4kVolatile fun isGoSpace(c: Int) = c == ' '.code || c in 0x09..0x0d || c == 0x85 || c == 0xA0 || Character.isSpaceChar(c)
 
+    /**
+     * The result of `format_int`: [n] in [base], rounded toward zero. If the text of [n] is an integer, the result is
+     * exact. If not, OPA reads [n] as a `big.Float` with a 64-bit mantissa, so it rounds a large number.
+     *
+     * ```rego
+     * format_int(12345678901234567890123, 10)     # "12345678901234567890123"
+     * format_int(12345678901234567890123.9, 10)   # "12345678901234567889920"
+     * ```
+     */
     @Rego4kVolatile fun formatInt(n: Num, base: Int): String {
-        val i = n.value.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
-        return i.toString(base)
+        val exact = if (n.text.matches(INTEGER_TEXT)) n.value else GoFloat.toDecimalExact(GoFloat.of(n.value))
+        return exact.setScale(0, java.math.RoundingMode.DOWN).toBigInteger().toString(base)
     }
+
+    /** The text of an integer that Go's `big.Int.SetString` reads in base 10. */
+    private val INTEGER_TEXT = Regex("[+-]?[0-9]+")
 
     /**
      * Like Go's `strings.NewReplacer` with the generic algorithm. At each position, the matching pattern with

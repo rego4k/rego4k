@@ -16,29 +16,10 @@ import rego4k.values.Num
 import rego4k.values.Value
 
 /**
- * The fragments of the divergences that rego4k has on purpose: the precision of numbers, the regex, base data, and the
- * order of a set term or an object term.
+ * The fragments of the divergences that rego4k has on purpose: the regex, base data, and the order of a set term or
+ * an object term.
  */
 class OnPurposeTest {
-    @Test
-    fun `rego4k computes the numbers exactly`() {
-        val fragment = """
-            # example divergences-precision
-            # OPA: 12345678901234567889920   rego4k: 12345678901234567890123
-            round(12345678901234567890123)
-            # OPA: 1000000000000000000024696061952   rego4k: 10 to the power 30
-            floor(1e30 + 0.5)
-            # OPA: 9999999999999999999731564544   rego4k: 10 to the power 28
-            ceil(1e28)
-            # OPA: 10000000000000000000281880683947... (401 digits)
-            ceil(1e400)
-                                            # rego4k: exactly 10 to the power 400
-            # example end
-        """.trimIndent()
-        val exact = listOf("12345678901234567890123", "1e30", "1e28", "1e400")
-        assertEquals(exact.map { Bool.TRUE }, code(fragment).zip(exact).map { (call, value) -> rego.evalTerm("$call == $value") })
-    }
-
     @Test
     fun `java util regex gives other results than RE2`() {
         val fragment = """

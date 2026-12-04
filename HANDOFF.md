@@ -1474,6 +1474,13 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
   - Int operations are exact.
   - Division is exact only when the divisor divides the dividend. If not, the result is a big.Float quotient.
   - Go's big.Float uses a 64-bit mantissa (from SetString). It prints with `Text('g', -1)`.
+  - `abs`, `round`, `ceil` and `floor` are exact only for an int in the int32 window. For another number, they use a
+    big.Float with a 64-bit mantissa, so they round a large number. For example, `round(1e30)` is
+    `1000000000000000000024696061952`.
+  - `sum` and `product` are exact if all the numbers are integers. If not, `sum` uses a 64-bit mantissa, and `product`
+    uses the 53-bit mantissa of `big.NewFloat(1)`.
+  - `format_int` is exact for the text of an integer. For another text, it uses a 64-bit mantissa.
+  - Comparison and equality of numbers are exact.
   - `%` works only on integers, which include integral floats. Its error texts are "modulo by zero" and "modulo on floating-point number".
   - The error text for division by zero is "divide by zero".
   - `round` rounds half away from zero.

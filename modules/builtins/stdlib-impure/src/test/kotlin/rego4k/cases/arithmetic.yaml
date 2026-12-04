@@ -33,3 +33,41 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "minus: operand 2 must be set but got number"
+# A unary builtin (`arithUnary` in OPA) reads a number outside the int32 window as a `big.Float` with a 64-bit mantissa.
+- note: "arithmetic/abs of a large number rounds it to a 64-bit mantissa"
+  query: "x := json.marshal([abs(12345678901234567890123), abs(-0.0), abs(-1.5), abs(-2147483649), abs(-1e-400)])"
+  want_result:
+  - x: "[12345678901234567890000,0,1.5,2147483649,1e-400]"
+- note: "arithmetic/round, ceil and floor round a large number to a 64-bit mantissa first"
+  query: "x := json.marshal([round(-0.4), round(2.5), round(-2.5), round(1e30), round(0.49999999999999999999), round(12345678901234567890123.5), ceil(-0.5), ceil(1.0000000000000000000001), floor(-1.0000000000000000000001), floor(-0.0), ceil(-0.0), round(-0.0), round(1.5e10)])"
+  want_result:
+  - x: "[0,3,-3,1000000000000000000024696061952,1,12345678901234567889920,0,1,-1,0,0,0,15000000000]"
+# The fuzz gate found this case (g1-1580).
+- note: "arithmetic/round of an integer outside the int32 window rounds it to a 64-bit mantissa"
+  query: "i := round(12345678901234567890123)"
+  want_result: [{"i":12345678901234567889920}]
+- note: "arithmetic/ceil of 1e400 has all the digits of the 64-bit mantissa"
+  query: "ceil(1e400, z)"
+  want_result: [{"z":10000000000000000000281880683947586514586453433629052038625910693539685534008629862039363994848324160522094053927317616200295822777259255734023828976593340661017797447434546173917862448116674971723778943824391593338047470675026246684401359237513603830343735485505244955964979021825038280091068414947402456898653040951017512658092615827588920183472511643316591362664138176309734806343732497430221946880}]
+- note: "arithmetic/floor of the largest float64 has all its digits"
+  input: 1.7976931348623157e308
+  query: "floor(input, z)"
+  want_result: [{"z":179769313486231569995921046774104434048386446944329178485314420765176628523124396354701868608387085564428793419425520689308708363451136055357897278026477617073498977686288394835618163294045594434929537447290627480669417384648879122776218333598953852832103282504751611691208117720159985926376802466863339536384}]
+# `format_int` is exact for the text of an integer. It reads another number as a `big.Float` with a 64-bit mantissa.
+- note: "arithmetic/format_int of a number that is not an integer text rounds it to a 64-bit mantissa"
+  query: "x := [format_int(-0.5, 10), format_int(12345678901234567890123.9, 10), format_int(12345678901234567890123, 10), format_int(1.0, 2), format_int(-0, 10)]"
+  want_result:
+  - x: ["0", "12345678901234567889920", "12345678901234567890123", "1", "0"]
+- note: "arithmetic/format_int of -1e400"
+  query: "format_int(-1e400, 16, z)"
+  want_result: [{"z":"-1b4ec7f91973ff3cc0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}]
+# `sum` and `product` are exact if all the numbers are integers. If not, `sum` adds `big.Float`s with a 64-bit
+# mantissa, and `product` multiplies into `big.NewFloat(1)`, which has a 53-bit mantissa.
+- note: "arithmetic/sum of numbers that are not all integers uses a 64-bit mantissa"
+  query: "x := json.marshal([sum([12345678901234567890123, 1, 0.5]), sum([1, 0.1, 0.2]), sum([-0.0, -0.0, 0.5]), sum({0.1, 12345678901234567890123}), sum([12345678901234567890123, 1])])"
+  want_result:
+  - x: "[12345678901234567890000,1.3000000000000000001,0.5,12345678901234567890000,12345678901234567890124]"
+- note: "arithmetic/product of numbers that are not all integers uses a 53-bit mantissa"
+  query: "x := json.marshal([product([3, 0.1, 3]), product({0.1, 3}), product([12345678901234567890123, 1]), product([0.5]), product([-0.0, 0.5]), product([-1.5, 0])])"
+  want_result:
+  - x: "[0.8999999999999999,0.30000000000000004,12345678901234567890123,0.5,-0,-0]"

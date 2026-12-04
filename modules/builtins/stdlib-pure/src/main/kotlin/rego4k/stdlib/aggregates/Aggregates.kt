@@ -3,7 +3,10 @@ package rego4k.stdlib.aggregates
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
+import rego4k.stdlib.go.GoFloat
 import rego4k.stdlib.numbers.Numbers
+import java.math.BigDecimal
+import java.math.BigInteger
 import rego4k.values.*
 import rego4k.optins.Rego4kVolatile
 
@@ -21,14 +24,24 @@ object Aggregates {
         return items.map { it as? Num ?: throw elementError(1, args[0], it, "number") }
     }
 
-    /** The result of `sum`: the sum of [nums], with the arithmetic of OPA. */
+    /**
+     * The result of `sum`: the sum of [nums], with the arithmetic of OPA. If all the numbers are integers, the sum is
+     * exact. If not, OPA adds all the numbers as `big.Float`s with a 64-bit mantissa.
+     */
     @Rego4kVolatile fun sumOf(nums: List<Num>): Num {
-        return nums.fold(Num.ZERO, Numbers.plus)
+        integers(nums)?.let { return Num(it.fold(BigInteger.ZERO, BigInteger::add)) }
+        return Numbers.number(nums.fold(GoFloat.of(BigDecimal.ZERO)) { sum, n -> GoFloat.add(sum, Numbers.float(n)) })
     }
 
-    /** The result of `product`: the product of [nums], with the arithmetic of OPA. */
+    /**
+     * The result of `product`: the product of [nums], with the arithmetic of OPA. If all the numbers are integers, the
+     * product is exact. If not, OPA multiplies all the numbers into `big.NewFloat(1)`, which has a 53-bit mantissa.
+     * Thus `product([3, 0.1, 3])` is `0.8999999999999999`, as with a `float64`.
+     */
     @Rego4kVolatile fun productOf(nums: List<Num>): Num {
-        return nums.fold(Num.ONE, Numbers.times)
+        integers(nums)?.let { return Num(it.fold(BigInteger.ONE, BigInteger::multiply)) }
+        val one = GoFloat.of(BigDecimal.ONE, FLOAT64_PREC)
+        return Numbers.number(nums.fold(one) { product, n -> GoFloat.mul(product, Numbers.float(n), FLOAT64_PREC) }, FLOAT64_PREC)
     }
 
     /**
@@ -42,6 +55,12 @@ object Aggregates {
      * OPA. Thus `min([-0, 0, 3])` is `0`.
      */
     @Rego4kVolatile fun minOf(values: List<Value>): Value? = values.reduceOrNull { m, x -> if (m >= x) x else m }
+
+    /** The integers of [nums], or null if a number is not an integer (`exactIntAccumulate` in OPA). */
+    private fun integers(nums: List<Num>): List<BigInteger>? = nums.map { it.toBigIntegerOrNull() ?: return null }
+
+    /** The precision of the mantissa of a `float64`, and of `big.NewFloat`. */
+    private const val FLOAT64_PREC = 53
 
     private fun collection(args: List<Value>, i: Int): List<Value> = when (val c = args[i]) {
         is Arr -> c.items
