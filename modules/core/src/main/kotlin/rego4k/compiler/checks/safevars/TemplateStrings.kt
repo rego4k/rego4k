@@ -29,14 +29,16 @@ import rego4k.compiler.checks.safevars.vars.allVars
  * OPA examines the template strings before it moves nested calls into expressions of their own, so [Bindings] gives the
  * vars that the body binds.
  * A comprehension and the body of `every` have their own bound vars (see [closure]). [arity] gives the number of args of a function by
- * its full name, or null for an unknown function.
+ * its full name, or null for an unknown function. [generative] holds the names of the builtins that give any number of
+ * results (relations in OPA). A part cannot call such a builtin.
  *
  * ```rego
  * r if { x := $"{y + 1}" }      # var y is undeclared
  * r if { x := $"{y + 1}"; y := 1 }   # no error: y is bound in the body
+ * r if { x := $"{walk(y)}" }    # illegal call to relation built-in 'walk' that may cause multiple outputs
  * ```
  */
-@Rego4kVolatile class TemplateStrings(private val arity: (String) -> Int?, private val moves: Moves) {
+@Rego4kVolatile class TemplateStrings(private val arity: (String) -> Int?, private val moves: Moves, private val generative: Set<String>) {
 
     /** The errors of an expanded branch of a rule: the vars of its parameters are bound. */
     fun check(rule: Rule.Defined): List<RegoException> =
@@ -96,11 +98,25 @@ import rego4k.compiler.checks.safevars.vars.allVars
     /**
      * The errors of the parts of the call of a template string. A part that is not a var is a set comprehension
      * `{x | x = part}` at the location of the part. The names of the vars that [Expansion] makes start with `$`. Only a
-     * wildcard of the source has such a name too.
+     * wildcard of the source has such a name too. A part that calls a [generative] builtin has only the error for the
+     * call, without a location, as in OPA.
      */
     private fun parts(call: Call, safe: (String) -> Boolean): List<RegoException> =
         (call.args[0] as ArrayTerm).items.filterIsInstance<SetCompr>().flatMap { part ->
-            part.body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }.filter { !safe(it) && (isWildcard(it) || !it.startsWith('$')) }.sorted()
+            val relation = calledBuiltin(part)?.takeIf { it in generative }
+            if (relation != null) listOf(RegoException(RegoException.COMPILE, "illegal call to relation built-in '$relation' that may cause multiple outputs", null))
+            else part.body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }.filter { !safe(it) && (isWildcard(it) || !it.startsWith('$')) }.sorted()
                 .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", part.location) }
         }
+
+    /**
+     * The name of the function that the [part] of a template string calls, or null if the part is not a call. The last
+     * expression of the part is `x = term`. If the term was a nested call, it moved into an expression of its own before,
+     * with the term as its output (see [Moves]).
+     */
+    private fun calledBuiltin(part: SetCompr): String? {
+        val term = ((part.body.last().kind as? TermExpr)?.term as? Call)?.args?.getOrNull(1)
+        val call = term as? Call ?: part.body.firstNotNullOfOrNull { e -> ((e.kind as? TermExpr)?.term as? Call)?.takeIf { it.args.lastOrNull() == term } }
+        return call?.opName
+    }
 }

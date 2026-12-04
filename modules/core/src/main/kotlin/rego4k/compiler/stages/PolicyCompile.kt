@@ -136,7 +136,7 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
      */
     private fun checkRewrites(branches: List<Branch>, metadata: Metadata) {
         val defined = branches.mapNotNull { it.rule as? Rule.Defined }
-        errors.stage(defined.flatMap { TemplateStrings(arity, moves).check(it) })
+        errors.stage(defined.flatMap { TemplateStrings(arity, moves, compiler.generative).check(it) })
         errors.stage(defined.flatMap { PrintCalls(arity, moves).check(it) })
         errors.stage(metadata.errors)
     }

@@ -119,3 +119,16 @@ cases:
   query: "x := data.p.r"
   want_error_code: rego_compile_error
   want_error: "var t is undeclared"
+- note: "template strings/a part cannot call a relation"
+  modules:
+  - |
+    package p
+
+    r if { x := $"{walk(data.d)}" }
+  query: "x := data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "illegal call to relation built-in 'walk' that may cause multiple outputs"
+- note: "template strings/a part of a query cannot call a relation"
+  query: "x := $\"{walk(1)}\""
+  want_error_code: rego_compile_error
+  want_error: "illegal call to relation built-in 'walk' that may cause multiple outputs"
