@@ -8,7 +8,6 @@ import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.code
 import kotlinx.html.div
-import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
@@ -20,39 +19,44 @@ import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.title
+import kotlinx.html.unsafe
 import rego4k.debugger.components.bind
 import rego4k.debugger.components.on
 import rego4k.debugger.components.textEditor
+import rego4k.debugger.inputs.descriptionHtml
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Explorer
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.Key
 import rego4k.debugger.pages.explorerRows
+import rego4k.debugger.signals.SourceFile
 import rego4k.optins.Rego4kVolatile
 
 // The page of the decisions of a policy: an IDE in the layout of the debugger. The input is in the Datastar signal
 // `input`, so the page has no state on the server. Each action sends the signal, and the response patches the page.
 
 /**
- * The page of the decisions of the [policy] with the [input]. The element `main` holds the signal `input`, around the
- * element `decisions` that the actions patch, the signal `envelope` of the signed decision, and the switch `pure`.
+ * The page of the decisions of the [policy] with the [input] of the [example], or of no example. The element `main`
+ * holds the signal `input`, around the element `decisions` that the actions patch, the signal `envelope` of the signed
+ * decision, and the switch `pure`.
  */
-internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
+internal fun decisionPage(policy: DemoPolicy, example: SourceFile?, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
     attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$PURE": false}"""
-    decisions(policy, input, emptyList(), null)
+    decisions(policy, example, input, emptyList(), null)
 }
 
 /**
  * The element `decisions`, an IDE in three columns:
- * - the examples of the [policy] in the explorer of the debugger (a click copies an example into the input), the paths
- *   of the decision, and a link that opens the debugger with the input. If the bundle is writable, a form saves the
- *   input as a new example, with the [status] of the last save;
- * - the [input] in the JSON editor of the debugger, and the button that asks for the decision;
+ * - the examples of the [policy] in the explorer of the debugger (a click copies an example into the input), with the
+ *   chosen [example] focused, the paths of the decision, and a link that opens the debugger with the input. If the
+ *   bundle is writable, a form saves the input as a new example, with the [status] of the last save;
+ * - the description of the chosen [example] (see [exampleDescription]), the [input] in the JSON editor of the
+ *   debugger, and the button that asks for the decision;
  * - the [calls] of the decision (see [decision]).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>, status: String?) {
+internal fun FlowContent.decisions(policy: DemoPolicy, example: SourceFile?, input: EditorText, calls: List<Decisions.Call>, status: String?) {
     div("ide") {
         id = "decisions"
         nav("explorer") {
@@ -62,7 +66,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
             }
             h2 { +"Examples" }
             val examples = policy.examples
-            with(COMPONENTS) { explorer(Explorer(explorerRows(examples, -1, emptySet(), emptySet(), { Action(policy.examplePath(examples[it])) }) { null })) }
+            with(COMPONENTS) { explorer(Explorer(explorerRows(examples, examples.indexOf(example), emptySet(), emptySet(), { Action(policy.examplePath(examples[it])) }) { null })) }
             if (policy.writable) newExample(policy, status)
             h2 { +"Decision" }
             p { code { +policy.dataPath } }
@@ -70,6 +74,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
             debuggerLink(policy, input.text)
         }
         section("input") {
+            example?.let { exampleDescription(policy, it) }
             h2 { +"Input (JSON)" }
             textEditor(COMPONENTS, input)
             p("actions") {
@@ -91,6 +96,20 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
             }
         }
         decision(policy, input, calls, null)
+    }
+}
+
+/**
+ * The element `example-description`: the name of the [example] of the [policy], and its Markdown description as HTML
+ * (see [descriptionHtml]). The HTML escapes each HTML tag of the Markdown, and it keeps only safe links. If the example
+ * has no description, the element shows only the name.
+ */
+@OptIn(Rego4kVolatile::class)
+private fun FlowContent.exampleDescription(policy: DemoPolicy, example: SourceFile) {
+    div("example-description") {
+        id = "example-description"
+        h2 { +"Example: ${example.exampleName}" }
+        policy.description(example)?.let { markdown -> div("markdown") { unsafe { +descriptionHtml(markdown) } } }
     }
 }
 

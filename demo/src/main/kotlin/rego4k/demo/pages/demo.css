@@ -111,6 +111,13 @@ body.window main { flex: 1; min-height: 0; }
 .decisions .explorer code { font-size: var(--text-xs); word-break: break-all; }
 .decisions .input { display: flex; flex-direction: column; }
 .decisions .input h2 { margin-left: 0; }
+
+/* The description of the chosen example above the input: its Markdown as HTML, with a bar in the accent colour. The
+   description scrolls if it is long, so that the editor keeps its height. */
+.decisions .example-description .markdown { max-height: 30vh; overflow: auto; padding: var(--space-2) var(--space-3); font-size: var(--text-sm); line-height: var(--leading-body); overflow-wrap: anywhere; background: var(--color-surface); border-left: var(--line-strong) solid var(--color-accent); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.decisions .example-description .markdown > :first-child { margin-top: 0; }
+.decisions .example-description .markdown > :last-child { margin-bottom: 0; }
+.decisions .example-description code { font: var(--text-xs) var(--font-mono); }
 .decisions .input .text-editor { flex: 1 1 auto; min-height: var(--space-24); }
 .decisions .input textarea.text { height: 100%; resize: none; }
 .decisions .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: var(--space-2) 0 0; font-size: var(--text-sm); }

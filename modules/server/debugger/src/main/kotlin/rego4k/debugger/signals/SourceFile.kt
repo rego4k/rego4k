@@ -38,6 +38,12 @@ data class SourceFile(val name: String, val text: String) {
      */
     val isExampleDescription: Boolean get() = name.split('/').let { it.size >= 2 && it[it.size - 2] == EXAMPLES && it.last().endsWith(DESCRIPTION_SUFFIX) }
 
+    /**
+     * The path of the description of this example input: `<name>.md` next to it, for example `examples/admin.md` for
+     * `examples/admin.input.json`.
+     */
+    val descriptionName: String get() = name.removeSuffix(EXAMPLE_SUFFIX) + DESCRIPTION_SUFFIX
+
     /** True for a Rego module: a file that is not a data file, not an example input and not a description. */
     val isModule: Boolean get() = !isData && !isExample && !isExampleDescription
 

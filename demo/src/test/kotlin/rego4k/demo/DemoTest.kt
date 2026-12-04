@@ -226,6 +226,34 @@ class DemoTest {
     }
 
     @Test
+    fun `the page of the decisions shows the description of the chosen example above the input, and of each example that the user chooses`() {
+        driver.get("/policies/default")
+        driver.findElement(By.id("example-carol-deletes-a-user")).click()
+        driver.findElement(By.id("decide")).click()
+        assertEquals("Example: carol-deletes-a-user", driver.findElement(By.cssSelector("#example-description h2")).text)
+        assertEquals("Carol has the roles viewer and admin. An admin can delete a user, so the policy allows the DELETE.", description())
+        assertEquals(listOf("allows"), driver.findElements(By.cssSelector("#example-description strong")).map { it.text })
+        assertEquals(listOf("viewer", "admin", "DELETE"), driver.findElements(By.cssSelector("#example-description code")).map { it.text })
+        assertEquals("carol-deletes-a-user.input.json", driver.findElement(By.cssSelector("#explorer li.focused")).text)
+        examples().first { it.text == "unknown-user.input.json" }.click()
+        assertTrue(description().startsWith("Mallory is not in data.httpapi.users")) { description() }
+        assertEquals("unknown-user.input.json", driver.findElement(By.cssSelector("#explorer li.focused")).text)
+        // The description stays while the user asks for a decision.
+        driver.findElement(By.id("decide")).click()
+        assertTrue(description().startsWith("Mallory is not in data.httpapi.users")) { description() }
+    }
+
+    @Test
+    fun `an example with no description shows only its name above the input`() {
+        driver.get("/policies/kubernetes")
+        driver.findElement(By.id("decide")).click()
+        assertEquals("Example: compliant-pod", text("example-description"))
+        assertEquals(emptyList<String>(), driver.findElements(By.cssSelector("#example-description .markdown")).map { it.text })
+    }
+
+    private fun description() = driver.findElement(By.cssSelector("#example-description .markdown")).text
+
+    @Test
     fun `a click on an example copies it into the input`() {
         driver.get("/policies/kubernetes/decisions")
         assertEquals(example("kubernetes", "compliant-pod"), input())

@@ -16,6 +16,9 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     /** The example input with the [name], for example `alice-reads-a-report`, or null if the bundle has no such example. */
     fun example(name: String): SourceFile? = examples.firstOrNull { it.exampleName == name }
 
+    /** The Markdown description of the [example], `examples/<name>.md`, or null if the example has none. */
+    fun description(example: SourceFile): String? = file(example.descriptionName)?.text
+
     /** The first Rego module of the bundle, or else its first file, or null if it has no files. The page of the policy shows it first. */
     val firstFile: SourceFile? get() = files.firstOrNull { it.isModule } ?: files.firstOrNull()
 

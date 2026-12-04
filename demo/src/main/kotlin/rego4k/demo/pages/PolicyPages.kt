@@ -114,7 +114,7 @@ class PolicyPages(
         "/policies/{name}/decisions" bind GET to { request ->
             val policy = policy(request.path("name")!!)
             val example = request.query("example")?.let { policy?.example(it) } ?: policy?.examples?.firstOrNull()
-            if (policy == null) notFound else html(decisionPage(policy, input(example?.text ?: "{}")))
+            if (policy == null) notFound else html(decisionPage(policy, example, input(example?.text ?: "{}")))
         },
         "/policies/{name}/decisions" bind POST to { request ->
             val policy = policy(request.path("name")!!)
@@ -157,13 +157,13 @@ class PolicyPages(
                 }
             }
             val policy = policy(name)
-            if (policy == null) notFound else patch { decisions(policy, input, emptyList(), status) }
+            if (policy == null) notFound else patch { decisions(policy, policy.example(example), input, emptyList(), status) }
         },
         "/policies/{name}/decisions/examples/{example}" bind POST to { request ->
             val policy = policy(request.path("name")!!)
             val example = policy?.example(request.path("example")!!)
             if (policy == null || example == null) notFound
-            else patch(inputSignal(example.text)) { decisions(policy, input(example.text), emptyList(), null) }
+            else patch(inputSignal(example.text)) { decisions(policy, example, input(example.text), emptyList(), null) }
         },
         "/policies/{name}/${Action.text(Field.INPUT).path}" bind POST to { request -> patch { errors(COMPONENTS, input(signal(request, Field.INPUT.signal))) } },
     ))

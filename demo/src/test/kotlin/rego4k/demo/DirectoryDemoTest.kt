@@ -129,6 +129,17 @@ class DirectoryDemoTest {
     }
 
     @Test
+    fun `the page of the decisions escapes the HTML of a description, and keeps only its safe links`() {
+        root.write("bundles/payments/examples/small.md" to "A **small** payment. <script>alert(1)</script> [Run](javascript:alert(1)) [Docs](https://rego4k.dev)\n")
+        driver.get("/policies/payments")
+        driver.findElement(By.id("decide")).click()
+        assertEquals("A small payment. <script>alert(1)</script> Run Docs", driver.findElement(By.cssSelector("#example-description .markdown")).text)
+        assertEquals(emptyList<String>(), driver.findElements(By.cssSelector("#example-description script")).map { it.text })
+        val links = driver.findElements(By.cssSelector("#example-description a")).map { it.getDomAttribute("href").orEmpty() }
+        assertEquals(listOf("", "https://rego4k.dev"), links)
+    }
+
+    @Test
     fun `the page of the decisions saves the input as a new example`() {
         driver.get("/policies/payments/decisions")
         type("input", """{"amount": 500}""")
