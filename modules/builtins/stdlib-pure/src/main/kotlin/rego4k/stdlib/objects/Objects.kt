@@ -17,7 +17,10 @@ object Objects {
         return out
     }
 
-    /** The result of `object.subset`. Objects and sets compare recursively. An array [sub] must be a contiguous slice of an array [sup]. */
+    /**
+     * The result of `object.subset`. Objects and sets compare recursively. An array [sub] must be a contiguous slice of an
+     * array [sup]. For an array [sup] and a set [sub], OPA counts the items of [sup] that [sub] has.
+     */
     @Rego4kVolatile fun isSubset(sup: Value, sub: Value): Boolean = when {
         sup is Obj && sub is Obj -> sub.entries.all { (k, v) ->
             val sv = sup[k] ?: return@all false
@@ -32,7 +35,12 @@ object Objects {
             if (sub.size == 0) true
             else (0..sup.size - sub.size).any { i -> (0 until sub.size).all { j -> sup[i + j] == sub[j] } }
         }
-        sup is Arr && sub is SetV -> sub.all { it in sup.items }
+        // As in OPA (`arraySetSubset`), each item of `sup` that `sub` has counts, also a repeated item. The check stops
+        // when the count is the size of `sub`. Thus an empty `sup` gives false, and `[1, 1]` has the set `{1, 2}`.
+        sup is Arr && sub is SetV -> {
+            var unmatched = sub.size
+            sup.items.any { if (it in sub) unmatched--; unmatched == 0 }
+        }
         else -> false
     }
 

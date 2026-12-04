@@ -404,3 +404,12 @@ To find a rule with **no block**, write this:
 
 ```rego divergences-metadata-empty
 ```
+
+### `object.subset` with an array and a set
+
+If the first argument of `object.subset` is an array and the second is a set, OPA **counts** the items of the array
+that the set has. It stops when the count is the size of the set. Thus a repeated item counts again, and an **empty
+array** gives `false`, even for the empty set. rego4k gives the same results.
+
+```rego divergences-object-subset
+```

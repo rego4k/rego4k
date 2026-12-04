@@ -1,0 +1,15 @@
+# `object.subset` with an array and a set. OPA counts the items of the array that the set has, also a repeated item.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "objectsubset/an empty array does not have the empty set"
+  query: "x := object.subset([], set())"
+  want_result: [{"x": false}]
+- note: "objectsubset/an array with an item has the empty set"
+  query: "x := object.subset([1], set())"
+  want_result: [{"x": true}]
+- note: "objectsubset/a repeated item of the array counts again"
+  query: "x := object.subset([1, 1], {1, 2})"
+  want_result: [{"x": true}]
+- note: "objectsubset/an array has a set of some of its items"
+  query: "x := object.subset([1, 2, 3], {3, 1})"
+  want_result: [{"x": true}]
