@@ -50,7 +50,9 @@ def token():
 
 
 def get(url, auth):
-    """Gets one page of JSON, and if the page has a next page. If the rate limit is used up, it waits for the reset."""
+    """Gets one page of JSON, and if the page has a next page. If the rate limit is used up, it waits for the reset.
+    After a network fault or a server error, it tries again up to 5 times."""
+    failures = 0
     while True:
         request = urllib.request.Request(url, headers={
             "Accept": "application/vnd.github+json",
@@ -67,11 +69,22 @@ def get(url, auth):
                     time.sleep(wait)
                 return body, more
         except urllib.error.HTTPError as e:
-            if e.code not in (403, 429):
+            if e.code in (403, 429):
+                wait = max(60, int(e.headers.get("X-RateLimit-Reset", "0")) - int(time.time()) + 5)
+            elif e.code >= 500 and failures < 5:
+                failures += 1
+                wait = 10 * failures
+            else:
                 raise
-            wait = max(60, int(e.headers.get("X-RateLimit-Reset", "0")) - int(time.time()) + 5)
             print(f"HTTP {e.code}: waiting {wait} s", file=sys.stderr)
             time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError) as e:
+            # A network fault: try again a few times, then stop.
+            if failures >= 5:
+                raise
+            failures += 1
+            print(f"{e}: waiting {10 * failures} s", file=sys.stderr)
+            time.sleep(10 * failures)
 
 
 def search(query, auth):
