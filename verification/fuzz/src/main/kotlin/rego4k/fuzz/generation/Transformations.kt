@@ -1,5 +1,7 @@
 package rego4k.fuzz.generation
 
+import rego4k.fuzz.comparison.Json
+
 /**
  * The metamorphic transformations of a [Program]. Each transformation makes a related program. Most of them must
  * not change the result. But OPA is the oracle for each program, thus a transformation can also change the result.
@@ -15,6 +17,8 @@ package rego4k.fuzz.generation
  * - `layout`: no change, but each rule and the query have line breaks inside their expressions (see `layout/Layout.kt`).
  *   OPA continues an expression across these line breaks, so the result must not change.
  * - `in-rule`: the query moves into the body of a rule `q` of the main package. The rule compiler and the query compiler must agree.
+ * - `partial`: no change, but the engines evaluate the query partially, with a part of the input unknown (see [unknownPart]).
+ *   The engines must give the same residual queries and support modules.
  */
 val transformations: Map<String, (Program) -> Program?> = mapOf(
     "original" to { p -> p },
@@ -34,7 +38,23 @@ val transformations: Map<String, (Program) -> Program?> = mapOf(
         else p.modules + Module(Program.PACKAGE, emptyList(), listOf(rule))
         p.copy(modules = modules, query = listOf(Expr.Unification(output, "data.${Program.PACKAGE}.q[_]")))
     },
+    "partial" to { p -> p.copy(unknowns = listOf(unknownPart(p.input))) },
 )
+
+/**
+ * The unknown part of the [input] for the transformation `partial`: the member of an object input with the first key in
+ * the order of the keys, if the key is a name, for example `input.a`. Else all of `input`. The program does not change,
+ * so the other transformations make the same programs as before.
+ */
+private fun unknownPart(input: String?): String {
+    val keys = (input?.let(Json::parse) as? Json.Object)?.members?.keys.orEmpty()
+    return keys.sorted().firstOrNull()?.takeIf { NAME.matches(it) && it !in KEYWORDS }?.let { "input.$it" } ?: "input"
+}
+
+private val NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+/** The words that a ref cannot have after a dot. */
+private val KEYWORDS = setOf("as", "contains", "data", "default", "else", "every", "false", "if", "import", "in", "input", "not", "null", "package", "some", "true", "with")
 
 private fun Program.mapExprs(f: (Expr) -> Expr) = copy(
     query = query.map(f),

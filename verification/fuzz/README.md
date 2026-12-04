@@ -28,7 +28,7 @@ Thus the fuzzer makes random combinations and compares rego4k with OPA.
 
 ## The fuzz gate
 
-`./gradlew fuzzGate` runs 4500 generated programs (seed 1, about 25600 cases), and compares the differences with
+`./gradlew fuzzGate` runs 4500 generated programs (seed 1, about 30100 cases), and compares the differences with
 `known-differences.txt`. It takes about 30 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
 together with `./gradlew check`.
 
@@ -42,6 +42,10 @@ error. Thus the gate also sees a known difference whose values or error change.
   2. Run `./gradlew fuzzGate -Pupdate` to write `known-differences.txt` again.
   3. Commit the fix, the case and the new list together. The list must only get shorter.
 - If a change to the generator or to the comparison changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
+
+On 2026-12-04, the transformation `partial` added 4500 cases to the gate. 401 of them (8.9%) are different from
+`opa eval --partial`, and the list holds them. Most of them have `with` modifiers, template strings, `print` or
+nondeterministic builtins in the query. They are not analysed yet. A fix of one of them removes its line from the list.
 
 The gate is deterministic: the same code gives the same list. A run of rego4k that takes more than 5 s can make the
 gate fail on a slow machine. The pools of the gate do not have the regex patterns of `-Pslow` for this reason.
@@ -170,6 +174,9 @@ The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same pr
 - `withs-reversed`: the `with` modifiers of each expression in the opposite order.
 - `strict`: no change, but a builtin error stops the query. The engines must give the same error and message.
 - `in-rule`: the query moves into the body of a rule. The rule compiler and the query compiler must agree.
+- `partial`: no change, but the engines evaluate the query partially (`opa eval --partial`), with a part of the input
+  unknown. If the input is an object, the unknown is the member with the first key, for example `input.a`. Else it is
+  `input`. The engines must give the same residual queries and support modules.
 - `layout`: no change, but each rule and the query have line breaks inside their expressions
   (`generation/layout/Layout.kt`). A line break can come before a binary operator, `:=`, `=`, `|`, `in`, `contains`,
   `else`, `with` and `as`, and after `,`, `(`, `[` and `{`. Sometimes a comment line comes before the new line.
@@ -226,6 +233,10 @@ compares with a constant, the type checker of rego4k does not agree with OPA's (
   - `ERROR_CODES`: both engines give an error, but the codes are not the same.
   - `MESSAGES`: both engines give a builtin error with the same code, but the messages are not the same.
   - `JSON_TEXT`: the values are the same, but the text of a number is not, for example `1.0` and `1`.
+- For the transformation `partial`, the solutions are the residual queries and the support modules
+  (`comparison/Residuals.kt`). The two evaluators give other names to the vars that they make, and another order to
+  the rules of a support module. Thus the comparison gives these vars new names in the order of their first use, and
+  sorts the rules. Each residual query and each support module is one row of the multiset.
 - If rego4k throws an exception that is not a `RegoException`, or has no more memory or stack, the code is `rego4k_crash`.
 - If rego4k takes more than 5 s, the code is `rego4k_timeout`.
 - The transformation `strict` runs a program with strict builtin errors: a builtin error stops the query, as with

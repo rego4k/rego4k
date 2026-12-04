@@ -1,5 +1,6 @@
 package rego4k.fuzz.engines
 
+import rego4k.fuzz.comparison.residualRows
 import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.comparison.Json
 import rego4k.fuzz.comparison.Outcome
@@ -18,6 +19,8 @@ import java.util.concurrent.TimeUnit
  * so that a message names a module only by its file name, for example `m0.rego:4`. OPA reads the query from stdin,
  * because a command line cannot hold every text, for example a query that starts with `-`. As [OpaServer], the engine
  * does not change the query. `print` writes to stderr, and the engine ignores it.
+ * A case with unknowns runs with `--partial` and `-u`. Its outcome holds the residual queries and the support modules
+ * (see [residualRows]).
  * If OPA writes no result, the outcome is [Outcome.Unsupported] with the first line of stderr.
  * If OPA gives no result after 15 s, the outcome is [Outcome.Unsupported].
  */
@@ -30,7 +33,8 @@ class OpaEval(private val opa: File) : Engine, AutoCloseable {
             case.modules.mapIndexed { i, m -> File(dir, "m$i.rego").apply { writeText(m) } }
         val input = case.input?.let { File(dir, "input.json").apply { writeText(it) } }
         val command = listOf(opa.absolutePath, "eval", "--format", "json") + (if (case.strict) listOf("--strict-builtin-errors") else emptyList()) + files.flatMap { listOf("--data", it.name) } +
-            (input?.let { listOf("--input", it.name) } ?: emptyList()) + "--stdin"
+            (input?.let { listOf("--input", it.name) } ?: emptyList()) +
+            (case.unknowns?.let { unknowns -> listOf("--partial") + unknowns.flatMap { listOf("-u", it) } } ?: emptyList()) + "--stdin"
         val query = File(dir, "query.txt").apply { writeText(case.query) }
         val result = File(dir, "result.json")
         val errors = File(dir, "stderr.txt")
@@ -43,6 +47,11 @@ class OpaEval(private val opa: File) : Engine, AutoCloseable {
         if (output.isBlank()) return Outcome.Unsupported("opa eval: ${errors.readLines().firstOrNull()}")
         val response = Json.parse(output) as Json.Object
         if (response["errors"] != null) return opaFailure(response)
+        if (case.unknowns != null) {
+            val partial = response["partial"] as Json.Object?
+            fun items(name: String) = (partial?.get(name) as Json.Array?)?.items.orEmpty()
+            return Outcome.Solutions(residualRows(case.query, items("queries"), items("modules")))
+        }
         val rows = (response["result"] as Json.Array?)?.items ?: emptyList()
         return Outcome.Solutions(rows.map { ((it as Json.Object)["bindings"] ?: Json.Object(emptyMap())).text() })
     }

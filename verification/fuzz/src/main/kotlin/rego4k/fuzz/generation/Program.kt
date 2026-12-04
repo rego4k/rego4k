@@ -8,15 +8,15 @@ import rego4k.fuzz.generation.layout.layout
  * modifiers are structured, so that the transformations and the shrinker can change them.
  * [queryVars] are the vars that the query binds at its top level. [input] and [data] are JSON text.
  * If the program is [strict], a builtin error stops the query. If the program is [laidOut], each rule and the query have
- * line breaks inside their expressions (see [layout]).
+ * line breaks inside their expressions (see [layout]). If the program has [unknowns], the engines evaluate it partially.
  */
 data class Program(
     val modules: List<Module>, val query: List<Expr>, val queryVars: List<String>, val input: String?, val data: String,
-    val strict: Boolean = false, val laidOut: Boolean = false,
+    val strict: Boolean = false, val laidOut: Boolean = false, val unknowns: List<String>? = null,
 ) {
     fun case(name: String): FuzzCase {
         val text: (String) -> String = if (laidOut) ::layout else { s -> s }
-        return FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render(text) }, text(render(query)), input, data, strict)
+        return FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render(text) }, text(render(query)), input, data, strict, unknowns)
     }
 
     companion object {

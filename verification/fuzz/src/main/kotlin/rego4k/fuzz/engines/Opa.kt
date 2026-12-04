@@ -29,8 +29,9 @@ class Opa(opa: File) : Engine, AutoCloseable {
 
 /**
  * True if an [OpaServer] can give the correct outcome of the [case]. The server has no strict builtin errors, it removes
- * the calls of `print`, and it reads the input `null` as no input. Thus such a case needs [OpaEval].
+ * the calls of `print`, and it reads the input `null` as no input. Thus such a case needs [OpaEval]. A case with
+ * unknowns needs [OpaEval] too: `opa eval --partial` names the support modules as rego4k's command line does.
  */
-fun servable(case: FuzzCase) = !case.strict && case.input != "null" && (case.modules + case.query).none { PRINT.containsMatchIn(it) }
+fun servable(case: FuzzCase) = !case.strict && case.unknowns == null && case.input != "null" && (case.modules + case.query).none { PRINT.containsMatchIn(it) }
 
 private val PRINT = Regex("\\bprint\\(")

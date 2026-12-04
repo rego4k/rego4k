@@ -23,6 +23,7 @@ fun caseYaml(case: FuzzCase, difference: Difference): String = buildString {
     case.input?.let { appendLine("  input: $it") }
     appendLine("  query: ${quoted(case.query)}")
     if (case.strict) appendLine("  strict_error: true")
+    case.unknowns?.let { appendLine("  # the unknowns of the partial evaluation: ${it.joinToString(" ")}") }
     when (val opa = difference.opa) {
         is Outcome.Solutions -> appendLine("  want_result: ${opa.rows.joinToString(", ", "[", "]")}")
         is Outcome.Failure -> appendLine("  want_error_code: ${opa.code}\n  want_error: ${quoted(opa.message)}")

@@ -69,7 +69,7 @@ binary, or a published specification, not a test that the same agent wrote.
 
    It **compares** the raw JSON, the solutions as a multiset, the error codes and the messages.
 
-   - The **fuzz gate** (4500 programs, about 25000 cases) runs before each commit. It fails for a new difference,
+   - The **fuzz gate** (4500 programs, about 30000 cases) runs before each commit. It fails for a new difference,
      and also when a known difference disappears. Each of the **18 known differences** has a reason: the exact
      arithmetic of rego4k, or a fault in OPA (see [Divergences from OPA](/divergences/)).
    - The gate uses **`Re2Engine`**, the regex engine of OPA.
