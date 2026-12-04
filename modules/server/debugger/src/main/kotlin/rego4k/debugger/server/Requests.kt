@@ -7,6 +7,7 @@ import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.catalogs.FileChange
 import rego4k.debugger.catalogs.SaveException
 import rego4k.debugger.catalogs.WritableCatalog
+import rego4k.debugger.catalogs.canSave
 import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Replayed
@@ -17,8 +18,9 @@ import rego4k.debugger.replays.Command
 import rego4k.debugger.replays.Recorded
 import rego4k.debugger.replays.Replay
 import rego4k.debugger.signals.Signals
-import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.dataDocument
+import rego4k.debugger.signals.newFile
+import rego4k.debugger.signals.pathError
 import rego4k.debugger.signals.prettyJson
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
@@ -117,19 +119,57 @@ import rego4k.optins.Rego4kVolatile
         return command(saved.toggled(folder), Command.SHOW)
     }
 
-    /** Adds a module, and focuses it in the editors. */
-    fun addModule(signals: Signals): PageState {
+    /**
+     * Adds a file at the path of the field `path`, and focuses it. The new file has the text of an empty file of its
+     * kind (see [newFile]). If the page cannot add the file, the page shows why (see [pathError]).
+     */
+    fun addFile(signals: Signals): PageState {
         val saved = signals.saved()
-        val module = SourceFile("module${saved.files.size + 1}.rego", "package app\n")
-        return command(saved.copy(files = saved.files + module).focused(saved.files.size), Command.SHOW)
+        val path = saved.path.trim()
+        val refused = refused(saved) ?: pathError(path, saved.files)
+        if (refused != null) return PageState(saved, refused, null)
+        return PageState(saved.added(newFile(path)), null, null, notice(saved, "Added $path."))
     }
 
-    /** Removes the file of the editors, if it is not the only file. */
-    fun removeFile(signals: Signals): PageState {
+    /**
+     * Gives the focused file the path of the field `path`. Its breakpoints move with it. If the page cannot rename the
+     * file, the page shows why (see [pathError]).
+     */
+    fun renameFile(signals: Signals): PageState {
         val saved = signals.saved()
-        if (saved.files.size < 2 || saved.focus !in saved.files.indices) return command(saved, Command.SHOW)
-        return command(saved.copy(files = saved.files.filterIndexed { i, _ -> i != saved.focus }).focused(0), Command.SHOW)
+        val path = saved.path.trim()
+        val file = saved.files.getOrNull(saved.focus)
+        val refused = refused(saved) ?: when {
+            file == null -> "Choose a file to rename."
+            file.name == path -> "The file already has the path $path."
+            else -> pathError(path, saved.files)
+        }
+        if (refused != null || file == null) return PageState(saved, refused, null)
+        return PageState(saved.renamed(saved.focus, path), null, null, notice(saved, "Renamed ${file.name} to $path."))
     }
+
+    /**
+     * Deletes the focused file and its breakpoints, and focuses the next file (see [Signals.withoutFile]). The page
+     * keeps one file at least.
+     */
+    fun deleteFile(signals: Signals): PageState {
+        val saved = signals.saved()
+        val file = saved.files.getOrNull(saved.focus)
+        val refused = refused(saved) ?: when {
+            file == null -> "Choose a file to delete."
+            saved.files.size < 2 -> "The page keeps one file at least. Add a file, then delete this file."
+            else -> null
+        }
+        if (refused != null || file == null) return PageState(saved, refused, null)
+        return PageState(saved.withoutFile(saved.focus), null, null, notice(saved, "Deleted ${file.name}."))
+    }
+
+    /** Why the page cannot change the files of the [saved] signals now, or null if it can: in a replay, it cannot. */
+    private fun refused(saved: Signals): String? = if (!saved.editing) "Click Edit to change the files." else null
+
+    /** The [notice] of a change of the files of the [saved] signals. If the page can save the bundle, it tells how. */
+    private fun notice(saved: Signals, notice: String): String =
+        if (canSave(catalog, saved.bundle)) "$notice Save writes the change to the bundle." else notice
 
     /**
      * Writes the files that the user changed in the bundle of the catalog (see [Signals.changed]), deletes the files that

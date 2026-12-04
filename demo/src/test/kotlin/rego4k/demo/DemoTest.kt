@@ -101,6 +101,23 @@ class DemoTest {
     private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
 
     @Test
+    fun `the debugger adds, renames and deletes the files of a built-in bundle on the page, with no Save and no note`() {
+        driver.get("/debugger/")
+        driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith("orders") }.click()
+        assertEquals(emptyList<String>(), driver.findElements(By.cssSelector("#read-only, #save")).map { it.text })
+        driver.findElement(By.id("path")).run { clear(); sendKeys("lib/strings/new.rego") }
+        driver.findElement(By.id("add-file")).click()
+        assertEquals("Added lib/strings/new.rego.", text("status"))
+        assertEquals("lib/strings/new.rego", text("file-name"))
+        driver.findElement(By.id("path")).run { clear(); sendKeys("lib/new.rego") }
+        driver.findElement(By.id("rename-file")).click()
+        assertEquals("Renamed lib/strings/new.rego to lib/new.rego.", text("status"))
+        driver.findElement(By.id("delete-file")).click()
+        assertEquals("Deleted lib/new.rego.", text("status"))
+        assertTrue(files().none { it.text == "new.rego" }) { files().map { it.text }.toString() }
+    }
+
+    @Test
     fun `the panel of the debugger has a tab that loads a bundle and a tab that chooses a file, and it closes`() {
         driver.get("/debugger/")
         // No bundle is open, so the first view shows the tab of the bundles.
@@ -113,7 +130,7 @@ class DemoTest {
         assertEquals(emptyList<String>(), shown("#catalog .name"))
         assertTrue(shown("#explorer li").containsAll(listOf("lib", "money.rego", "orders", "approval.rego"))) { shown("#explorer li").toString() }
         driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "money.rego" }.click()
-        assertEquals("lib/money.rego", driver.findElement(By.id("file-name")).getAttribute("value"))
+        assertEquals("lib/money.rego", driver.findElement(By.id("file-name")).text)
 
         driver.findElement(By.id("tab-bundles")).click()
         assertEquals(listOf("orders"), shown("#catalog .opened .name"))

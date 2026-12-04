@@ -57,9 +57,10 @@ import rego4k.optins.Rego4kVolatile
  *   can serve the debugger below any path, for example `/admin/policies/debug/`, if it removes the path from each
  *   request (see `Mount` of `rego4k-server-core`).
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
- * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/files/add`,
- *   `POST /api/files/remove`, `POST /api/breakpoints/{row}` and `POST /api/breakpoints/remove/{index}`: the other
- *   actions of the page (see [Action]).
+ * - `POST /api/files/add`, `POST /api/files/rename` and `POST /api/files/delete`: add a file at the path of the signal
+ *   `path`, give the focused file that path, or delete the focused file. The changes are in the signals until a save.
+ * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/breakpoints/{row}` and
+ *   `POST /api/breakpoints/remove/{index}`: the other actions of the page (see [Action]).
  * - `GET /colours.js`: the colours of the editors in the browser, at each key.
  * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
@@ -105,14 +106,18 @@ class Debugger(
             summary = "Open or close a folder of the explorer"
             example()
         } bindContract POST to { index -> { request -> act(request) { requests.folder(it, index) } } }
-        routes += Action.ADD_MODULE meta {
-            summary = "Add a module"
+        routes += Action.ADD_FILE meta {
+            summary = "Add a file at the path of the signal path, and focus it"
             example()
-        } bindContract POST to { request -> act(request) { requests.addModule(it) } }
-        routes += Action.REMOVE_FILE meta {
-            summary = "Remove the file of the editors"
+        } bindContract POST to { request -> act(request) { requests.addFile(it) } }
+        routes += Action.RENAME_FILE meta {
+            summary = "Give the file of the editors the path of the signal path"
             example()
-        } bindContract POST to { request -> act(request) { requests.removeFile(it) } }
+        } bindContract POST to { request -> act(request) { requests.renameFile(it) } }
+        routes += Action.DELETE_FILE meta {
+            summary = "Delete the file of the editors"
+            example()
+        } bindContract POST to { request -> act(request) { requests.deleteFile(it) } }
         routes += Action.SAVE meta {
             summary = "Write the files that the user changed to the catalog, if the catalog can write the bundle"
             example()

@@ -3,6 +3,7 @@ package rego4k.demo
 import org.http4k.core.Request
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -13,6 +14,7 @@ import rego4k.demo.directories.write
 import rego4k.demo.directories.writeArchive
 import java.net.URI
 import java.nio.file.Path
+import kotlin.io.path.exists
 import kotlin.io.path.readText
 
 /** The demo on a directory of bundles in the Datastar web driver: a user edits and saves files, and makes bundles and examples. */
@@ -44,7 +46,7 @@ class DirectoryDemoTest {
     @Test
     fun `an edit in the debugger is saved to its file, and the page of the policy shows it`() {
         driver.get("/debugger/?bundle=payments")
-        assertEquals("payments/policy.rego", driver.findElement(By.id("file-name")).getAttribute("value"))
+        assertEquals("payments/policy.rego", driver.findElement(By.id("file-name")).text)
         type("editor", edited)
         driver.findElement(By.id("save")).click()
         assertEquals("Saved rego/payments/policy.rego.", text("status"))
@@ -65,10 +67,43 @@ class DirectoryDemoTest {
     }
 
     @Test
+    fun `the debugger adds, renames and deletes files, and Save changes them on the disk`() {
+        driver.get("/policies/payments")
+        driver.findElement(By.id("open-debugger")).click()
+        assertEquals("payments/policy.rego", driver.findElement(By.id("path")).getAttribute("value"))
+        type("path", "payments/rules/policy.rego")
+        driver.findElement(By.id("rename-file")).click()
+        assertEquals("Renamed payments/policy.rego to payments/rules/policy.rego. Save writes the change to the bundle.", text("status"))
+        type("path", "payments/fees.rego")
+        driver.findElement(By.id("add-file")).click()
+        assertEquals("package payments", text("editor").trim())
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "small.input.json" }.click()
+        driver.findElement(By.id("delete-file")).click()
+        assertTrue(root.resolve("bundles/payments/examples/small.json").exists())
+
+        driver.findElement(By.id("save")).click()
+        assertEquals("Saved rego/payments/rules/policy.rego, rego/payments/fees.rego. Deleted rego/payments/policy.rego, examples/small.json.", text("status"))
+        assertEquals("package payments\n", root.resolve("bundles/payments/rego/payments/fees.rego").readText())
+        assertTrue(root.resolve("bundles/payments/rego/payments/rules/policy.rego").readText().contains("data.payments.limit"))
+        assertFalse(policy.exists())
+        assertFalse(root.resolve("bundles/payments/examples/small.json").exists())
+    }
+
+    @Test
+    fun `a path that is not inside the bundle is an error in the debugger, and no file changes`() {
+        driver.get("/debugger/?bundle=payments")
+        type("path", "../escape.rego")
+        driver.findElement(By.id("add-file")).click()
+        assertEquals("The path ../escape.rego is not inside the bundle. A name in a path cannot be empty, . or ..", text("status"))
+        assertEquals("No file changed.", driver.findElement(By.id("save")).run { click(); text("status") })
+    }
+
+    @Test
     fun `a built bundle is read-only in the debugger, and the page tells why`() {
         driver.get("/debugger/?bundle=legacy")
         assertTrue(text("read-only").startsWith("The bundle is bundle.tar.gz, and the demo cannot change it.")) { text("read-only") }
         assertTrue(driver.findElements(By.id("save")).isEmpty())
+        assertEquals(listOf("New", "Rename"), driver.findElements(By.cssSelector(".tree-actions button")).map { it.text })
     }
 
     @Test

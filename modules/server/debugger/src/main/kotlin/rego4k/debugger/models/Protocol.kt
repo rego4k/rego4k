@@ -13,8 +13,11 @@ enum class Field(val signal: String) {
     /** The query. */
     QUERY("query"),
 
-    /** The path of the file in the editor, for example `billing/policy.rego`. */
-    FILE_NAME("fileName"),
+    /**
+     * The path in the field of the explorer, for example `billing/policy.rego`. Each focus of a file puts the path of
+     * the file in the field. The user changes it to add a file or to rename the focused file.
+     */
+    PATH("path"),
 
     /** The text of the file in the editor: a module, or a data file as JSON text. */
     EDITOR("editor"),
@@ -40,8 +43,9 @@ class Action(val path: String, val key: Key? = null) {
         const val EDIT = "api/edit"
         const val FOCUS = "api/focus"
         const val FOLDERS = "api/folders"
-        const val ADD_MODULE = "api/files/add"
-        const val REMOVE_FILE = "api/files/remove"
+        const val ADD_FILE = "api/files/add"
+        const val RENAME_FILE = "api/files/rename"
+        const val DELETE_FILE = "api/files/delete"
         const val BUNDLES = "api/bundles"
         const val EXAMPLES = "api/examples"
         const val STEPS = "api/steps"
@@ -64,11 +68,14 @@ class Action(val path: String, val key: Key? = null) {
         /** Opens the folder [index] of the explorer if it is closed, or closes it if it is open. */
         fun folder(index: Int) = Action("$FOLDERS/$index")
 
-        /** Adds a module, and focuses it in the editors. */
-        val addModule = Action(ADD_MODULE)
+        /** Adds a file at the path of the field [Field.PATH], and focuses it in the editors. */
+        val addFile = Action(ADD_FILE)
 
-        /** Removes the file of the editors. */
-        val removeFile = Action(REMOVE_FILE)
+        /** Gives the file of the editors the path of the field [Field.PATH]. */
+        val renameFile = Action(RENAME_FILE)
+
+        /** Deletes the file of the editors. */
+        val deleteFile = Action(DELETE_FILE)
 
         /** Writes the files that the user changed to the catalog (see `WritableCatalog`), as Ctrl+S does in an editor. */
         val save = Action(SAVE, Key("s", ctrl = true))

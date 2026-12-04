@@ -159,6 +159,28 @@ editor changed a file since the page read it, the catalog writes no file and thr
 then shows its message, and the page keeps the changes. If `readOnly(name)` gives a reason, the page shows the reason
 in the explorer and has no Save. The [demo](../../../demo/README.md) saves the files of a directory of bundles.
 
+### Add, rename and delete files
+
+While the page edits, the tab **Files** has a field with the path of the open file, and the buttons **New**,
+**Rename** and **Delete**:
+
+- **New** adds a file at the path of the field, and opens it. A module gets a package from its directory, so
+  `lib/new.rego` starts as `package lib`. A data file and an example input start as `{}`.
+- **Rename** gives the open file the path of the field. The path can be in another directory. The breakpoints of the
+  file move with it.
+- **Delete** deletes the open file and its breakpoints, and opens the next file. The page keeps one file at least, so
+  the only file has no **Delete**.
+
+The page checks the path first (`pathError`). A path must not be empty, and it must not start with `/`. No name in
+it can be empty, `.` or `..`. The file must be a module (`.rego`), a data file (`data.json`) or an example input
+(`examples/<name>.input.json`), and no other file can have the path. If the path is not correct, the status line
+tells why, and the page keeps the files and the path.
+
+These changes are in the signals of the page, as the edits of a file are, so the server keeps no state. Save writes
+each new or renamed file, and deletes the old path of each renamed or deleted file. Only a bundle of a
+`WritableCatalog` that is not read-only has **Save** (`canSave`). On each other bundle, and on a page with no bundle,
+the user can still add, rename and delete files to debug a change, but the changes stay on the page.
+
 ### Your own look
 
 `PageFrame` changes the page around the debugger. `DebuggerComponents` changes the debugger itself. It has one
@@ -193,8 +215,8 @@ debugger has a catalog: **Bundles** opens a bundle, and **Files** shows the file
 tab **Files**. The button with the arrow closes the panel, and the source then gets its width. The explorer in the
 tab **Files** is a tree of folders. A module is in the folder of its
 package, so `package billing.rules` is in `billing/rules`. A data file is a `data.json` in the folder of its path in
-the data document, as in a bundle. Click a file to edit it. The editors colour Rego and JSON as you type, and mark
-parse errors with a red wavy line, with OPA's message below the editor. The **Format** button indents the JSON
+the data document, as in a bundle. Click a file to edit it. The field above the tree adds, renames and deletes files
+(see "Add, rename and delete files"). The editors colour Rego and JSON as you type, and mark parse errors with a red wavy line, with OPA's message below the editor. The **Format** button indents the JSON
 documents.
 
 Press **Debug** and the page starts a replay. The bar above the code has the query and the step buttons. Each button
@@ -306,10 +328,11 @@ to approve it.
 
 - `DebuggerTest` tests the HTTP API in memory: the same signals give the same response from two instances, each
   command replays to its step, and a body that is not correct gets 400.
-- `PageTest`, `PanelsTest`, `ReplayTest`, `CatalogTest` and `ComponentsTest` click through the page in `DatastarWebDriver`, a browser
-  in memory that runs the Datastar attributes. `ReplayTest` steps through `rand.intn` and an in-memory `http.send` back
-  and forth, and the handler of `http.send` gets one request. `CatalogTest` saves files to a `WritableCatalog` in
-  memory, with a file that changed since the page read it and a read-only bundle.
+- `PageTest`, `PanelsTest`, `ReplayTest`, `CatalogTest`, `FilesTest` and `ComponentsTest` click through the page in
+  `DatastarWebDriver`, a browser in memory that runs the Datastar attributes. `ReplayTest` steps through `rand.intn`
+  and an in-memory `http.send` back and forth, and the handler of `http.send` gets one request. `CatalogTest` saves
+  files to a `WritableCatalog` in memory (`MemoryCatalog`), with a file that changed since the page read it and a
+  read-only bundle. `FilesTest` adds, renames and deletes files, with each error of a path.
 - `BrowserTest` loads the page below `/debugger/` in a real headless browser: WebKit of JavaFX on Monocle. It tests what
   the driver cannot: the ES modules, the streamed responses, the keys and the colours at each key. It writes
   `build/screenshots/debugger.png`, a screenshot of the example of the debugger.

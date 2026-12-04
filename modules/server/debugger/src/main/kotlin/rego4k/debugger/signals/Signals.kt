@@ -13,8 +13,9 @@ import rego4k.optins.Rego4kVolatile
  *   The [hashes] are the [hash][SourceFile.hash] of each file of the bundle when the page read or saved it, by the
  *   path of the file. A file whose hash is not the same now is a file that the user changed.
  * - The explorer: the [focus] file, and the folders that the user [closed]. Each other folder is open.
- * - The editors: the page edits the [focus] file in two fields, [fileName] and [editor]. A request saves the fields
- *   into [files] (see [saved]).
+ * - The editors: the page edits the text of the [focus] file in the field [editor]. A request saves the field into
+ *   [files] (see [saved]). The field [path] of the explorer has the path of the [focus] file, or a path that the user
+ *   wrote, for a new file or a rename.
  * - The [breakpoints], and the current [step]: 0 while the page edits, then the number of the step where the replay
  *   pauses. After the last step, [step] is the number of the last step + 1.
  * - The [recorded] values that make each replay give the same steps, or null while the page edits.
@@ -30,7 +31,7 @@ data class Signals(
     val hashes: Map<String, String>,
     val focus: Int,
     val editor: String,
-    val fileName: String,
+    val path: String,
     val query: String,
     val input: String,
     val closed: Set<List<String>>,
@@ -53,6 +54,9 @@ data class Signals(
     /** The [focus] file: a file, or the query with the file name "", as in the locations of its steps. */
     val source: SourceFile get() = files.getOrNull(focus) ?: SourceFile("", query)
 
+    /** The file of the editor: the [focus] file with the text of the [editor], or a file with no path if no file is focused. */
+    val edited: SourceFile get() = SourceFile(files.getOrNull(focus)?.name ?: "", editor)
+
     /** The [breakpoints] in the order of their files and rows. */
     val breakpointList: List<Breakpoint> get() = breakpoints.sortedWith(compareBy({ it.file }, { it.row }))
 
@@ -61,7 +65,7 @@ data class Signals(
 
     /** These signals, with the fields of the editors saved in the [focus] file while the page edits. */
     fun saved(): Signals =
-        if (editing && focus in files.indices) copy(files = files.replaced(focus, SourceFile(fileName, editor))) else this
+        if (editing && focus in files.indices) copy(files = files.replaced(focus, edited)) else this
 
     /**
      * These signals with each JSON document in the pretty form (see [prettyJson]): the input, the data files and the
@@ -71,17 +75,40 @@ data class Signals(
     fun formatted(): Signals = copy(
         input = prettyJson(input),
         files = files.map { if (it.isModule) it else it.copy(text = prettyJson(it.text)) },
-        editor = if (SourceFile(fileName, editor).isModule) editor else prettyJson(editor),
+        editor = if (edited.isModule) editor else prettyJson(editor),
     )
 
     /**
-     * These signals with the [focus] file shown, and the folders above it open. While the page edits, the editors get
-     * the file.
+     * These signals with the [focus] file shown, and the folders above it open. While the page edits, the editor and
+     * the field [path] get the file. If there is no such file, they are empty.
      */
     fun focused(focus: Int): Signals {
         val folder = copy(focus = focus).source.folder
         val shown = copy(focus = focus, closed = closed.filterNot { folder.take(it.size) == it }.toSet())
-        return if (editing) shown.copy(editor = shown.source.text, fileName = shown.source.name) else shown
+        val file = files.getOrNull(focus) ?: SourceFile("", "")
+        return if (editing) shown.copy(editor = file.text, path = file.name) else shown
+    }
+
+    /** These signals with the new [file], focused. */
+    fun added(file: SourceFile): Signals = copy(files = files + file).focused(files.size)
+
+    /** These signals with the file [index] at the new [path], focused. Its breakpoints move with it. */
+    fun renamed(index: Int, path: String): Signals {
+        val old = files[index].name
+        return copy(
+            files = files.replaced(index, files[index].copy(name = path)),
+            breakpoints = breakpoints.map { if (it.file == old) it.copy(file = path) else it }.toSet(),
+        ).focused(index)
+    }
+
+    /**
+     * These signals without the file [index] and its breakpoints. The file that comes next in [files] is focused, or the
+     * last file if the file [index] was the last.
+     */
+    fun withoutFile(index: Int): Signals {
+        val name = files[index].name
+        val rest = copy(files = files.filterIndexed { i, _ -> i != index }, breakpoints = breakpoints.filterNot { it.file == name }.toSet())
+        return rest.focused(minOf(index, rest.files.size - 1).coerceAtLeast(0))
     }
 
     /** These signals with the [folder] closed if it is open, or open if it is closed. */

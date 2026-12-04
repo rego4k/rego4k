@@ -7,31 +7,43 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import rego4k.debugger.browser.Browser
+import rego4k.demo.directories.DemoDirectory
+import rego4k.demo.directories.payments
 import java.io.File
 import java.net.InetSocketAddress
+import java.nio.file.Path
 
 /**
  * Each page of the demo in a headless browser (see [Browser]), at each width of [WIDTHS] and in each colour scheme:
  * the page does not scroll sideways, no element goes past the right edge, and the console has no messages. The pages
- * of the debugger and of tree shaking show a bundle, so that the code, the editors and the panels have content.
+ * of the debugger and of tree shaking show a bundle, so that the code, the editors and the panels have content. The
+ * page `files` is the debugger on a bundle of a directory, with the actions on the files.
  *
  * If the system property `rego4k.demo.shots` names a directory, the test also saves a screenshot of each page into it,
  * as `<page>-<width>-<scheme>.png`. The task `shots` sets it.
  */
 class BrowserTest {
-    private val server = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
-        createContext("/", HttpExchangeHandler(Demo()))
-        start()
-    }
+    private val server = serve(Demo())
+
+    @TempDir
+    lateinit var root: Path
+
+    /** The demo on a directory with the bundle `payments`, which the debugger can change. */
+    private val writable by lazy { serve(Demo(DemoDirectory(root.payments(), writable = true))) }
     private val shots = System.getProperty("rego4k.demo.shots")?.let(::File)
 
     @AfterEach
-    fun stop() = server.stop(0)
+    fun stop() {
+        server.stop(0)
+        writable.stop(0)
+    }
 
     @Test
     fun `each page fits each width in each colour scheme`(@TempDir storage: File) {
         val browser = Browser(storage)
-        val failures = PAGES.flatMap { (name, show) ->
+        // The page of the files: the debugger edits a bundle that it can change, with the actions on the files.
+        val files = "files" to { browser: Browser, _: String -> browser.open("http://localhost:${writable.address.port}", "/debugger/?bundle=payments") }
+        val failures = (PAGES + files).flatMap { (name, show) ->
             WIDTHS.flatMap { width ->
                 SCHEMES.flatMap { scheme ->
                     browser.resize(width, HEIGHT)
@@ -53,6 +65,12 @@ class BrowserTest {
     private fun console(browser: Browser) = browser.console().split('\n').filter { it.isNotEmpty() && "fontshare.com" !in it }
 
     private companion object {
+        /** A server of the [demo] on a free port. */
+        fun serve(demo: Demo): HttpServer = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
+            createContext("/", HttpExchangeHandler(demo))
+            start()
+        }
+
         val WIDTHS = listOf(390, 1440)
         val SCHEMES = listOf("light", "dark")
         const val HEIGHT = 900

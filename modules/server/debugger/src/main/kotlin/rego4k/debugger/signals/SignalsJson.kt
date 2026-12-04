@@ -19,7 +19,7 @@ import java.time.ZoneId
 // gives them to the page:
 //
 // {"files": [{"name": "policy.rego", "text": "package app ..."}], "bundle": "", "hashes": [], "focus": 0, "editor": "package app ...",
-//  "fileName": "policy.rego", "query": "data.app", "input": "{...}", "closed": [["app"]],
+//  "path": "policy.rego", "query": "data.app", "input": "{...}", "closed": [["app"]],
 //  "breakpoints": [{"file": "policy.rego", "row": 7}], "step": 12, "recorded": "{\"time\": ...}", "views": {"source": "1f3a"},
 //  "open": {"variables": true, "input": false, "n1f3a": true}}
 //
@@ -47,7 +47,7 @@ fun readSignals(json: String): Signals {
         },
         focus = int(o["focus"], "focus"),
         editor = text(o["editor"], "editor"),
-        fileName = text(o["fileName"], "fileName"),
+        path = text(o["path"], "path"),
         query = text(o["query"], "query"),
         input = text(o["input"], "input"),
         closed = list(o["closed"], "closed").map { folder -> list(folder, "a folder").map { text(it, "a part of a folder") } }.toSet(),
@@ -72,7 +72,7 @@ fun writeSignals(signals: Signals): String = JsonWriter.write(
         "hashes" to Arr(signals.hashes.map { (name, hash) -> Obj.of("name" to Str(name), "hash" to Str(hash)) }),
         "focus" to Num(signals.focus),
         "editor" to Str(signals.editor),
-        "fileName" to Str(signals.fileName),
+        "path" to Str(signals.path),
         "query" to Str(signals.query),
         "input" to Str(signals.input),
         "closed" to Arr(signals.closed.map { folder -> Arr(folder.map(::Str)) }),

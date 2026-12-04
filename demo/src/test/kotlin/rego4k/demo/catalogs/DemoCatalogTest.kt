@@ -142,7 +142,7 @@ class DemoCatalogTest {
         assertNull(catalog.readOnly("payments"))
         assertEquals("The bundle is bundle.tar.gz, and the demo cannot change it. Change its sources, and build it again.", catalog.readOnly("legacy"))
         assertThrows<SaveException> { catalog.save("legacy", listOf(FileChange.Write(SourceFile("legacy/policy.rego", "package legacy\n"), null))) }
-        assertTrue(Demo().catalog.readOnly("default")!!.startsWith("The demo shows its built-in bundles, and they are read-only."))
+        assertEquals("The built-in bundles of the demo are read-only.", Demo().catalog.readOnly("default"))
     }
 
     @Test

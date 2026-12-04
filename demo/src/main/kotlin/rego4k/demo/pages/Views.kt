@@ -116,7 +116,7 @@ internal fun FlowContent.files(policy: DemoPolicy, file: SourceFile) {
         id = "files"
         val rows = explorerRows(policy.files, policy.files.indexOf(file), emptySet(), emptySet(), { Action(policy.filePath(policy.files[it])) }) { null }
         with(COMPONENTS) {
-            nav("explorer") { explorer(Explorer(rows, null, null)) }
+            nav("explorer") { explorer(Explorer(rows)) }
             code(codeView(file, null, emptySet(), emptySet()) { null })
         }
     }

@@ -127,7 +127,7 @@ private fun FlowContent.explorer(components: DebuggerComponents, dryRun: DryRun,
     val files = dryRun.files.map { SourceFile(it.path, it.original) }
     val removed = dryRun.files.indices.filter { dryRun.files[it].removed }.toSet()
     val rows = explorerRows(files, index, emptySet(), removed, { Action("${ShakingPage.FILES}/$it") }) { null }
-    with(components) { explorer(Explorer(rows, null, null)) }
+    with(components) { explorer(Explorer(rows)) }
 }
 
 /** The path and the numbers of lines of the [file], and the file in the [view]. */

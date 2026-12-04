@@ -102,12 +102,14 @@ class DebuggerTest {
         assertEquals(0, stepped.step)
         val policy = SourceFile("policy.rego", "package other\n")
         assertEquals(listOf(policy, Signals.EXAMPLE.files[1]), stepped.files)
-        val added = post("/api/files/add", edited).first
-        assertEquals(listOf(policy, Signals.EXAMPLE.files[1], SourceFile("module3.rego", "package app\n")), added.files)
+        val added = post("/api/files/add", edited.copy(path = "lib/admins.rego")).first
+        assertEquals(listOf(policy, Signals.EXAMPLE.files[1], SourceFile("lib/admins.rego", "package lib\n")), added.files)
         assertEquals(2, added.focus)
-        assertEquals("package app\n", added.editor)
+        assertEquals("package lib\n", added.editor)
         assertEquals("package other\n", post("/api/focus/0", added).first.editor)
-        assertEquals(listOf(policy, Signals.EXAMPLE.files[1]), post("/api/files/remove", added).first.files)
+        val renamed = post("/api/files/rename", added.copy(path = "lib/admin.rego")).first
+        assertEquals(listOf(policy, Signals.EXAMPLE.files[1], SourceFile("lib/admin.rego", "package lib\n")), renamed.files)
+        assertEquals(listOf(policy, Signals.EXAMPLE.files[1]), post("/api/files/delete", renamed).first.files)
     }
 
     @Test
@@ -135,7 +137,7 @@ class DebuggerTest {
         val hash = "package app\nallow if {".hashCode()
         assertTrue(html.startsWith("""<div class="text-errors" id="errors-editor" data-hash="$hash" data-marks="[[21,""")) { html }
         assertTrue(html.contains("rego_parse_error")) { html }
-        assertEquals(NOT_FOUND, debugger(Request(POST, "/api/texts/fileName").body(writeSignals(Signals.EXAMPLE))).status)
+        assertEquals(NOT_FOUND, debugger(Request(POST, "/api/texts/path").body(writeSignals(Signals.EXAMPLE))).status)
     }
 
     @Test
@@ -154,7 +156,7 @@ class DebuggerTest {
         assertEquals(OK, datastar.status)
         assertTrue(datastar.bodyString().startsWith("// Datastar v1.0.5"))
         val openApi = debugger(Request(GET, "/openapi.json")).bodyString()
-        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/focus/{index}", "/api/folders/{index}", "/api/files/add", "/api/files/remove", "/api/bundles/{name}", "/api/examples/{index}", "/api/format", "/api/steps/{step}", "/api/generated-vars", "/api/breakpoints/{row}")) {
+        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/focus/{index}", "/api/folders/{index}", "/api/files/add", "/api/files/rename", "/api/files/delete", "/api/bundles/{name}", "/api/examples/{index}", "/api/format", "/api/steps/{step}", "/api/generated-vars", "/api/breakpoints/{row}")) {
             assertTrue(openApi.contains("\"$path\"")) { "$path is not in $openApi" }
         }
     }

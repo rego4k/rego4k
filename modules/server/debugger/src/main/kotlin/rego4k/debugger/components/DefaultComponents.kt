@@ -8,7 +8,6 @@ import kotlinx.html.h1
 import kotlinx.html.header
 import kotlinx.html.id
 import kotlinx.html.input
-import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.main
 import kotlinx.html.nav
@@ -201,8 +200,18 @@ open class DefaultComponents : DebuggerComponents {
 
     override fun FlowContent.explorer(explorer: Explorer) {
         div("tree-actions") {
-            explorer.add?.let { add -> button { id = "add-module"; title = "Add a module"; on(add); +"+ Module" } }
-            explorer.remove?.let { remove -> button { id = "remove-file"; title = "Remove this file"; on(remove); +"− Remove" } }
+            explorer.files?.let { files ->
+                input(classes = "path") {
+                    id = "path"
+                    spellCheck = false
+                    placeholder = "lib/policy.rego"
+                    title = "The path of a new file, or the new path of the open file"
+                    bind(Field.PATH)
+                }
+                button { id = "add-file"; title = "Add a file at the path"; on(files.add); +"New" }
+                files.rename?.let { rename -> button { id = "rename-file"; title = "Give the open file the path"; on(rename); +"Rename" } }
+                files.delete?.let { delete -> button { id = "delete-file"; title = "Delete the open file"; on(delete); +"Delete" } }
+            }
             explorer.save?.let { save -> button { id = "save"; title = "Save the changed files (Ctrl+S)"; on(save); +"Save" } }
         }
         explorer.readOnly?.let { reason -> div("read-only") { id = "read-only"; +reason } }
@@ -229,9 +238,9 @@ open class DefaultComponents : DebuggerComponents {
     }
 
     override fun FlowContent.editors(editors: Editors) {
-        label("name") {
+        div("name") {
             +"File "
-            input { id = "file-name"; spellCheck = false; bind(Field.FILE_NAME) }
+            span("path") { id = "file-name"; +editors.path }
         }
         div("module") { textEditor(this@DefaultComponents, editors.file) }
         div("documents") {

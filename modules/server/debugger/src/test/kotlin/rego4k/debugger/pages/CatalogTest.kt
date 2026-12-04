@@ -10,58 +10,17 @@ import org.openqa.selenium.By
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
-import rego4k.debugger.catalogs.CatalogBundle
-import rego4k.debugger.catalogs.FileChange
-import rego4k.debugger.catalogs.SaveException
-import rego4k.debugger.catalogs.WritableCatalog
-import rego4k.debugger.signals.SourceFile
+import rego4k.debugger.catalogs.MemoryCatalog
 import rego4k.debugger.server.Debugger
 import rego4k.stdlib.stdlib
 import rego4k.re2.Re2Engine
 
 /** The page with a catalog of bundles: it opens a bundle, and picks an example input. */
 class CatalogTest {
-    private val billing = listOf(
-        SourceFile("billing/policy.rego", "package billing\n\nallow if input.amount < data.billing.limit\n"),
-        SourceFile(
-            "billing/policy_test.rego",
-            "package billing\n\ntest_small if allow with input as {\"amount\": 5}\n\ntest_large if not allow with input as {\"amount\": 500}\n",
-        ),
-        SourceFile("billing/data.json", """{"limit": 100}"""),
-        SourceFile("billing/examples/huge.input.json", """{"amount": 1000000}"""),
-    )
+    private val catalog = MemoryCatalog()
 
     /** The files of the bundle `billing` in the catalog. A save changes them, and a test changes them as another editor does. */
-    private val saved = billing.toMutableList()
-
-    /** A catalog that saves the files of `billing` in [saved]. The bundle `empty` is read-only. */
-    private val catalog = object : WritableCatalog {
-        override fun bundles() = listOf(CatalogBundle("billing", "7", "6c1f4a2b9d0e11aa"), CatalogBundle("empty", null, "00"))
-
-        override fun files(name: String) = when (name) {
-            "billing" -> saved.toList()
-            "empty" -> emptyList()
-            else -> null
-        }
-
-        override fun readOnly(name: String) = if (name == "empty") "The bundle empty is read-only." else null
-
-        override fun save(name: String, changes: List<FileChange>): String {
-            for (change in changes) {
-                val now = saved.firstOrNull { it.name == change.name }
-                if (now?.hash != change.read) throw SaveException("${change.name} changed since the page read it.")
-            }
-            for (change in changes) {
-                saved.removeIf { it.name == change.name }
-                if (change is FileChange.Write) saved += change.file
-            }
-            val (written, deleted) = changes.partition { it is FileChange.Write }
-            return listOfNotNull(
-                "Saved ${written.joinToString(" and ") { it.name }}.".takeIf { written.isNotEmpty() },
-                "Deleted ${deleted.joinToString(" and ") { it.name }}.".takeIf { deleted.isNotEmpty() },
-            ).joinToString(" ")
-        }
-    }
+    private val saved = catalog.saved
 
     private val debugger = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()), catalog = catalog)
     private val page = DebuggerPage(debugger)
@@ -119,17 +78,19 @@ class CatalogTest {
         assertTrue(saved.single { it.name == "billing/policy.rego" }.text.endsWith("# a comment")) { saved.toString() }
         page.click("save")
         assertEquals("No file changed.", page.status())
-        page.click("add-module")
+        page.type("path", "lib/new.rego")
+        page.click("add-file")
         page.click("save")
-        assertEquals("Saved module5.rego.", page.status())
-        assertEquals("package app\n", saved.single { it.name == "module5.rego" }.text)
+        assertEquals("Saved lib/new.rego.", page.status())
+        assertEquals("package lib\n", saved.single { it.name == "lib/new.rego" }.text)
     }
 
     @Test
     fun `Save deletes a file that the user removed, and then no file changed`() {
         open("billing")
         page.focus("policy_test.rego")
-        page.click("remove-file")
+        page.click("delete-file")
+        assertEquals("Deleted billing/policy_test.rego. Save writes the change to the bundle.", page.status())
         page.click("save")
         assertEquals("Deleted billing/policy_test.rego.", page.status())
         assertEquals(listOf("billing/policy.rego", "billing/data.json", "billing/examples/huge.input.json"), saved.map { it.name })

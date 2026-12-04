@@ -3,7 +3,8 @@ package rego4k.debugger.catalogs
 /**
  * A catalog that can write the files of its bundles, for example the bundles in a directory of the demo. While the page
  * edits a bundle of this catalog, it has the action Save (Ctrl+S): the debugger gives the files that the user changed to
- * [save]. If the bundle is [read-only][readOnly], the page tells why, and it has no action Save.
+ * [save]. If the bundle is [read-only][readOnly], the page tells why, and it has no action Save. The user can still
+ * change, add, rename and delete the files on the page, for example to debug a change.
  */
 interface WritableCatalog : BundleCatalog {
     /** Why the page cannot save the files of the bundle [name], for example "a built bundle is read-only", or null if it can. */
@@ -17,3 +18,6 @@ interface WritableCatalog : BundleCatalog {
      */
     fun save(name: String, changes: List<FileChange>): String
 }
+
+/** True if the page can save the files of the bundle [name] of the [catalog]: the catalog can write it, and it is not read-only. */
+fun canSave(catalog: BundleCatalog?, name: String): Boolean = name != "" && catalog is WritableCatalog && catalog.readOnly(name) == null

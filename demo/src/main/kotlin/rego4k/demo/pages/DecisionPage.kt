@@ -61,7 +61,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
             }
             h2 { +"Examples" }
             val examples = policy.examples
-            with(COMPONENTS) { explorer(Explorer(explorerRows(examples, -1, emptySet(), emptySet(), { Action(policy.examplePath(examples[it])) }) { null }, null, null)) }
+            with(COMPONENTS) { explorer(Explorer(explorerRows(examples, -1, emptySet(), emptySet(), { Action(policy.examplePath(examples[it])) }) { null })) }
             if (policy.writable) newExample(policy, status)
             h2 { +"Decision" }
             p { code { +policy.dataPath } }

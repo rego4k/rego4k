@@ -260,9 +260,9 @@ class PageTest {
     @Test
     fun `the explorer shows the packages as folders, and the step goes into the file of the step`() {
         page.write(POLICY.replace("role in data.admins", "data.lib.admin(role)"), "x := data.app.allow")
-        page.click("add-module")
-        assertEquals(listOf("app", "module3.rego", "policy.rego", "data.json"), page.texts("#explorer li"))
-        page.type("file-name", "lib/admins.rego")
+        page.type("path", "lib/admins.rego")
+        page.click("add-file")
+        assertEquals(listOf("app", "policy.rego", "lib", "admins.rego", "data.json"), page.texts("#explorer li"))
         page.type("editor", "package lib\n\nadmin(role) if role in data.admins\n")
         page.focus("policy.rego")
         assertEquals(listOf("app", "policy.rego", "lib", "admins.rego", "data.json"), page.texts("#explorer li"))
@@ -285,8 +285,8 @@ class PageTest {
     @Test
     fun `a data file in a folder is data at the path of the folder`() {
         page.write(POLICY, "x := data.billing.limit")
-        page.click("add-module")
-        page.type("file-name", "billing/data.json")
+        page.type("path", "billing/data.json")
+        page.click("add-file")
         page.type("editor", "{\"limit\": 100}")
         page.click("start")
         assertEquals(listOf("Query", "app", "policy.rego", "billing", "data.json", "data.json"), page.texts("#explorer li"))

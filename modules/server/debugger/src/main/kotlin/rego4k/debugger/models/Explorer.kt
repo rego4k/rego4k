@@ -3,9 +3,12 @@ package rego4k.debugger.models
 /**
  * The explorer of the files, as in an IDE: a tree of folders with the files in them, in [rows] from the top down. A
  * module is in the folder of its package, and a data file in the folder of its path in the data document. In a replay,
- * the first row is the query. While the page edits, [add] adds a module and [remove] removes the focused file. Else
- * they are null. While the page edits a bundle of a `WritableCatalog`, [save] writes the changed files to the
- * catalog, or [readOnly] tells why the page cannot save the bundle. Else both are null.
+ * the first row is the query.
+ *
+ * While the page edits, [files] adds, renames and deletes files on the page. In a replay, it is null. While the page
+ * edits a bundle of a `WritableCatalog`, [save] writes the changes to the catalog. If the catalog cannot save the
+ * bundle, [readOnly] tells why, and [save] is null. A catalog that is not a `WritableCatalog` has no [save] and no
+ * [readOnly].
  *
  * ```text
  * app/                   FolderRow, depth 0
@@ -15,7 +18,15 @@ package rego4k.debugger.models
  * data.json              FileRow, depth 0: data
  * ```
  */
-class Explorer(val rows: List<ExplorerRow>, val add: Action?, val remove: Action?, val save: Action? = null, val readOnly: String? = null)
+class Explorer(val rows: List<ExplorerRow>, val files: FileActions? = null, val save: Action? = null, val readOnly: String? = null)
+
+/**
+ * The actions of the explorer on the files. A component binds a text field to [Field.PATH]: each focus of a file puts
+ * the path of the file in it. [add] adds a file at the path of the field. [rename] gives the focused file the path of
+ * the field, and [delete] deletes the focused file. [rename] is null if no file is focused. [delete] is null if no file
+ * is focused or if the focused file is the only file.
+ */
+class FileActions(val add: Action, val rename: Action?, val delete: Action?)
 
 /** A row of an [Explorer], at its [depth] in the tree, with its [name]. */
 sealed interface ExplorerRow {

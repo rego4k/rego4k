@@ -73,7 +73,11 @@ body.alone { margin: 0; background: var(--bg); }
 .tok-illegal { color: var(--error); }
 .tok-error { text-decoration: underline wavy var(--error); text-decoration-skip-ink: none; }
 .explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
-.tree-actions { display: flex; gap: 4px; padding: 0 6px 6px; }
+/* The actions on the files: the field of the path on its own line, then the buttons. */
+.tree-actions { display: flex; flex-wrap: wrap; gap: 4px 3px; padding: 0 6px 6px; }
+.tree-actions .path { flex: 1 0 100%; min-width: 0; box-sizing: border-box; padding: 3px 6px; font-family: var(--mono); font-size: 12px; }
+.tree-actions button { padding: 1px 5px; font-size: 12px; }
+.tree-actions #save { margin-left: auto; }
 .tree-actions:empty { display: none; }
 .explorer .read-only { padding: 0 8px 6px; color: var(--muted); font-size: 12px; }
 .files .example { color: var(--tok-number); }

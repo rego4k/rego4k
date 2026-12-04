@@ -17,7 +17,6 @@ import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.PageModel
 import rego4k.debugger.signals.Signals
-import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.writeSignals
 import rego4k.optins.Rego4kVolatile
 
@@ -76,9 +75,9 @@ import rego4k.optins.Rego4kVolatile
     fun text(signals: Signals, field: Field): String {
         val text = when (field) {
             Field.QUERY -> colours.query(signals.query, readOnly = !signals.editing)
-            Field.EDITOR -> colours.file(SourceFile(signals.fileName, signals.editor))
+            Field.EDITOR -> colours.file(signals.edited)
             Field.INPUT -> colours.json(field, "the input", signals.input, readOnly = false)
-            Field.FILE_NAME -> throw IllegalArgumentException("the file name has no colours")
+            Field.PATH -> throw IllegalArgumentException("the path has no colours")
         }
         return createHTML(prettyPrint = false).div { errors(components, text) }.removePrefix("<div>").removeSuffix("</div>")
     }

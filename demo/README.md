@@ -161,6 +161,9 @@ These are the rules:
   editor changed it, and the demo writes no file. The status line tells which file changed, and the page keeps the
   edit. A JSON document in another format is the same file. Save also deletes the file of each file that the user
   deleted or renamed on the page. It cannot write or delete a YAML data file.
+- **New, rename and delete.** The tab **Files** of the debugger adds, renames and deletes files. Save writes a new or
+  renamed file as it writes a changed file, and deletes the old file on the disk. A built bundle has no Save, so its
+  changes stay on the page.
 - **Atomic writes.** The demo writes a new file next to the file, then renames it. Thus a reader never reads a file
   that is half written.
 - **Reload.** After a save, the decision server reloads the bundle. If the bundle does not compile, the server keeps
@@ -185,7 +188,8 @@ These are the rules:
 - With a directory, the demo listens only on `localhost`, because anybody who can open its pages can change the files.
   `--host 0.0.0.0` makes it listen on all the addresses. Use it only on a network that you trust.
 - Without a directory, the demo shows its built-in bundles, read-only, and it listens on all the addresses. The
-  deployed demo on Heroku runs so.
+  deployed demo on Heroku runs so. The debugger can still change, add, rename and delete files, but only on the page:
+  it has no **Save**.
 
 ## The built-in bundles
 

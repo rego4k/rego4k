@@ -3,6 +3,7 @@ package rego4k.debugger.pages
 import rego4k.builtins.contexts.ZoneData
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.catalogs.WritableCatalog
+import rego4k.debugger.catalogs.canSave
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Action
 import rego4k.debugger.inputs.exampleInputs
@@ -18,6 +19,7 @@ import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
 import rego4k.debugger.models.Example
 import rego4k.debugger.models.Explorer
+import rego4k.debugger.models.FileActions
 import rego4k.debugger.models.FileKind
 import rego4k.debugger.models.FileRow
 import rego4k.debugger.models.Field
@@ -130,7 +132,8 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
 
 /** The editors of the focused file and the input, with the example inputs of the files. */
 @Rego4kVolatile fun editors(signals: Signals, colours: Colours) = Editors(
-    colours.file(SourceFile(signals.fileName, signals.editor)),
+    signals.edited.name,
+    colours.file(signals.edited),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
     exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i)) },
     Action.format,
@@ -159,21 +162,20 @@ private fun messages(state: PageState): Messages {
 }
 
 /**
- * The explorer of the files. In a replay, the query is the first row. While the page edits, a file can be added or
- * removed. If the page edits a bundle of a [WritableCatalog], it can save the files, or it tells why the bundle is
- * read-only.
+ * The explorer of the files. In a replay, the query is the first row. While the page edits, a file can be added,
+ * renamed or deleted on the page. If the page edits a bundle of a [WritableCatalog], it can save the files, or it tells
+ * why the bundle is read-only.
  */
 private fun explorer(signals: Signals, catalog: BundleCatalog?): Explorer {
     val query = FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, false, Action.focus(Signals.QUERY)).takeIf { !signals.editing }
     val rows = listOfNotNull(query) + explorerRows(signals.files, signals.focus, signals.closed, emptySet(), { Action.focus(it) }, { Action.folder(it) })
-    if (!signals.editing) return Explorer(rows, null, null)
-    val readOnly = (catalog as? WritableCatalog)?.takeIf { signals.bundle != "" }?.let { it.readOnly(signals.bundle) ?: "" }
+    if (!signals.editing) return Explorer(rows)
+    val focused = signals.focus in signals.files.indices
     return Explorer(
         rows,
-        Action.addModule,
-        Action.removeFile.takeIf { signals.files.size > 1 },
-        save = Action.save.takeIf { readOnly == "" },
-        readOnly = readOnly?.takeIf { it != "" },
+        FileActions(Action.addFile, Action.renameFile.takeIf { focused }, Action.deleteFile.takeIf { focused && signals.files.size > 1 }),
+        save = Action.save.takeIf { canSave(catalog, signals.bundle) },
+        readOnly = (catalog as? WritableCatalog)?.takeIf { signals.bundle != "" }?.readOnly(signals.bundle),
     )
 }
 

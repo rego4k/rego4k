@@ -55,7 +55,7 @@ class DemoCatalog(private val directory: DemoDirectory, private val bundles: Hos
     override fun readOnly(name: String): String? = try {
         val bundle = directory.bundle(name)
         when {
-            !directory.writable -> "The demo shows its built-in bundles, and they are read-only. Start the demo with a directory to save files."
+            !directory.writable -> "The built-in bundles of the demo are read-only."
             bundle == null -> "The demo has no bundle $name."
             bundle.isArchive -> "The bundle is ${BundleDirectory.ARCHIVE}, and the demo cannot change it. Change its sources, and build it again."
             else -> null

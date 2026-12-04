@@ -66,6 +66,8 @@ html, body { height: 100%; }
 @media (max-width: 900px) {
   :where(#debugger) main.editing, :where(#debugger) main.editing.explorer-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   :where(#debugger) main.replaying, :where(#debugger) main.replaying.explorer-closed { grid-template-columns: minmax(0, 1fr); }
+  /* While the page edits, the explorer has the actions on the files above the tree, so it gets more height. */
+  :where(#debugger) main.editing > nav { max-height: 240px; }
 }
 
 :where(#debugger) input, :where(#debugger) textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
@@ -74,7 +76,7 @@ html, body { height: 100%; }
 .module { margin-top: 4px; }
 #editor { height: 360px; }
 .name { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
-.name input { font-family: var(--mono); padding: 2px 6px; }
+.name .path { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
 .documents .label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px; }
 .documents textarea.text { height: 120px; }
 :where(#debugger) main.replaying .sources { overflow: hidden; }
