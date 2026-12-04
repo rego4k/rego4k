@@ -1,11 +1,27 @@
-When another team asks what your policy decided, the answer is a log line, and they must trust the system that wrote it.
+rego4k can sign the hash of everything that went in to a decision- its inputs, data, any values provided by the runtime 
+like the current time, and the policy itself.
 
-[`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) signs each decision as an [in-toto Statement v1](https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md) in a [DSSE envelope](https://github.com/secure-systems-lab/dsse). This is the **attestation format** of [SLSA](https://slsa.dev), which supply-chain tools already read.
+This means we can issue a signed attestation that can be trusted by any consumer that trusts your rego4k app's signing key.
+
+[`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) signs each decision as an [in-toto Statement v1](https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md) 
+in a [DSSE envelope](https://github.com/secure-systems-lab/dsse). This is the **attestation format** of [SLSA](https://slsa.dev), which supply-chain tools already read.
 
 - The **subject** is the SHA-256 of the input.
 - The **predicate type** is `https://rego4k.dev/decision/v1`.
-- The **predicate** holds the entrypoint, the output, the time, the hashes of the policy bundle and the data, the provided values that the query read, and the principal that sent the input.
+- The **predicate** holds the:
+  - entrypoint
+  - output
+  - time
+  - hashes of the policy bundle and the data 
+  - any platform-provided values that the query read
+  - the principal that sent the input
 
-[cosign](https://docs.sigstore.dev/cosign/), the signing tool of the Sigstore project, **verifies** it with `verify-blob-attestation --type https://rego4k.dev/decision/v1`. [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier) verifies it in a **JVM** with only the certificate of your authority.
+[cosign](https://docs.sigstore.dev/cosign/), the signing tool of the Sigstore project, can verify the attestation with:
 
-A verifier can **evaluate the query again** with the same provided values and get the same output. [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) adds a **route** to the server that signs each decision for the principal of the caller.
+```bash
+cosign verify-blob-attestation --type https://rego4k.dev/decision/v1`
+```
+
+[`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier) is a **client-side** library allowing verification of attestations on the JVM.
+
+[`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) adds an **HTTP route** to the server that takes an input and returns a signed attestation.

@@ -154,7 +154,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         band(
             "surface",
             "band band-split flip",
-            { +"The core of the engine has two dependencies that you can read in an hour" }) {
+            { +"Fewer dependencies = less CVE noise" }) {
             // A `div` around each `dt` and `dd` is valid HTML, but kotlinx.html has no `dt` in a `div`. The stream of the
             // page writes each element where the code calls it, so the `dt` of the list goes into the open `div`.
             dl("ledger band-example") ledger@{
@@ -172,7 +172,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                 }
             }
         }
-        band("ast", "band band-split", { +"The parser gives you the policy as typed Kotlin data" }) {
+        band("ast", "band band-split", { +"Write your own Rego static analysis/transformation tools in Kotlin" }) {
             div("band-example") {
                 unsafe { +someIn.html("policy.rego", "line 6") }
                 unsafe { +ast.html("rego4k.ast", "the parsed expression, shortened") }
@@ -181,7 +181,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         band(
             "shaking",
             "band band-split flip band-surface",
-            { +"Tree shaking: bundle only the rules that a decision can reach" }) {
+            { +"Tree shaking: smaller bundles to audit that only version for real changes" }) {
             div("band-example") {
                 unsafe { +shake.html("Deploy.kt", "rego4k-bundles-core") }
                 div("before-after") {
@@ -199,13 +199,30 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             }
         }
         band("signed", "band band-split", {
-            +"Signed "; a("https://in-toto.io") { +"in-toto" }; +" statements for "; a("https://slsa.dev") { +"SLSA" }; +", for each decision"
+            +"Signed "
+            a("https://in-toto.io") { +"in-toto" }
+            +" attestations for "
+            a("https://slsa.dev") { +"SLSA" }
         }) {
             ol("steps band-example") {
-                li { span { +"The "; strong { +"query" }; +" gives its "; strong { +"output" }; +" and the "; strong { +"provided" }; +" values that it read." } }
-                li { span { +"The "; strong { +"signer" }; +" adds the "; strong { +"hashes" }; +" of the policy, the input and the data." } }
-                li { span { +"The in-toto "; strong { +"statement" }; +" goes into a DSSE "; strong { +"envelope" }; +", signed with your key, with its certificate chain in "; code { +"x5c" }; +"." } }
-                li { span { +"A "; strong { +"receiver" }; +" verifies it with only the certificate of the authority, or with cosign." } }
+                li { span { +"You app runs a rego policy to make a "; strong { +"decision" }; +" about a provided input" } }
+                li {
+                    span {
+                        +"rego4k "
+                        strong { +"records" }
+                        +"everything the decision depended on- input, data, policy, time, etc."
+                    }
+                }
+                li {
+                    span {
+                        +"rego4k builds an "
+                        strong { +"attestation" }
+                        +" including the policy's "; strong { +"output" };
+                        +" and the "; strong { +"hash" }; +" or value of every contributing fact"
+                    }
+                }
+                li { span { +"Your app "; strong { +"signs" }; +" the attestation with its private key, in the in-toto format that SLSA tools already read." } }
+                li { span { +"Anyone who trusts your key can "; strong { +"verify" }; +" the decision later, with rego4k's verifier or with cosign." } }
             }
         }
         band(
@@ -310,7 +327,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             // The numbers of the soak run of 2026-12-04 (verification/soak/state/report.md of that run).
             li {
                 strong { +"48 hours" }; p {
-                +"of fuzzing and mutation testing on an Apple M2 Max: 33 million generated cases compared with OPA, and "; a(
+                +"of fuzzing and mutation testing on an Apple M2 Max: 30 million generated cases compared with OPA, and "; a(
                 "https://pitest.org"
             ) { +"PIT" }; +" on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "; a(
                 "/verification/"

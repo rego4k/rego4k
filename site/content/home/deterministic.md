@@ -1,10 +1,17 @@
-You can restrict an engine to the builtins whose results can be reproduced. OPA can limit a policy to a list of builtins by name, in a capabilities file.
+Some builtins in Rego are pure functions that always return the same output for the same input. A Rego policy that only
+uses these builtins will always return the same result for the same input.
 
-In rego4k, each builtin is **pure**, **provided** or **impure**, and the kind is part of its type. Thus a builtin that you write, or one from a third-party library, declares its kind, and the restriction applies to it too.
+Other builtins return values provided by the runtime, like `time.now_ns`. These values can be recorded during execution, 
+and running with the same policies again will produce the same result.
 
-- **Impure:** `Rego(builtins, pure = true)` refuses an impure builtin, such as `http.send` or `rand.intn`. The engine does not compile a policy that calls one.
-- **Provided:** a provided builtin, such as `time.now_ns`, reads a value that the runtime gives. The query **records** each such value.
+Other builtins like `http.send` depend on data from external systems the server does not control, like http endpoints. 
 
-So a year after a decision, you can evaluate the query again with the same values, and get the **same result**.
+Some builtins return a different result evyer time, like `rand.intn`.
 
-**Replace it:** give `Rego` its `clock`, a `java.time.InstantSource`. A fixed clock gives a test the same time on each run.
+rego4k takes these distinctions seriously. In rego4k, each builtin is **pure**, **provided** or **impure**. The stdlib 
+builtins, and builtins you author yourself, must declare which category they belong in. 
+
+You can restrict a policy execution to the builtins whose results can be reproduced. 
+
+OPA can limit a policy to a list of builtins by name, in a capabilities file. But this obscures the intention, requires
+maintenance as the standard builtins change over time, and doesn't not cover custom builtins.
