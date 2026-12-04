@@ -1,10 +1,10 @@
-# The release to Maven Central. Start it by hand: Actions > release > Run workflow, and choose the part of the version to
-# increment (`patch`, `minor` or `major`). The job finds the highest tag `v<major>.<minor>.<patch>` and increments it.
-# Without a tag, the first release is `0.1.0`. The job runs the checks, then builds and signs each module and the BOM
-# with the new version, and uploads them to the Central Portal as one deployment. If the upload succeeds, the job
-# pushes the tag `v<version>`. The Portal validates the deployment, but does not publish it. Examine the deployment at
-# https://central.sonatype.com/publishing/deployments, and then click "Publish". See "Publishing" in
-# site/content/pages/project.md.
+# The release to Maven Central. Start it by hand: Actions > release > Run workflow, and choose the part of the version
+# to increment (`patch`, `minor` or `major`). The job finds the highest tag `v<major>.<minor>.<patch>` and increments
+# it. Without a tag, the job increments `0.0.0`, so a first release of `patch` is `0.0.1`. The job runs the checks, then
+# builds and signs each module and the BOM with the new version, and uploads them to the Central Portal as one
+# deployment. If the upload succeeds, the job pushes the tag `v<version>`. The Portal validates the deployment, but does
+# not publish it. Examine the deployment at https://central.sonatype.com/publishing/deployments, and then click
+# "Publish". See "Publishing" in site/content/pages/project.md.
 #
 # The job needs four secrets: `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Central Portal),
 # `SIGNING_KEY` (an ASCII-armored PGP secret key) and `SIGNING_KEY_PASSWORD` (its password).
@@ -71,16 +71,13 @@ jobs:
           INCREMENT: ${{ inputs.increment }}
         run: |
           latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
-          if [ -z "$latest" ]; then
-            version=0.1.0
-          else
-            IFS=. read -r major minor patch <<< "${latest#v}"
-            case "$INCREMENT" in
-              major) version="$((major + 1)).0.0" ;;
-              minor) version="$major.$((minor + 1)).0" ;;
-              patch) version="$major.$minor.$((patch + 1))" ;;
-            esac
-          fi
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          major=${major:-0} minor=${minor:-0} patch=${patch:-0}
+          case "$INCREMENT" in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            patch) version="$major.$minor.$((patch + 1))" ;;
+          esac
           echo "The highest tag: ${latest:-none}. The new version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

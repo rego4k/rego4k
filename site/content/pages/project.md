@@ -131,7 +131,7 @@ deployment in the Portal and publishes it. If nobody publishes a deployment, a p
 ### The version of a release
 
 Each release has a **tag** `v<major>.<minor>.<patch>`, for example `v0.1.0`. The workflow `release` finds the highest
-tag and increments the part that you choose: `patch`, `minor` or `major`. Without a tag, the first release is `0.1.0`.
+tag and increments the part that you choose: `patch`, `minor` or `major`. Without a tag, the workflow increments `0.0.0`: the first `patch` release is `0.0.1`.
 
 The build gets the **version** on the command line, for example `-Pversion=0.1.0`. The other builds use
 `0.1.0-SNAPSHOT` from `gradle.properties`, and nobody changes it after a release.

@@ -120,7 +120,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 The workflow `release` (`.github/workflows/release.yml`) releases to Maven Central. See "Publishing" in
 `site/content/pages/project.md` for the details. To release, do these steps:
 1. In GitHub, open Actions > release > Run workflow, and choose `patch`, `minor` or `major`. The workflow increments
-   the highest tag `v<major>.<minor>.<patch>`. Without a tag, it gives `0.1.0`.
+   the highest tag `v<major>.<minor>.<patch>`. Without a tag, it increments `0.0.0`, so the first `patch` release is `0.0.1`.
 2. Wait for the workflow. It runs `check fuzzGate`. Then it builds and signs each module and the BOM with
    `-Pversion=<version>`, and uploads them with `:bom:nmcpPublishAggregationToCentralPortal` as one deployment. If the
    upload succeeds, it pushes the tag `v<version>`.
