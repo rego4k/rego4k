@@ -55,6 +55,9 @@ jobs:
       OPA_BIN: ${{ github.workspace }}/.bench-tools/opa
     steps:
       - uses: actions/checkout@v7
+        # The full history, so that the step commit can rebase its commit onto a newer main.
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       # The opa binary of the release, with its published checksum, and the suite of the pinned version for the report.
       - run: ./gradlew :benchmark:fetchOpa -PopaVersion="$OPA_VERSION" :builtins-stdlib-impure:fetchOpaTests
