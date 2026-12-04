@@ -657,8 +657,8 @@ The modules are:
     write the Datastar attributes, so a custom component cannot break the protocol.
   - `colours/` and `components/Editors.kt`: each editor is a `textarea` with transparent text over a `pre` with the
     coloured text. The server colours Rego with `RegoTokens` of core, and JSON with `jsonTokens`, for the first page
-    and the code view. At each key, the browser colours the text with `components/colours.js`, a port of the two
-    scanners (user decision, 2026-12-02: the round trip was too slow). `OpaColoursTest` runs it in GraalJS and compares
+    and the code view. At each key, the browser colours the text with the Rocket web component `<rego-editor>`
+    (`components/rego-editor.js`), with a port of the two scanners (user decision, 2026-12-02: the round trip was too slow). `OpaColoursTest` runs it in GraalJS and compares
     its tokens with the tokens of the server. `POST /api/texts/{field}` (200 ms after the last key) patches only the
     errors, with their marks, not the signals, so that it cannot change the text while the user writes.
   - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Kondor, the JSON

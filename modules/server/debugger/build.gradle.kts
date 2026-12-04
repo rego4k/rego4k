@@ -3,7 +3,7 @@
 
 plugins {
     id("library")
-    // The Datastar client, `colours.js` and the stylesheets go to the classpath.
+    // The Datastar client, the scripts of the web components and the stylesheets go to the classpath.
     id("page-files")
     application
     `java-test-fixtures`

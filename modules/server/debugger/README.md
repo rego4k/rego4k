@@ -91,7 +91,7 @@ The stylesheets take each colour and font from a custom property of `sources.css
 set these properties on an element around the debugger, for example the `body`. Your values win over the defaults on
 `:root`. The demo of rego4k maps them to the tokens of its design system (see `demo.css` of the demo).
 
-The page uses only relative URLs: its actions, `datastar.js`, `colours.js` and `openapi.json`. So it works below any
+The page uses only relative URLs: its actions, `datastar.js`, `rego-editor.js` and `openapi.json`. So it works below any
 prefix. The URL of the page must end with `/`. `Mount` redirects `/admin/policies/debug` to `/admin/policies/debug/`.
 
 `GET /admin/policies/debug/?bundle=billing&query=data.billing.allow` opens the bundle `billing` with that query. You can
@@ -113,9 +113,10 @@ Your pages can also show the files of a bundle as the debugger shows them, witho
   folder that stays open, or a line with no breakpoint.
 - `DefaultComponents().explorer` and `DefaultComponents().code` write the HTML of the models.
 - `spans` writes coloured text, for example the spans of `jsonSpans` (package `colours`) in a `pre`.
-- `textEditor` writes an editor of Rego or JSON, for example the input of `Colours.json`. The editor posts the text to
-  the path `api/texts/<signal>`, relative to the page. Give a route at that path that writes the `errors` of the text.
-  The page needs the scripts `datastar.js` and `colours.js` of the debugger.
+- `textEditor` writes an editor of Rego or JSON, for example the input of `Colours.json`: the web component
+  `<rego-editor>` (see "The web components" below). The editor posts the text to the path `api/texts/<signal>`,
+  relative to the page. Give a route at that path that writes the `errors` of the text. The page needs the scripts
+  `datastar.js` and `rego-editor.js` of the debugger.
 - `on` and `bind` give an element an action of your own routes and a signal.
 - `sourceStyles` writes `sources.css` in the `head`: the colours of the light and the dark theme, the classes of the
   tokens, the explorer, the code view and the editors. An element with the class `ide` is the layout of the debugger:
@@ -355,10 +356,11 @@ serves `datastar.js` (with its licence in `server/datastar-LICENSE.md`) itself, 
 `DebuggerTest` checks its SHA-256.
 
 Each editor is a `textarea` with transparent text over a `pre` with the coloured text (`components/Editors.kt`). The
-browser does the editing, the selection and the undo. At each key, `components/colours.js` (plain JavaScript, a port of
-the scanners of the server) colours the text again. 200 ms after the last key, the page asks the server for the parse
-errors, with OPA's messages. `OpaColoursTest` runs `colours.js` in GraalJS on the 2672 modules and queries of the
-conformance suite: the browser and the server give the same tokens for each text.
+browser does the editing, the selection and the undo. At each key, the web component `<rego-editor>`
+(`components/rego-editor.js`, with a port of the scanners of the server) colours the text again. 200 ms after the last
+key, the page gets the parse errors from the server, with OPA's messages. `OpaColoursTest` runs the scanners of
+`rego-editor.js` in GraalJS on the 2672 modules and queries of the conformance suite: the browser and the server give
+the same tokens for each text.
 
 The actions are an http4k contract with typed lenses (`server/Debugger.kt` and `server/Lenses.kt`). `GET /openapi.json`
 describes them, and Kondor writes the description. The Datastar client, the script and the stylesheets are next to the

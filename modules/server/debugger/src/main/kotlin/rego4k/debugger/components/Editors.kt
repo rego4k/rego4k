@@ -17,36 +17,39 @@ import rego4k.values.Str
 import rego4k.optins.Rego4kVolatile
 
 /**
- * The editor of the [text]: a `textarea` over the coloured text of the [components]. The browser edits the text in the
- * `textarea`, which has transparent text and a visible caret. The coloured text below it shows the same text, with the
- * same font. At each key, the script `colours.js` writes the coloured text again in the browser, from the tokens of
- * the [Language] of the text. It writes the spans of `DefaultComponents.colouredText`.
+ * The editor of the [text]: the web component `<rego-editor>` (`rego-editor.js`, a Rocket component), with a `textarea`
+ * over the coloured text of the [components]. The browser edits the text in the `textarea`, which has transparent text
+ * and a visible caret. The coloured text below it shows the same text, with the same font. At each key, the component
+ * writes the coloured text again in the browser, from the tokens of the [Language] of the text. It writes the spans of
+ * `DefaultComponents.colouredText`, and it scrolls the coloured text with the `textarea`.
  *
  * The server gives the parse errors: 200 ms after the last change, the page posts the text. The response patches only
  * the errors (see [errors]), not the signals, so that it does not change the text while the user writes. The errors
- * element has the marks of the errors, and the script shows them on the text that the server examined.
+ * element has the marks of the errors, and the component shows them on the text that the server examined.
  *
  * The `textarea` has the id of the signal of its field, for example `editor`. The CSS of the components must give the
- * `textarea` and the coloured text the same font, size, padding and line height (see `sources.css`).
+ * `textarea` and the coloured text the same font, size, padding and line height (see `sources.css`). A page with an
+ * editor loads the scripts `datastar.js` and `rego-editor.js` of the debugger.
  */
 fun FlowContent.textEditor(components: DebuggerComponents, text: EditorText) {
     val signal = text.field.signal
-    div("text-editor") {
+    webComponent(REGO_EDITOR, "text-editor") {
+        attributes["language"] = text.language.name.lowercase()
+        attributes["errors"] = "errors-$signal"
         colours(components, text)
         textArea(classes = "text") {
             id = signal
             spellCheck = false
             readonly = text.readOnly
             bind(text.field)
-            attributes["data-language"] = text.language.name.lowercase()
             attributes["data-on:input__debounce.200ms"] = "@post('${Action.text(text.field).path}')"
-            // The coloured text scrolls with the text.
-            attributes["data-on:scroll"] =
-                "document.getElementById('colours-$signal').scrollTop = el.scrollTop; document.getElementById('colours-$signal').scrollLeft = el.scrollLeft"
         }
     }
     errors(components, text)
 }
+
+/** The tag of the web component of [textEditor]. */
+const val REGO_EDITOR = "rego-editor"
 
 /** The coloured [text], in the element with the id `colours-<signal>` that a change of the text patches. */
 @Rego4kVolatile fun FlowContent.colours(components: DebuggerComponents, text: EditorText) {
@@ -60,7 +63,7 @@ fun FlowContent.textEditor(components: DebuggerComponents, text: EditorText) {
 /**
  * The errors of the [text], in the element with the id `errors-<signal>` that a change of the text patches. The element
  * has the marks of the errors (`data-marks`, `[[offset, message], ...]`), and the hash of the text that has them
- * (`data-hash`, Java's `String.hashCode`). Thus `colours.js` shows the marks only on that text.
+ * (`data-hash`, Java's `String.hashCode`). Thus `<rego-editor>` shows the marks only on that text.
  */
 @Rego4kVolatile fun FlowContent.errors(components: DebuggerComponents, text: EditorText) {
     div("text-errors") {

@@ -98,7 +98,7 @@ class HostApplicationTest {
         assertEquals(SEE_OTHER, redirect.status)
         assertEquals("$prefix/?bundle=billing", redirect.header("Location"))
         assertTrue(application(get("$prefix/datastar.js")).bodyString().startsWith("// Datastar v1.0.5"))
-        assertEquals(OK, application(get("$prefix/colours.js")).status)
+        assertEquals(OK, application(get("$prefix/rego-editor.js")).status)
         assertEquals(OK, application(get("$prefix/openapi.json")).status)
         assertEquals(NOT_FOUND, application(get("$prefix/?bundle=payroll")).status)
     }

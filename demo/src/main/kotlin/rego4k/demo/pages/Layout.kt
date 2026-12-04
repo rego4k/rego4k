@@ -60,7 +60,7 @@ internal fun document(title: String, classes: String, docs: List<DocsLink>, inde
     demoHead(title, indexed) {
         sourceStyles(DEMO_TOKENS)
         script(type = "module", src = "/debugger/datastar.js") {}
-        script(type = "module", src = "/debugger/colours.js") {}
+        script(type = "module", src = "/debugger/rego-editor.js") {}
     }
     body(classes = classes) {
         navigation()

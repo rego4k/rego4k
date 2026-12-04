@@ -162,12 +162,12 @@ class DebuggerTest {
     }
 
     @Test
-    fun `the server serves the colours of the editors from the file next to the components`() {
-        val served = debugger(Request(GET, "/colours.js"))
+    fun `the server serves the web component of the editors from the file next to the components`() {
+        val served = debugger(Request(GET, "/rego-editor.js"))
         assertEquals(OK, served.status)
         val sha256 = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } }
-        assertEquals(sha256(File("src/main/kotlin/rego4k/debugger/components/colours.js").readBytes()), sha256(served.body.payload.array()))
-        assertTrue(debugger(Request(GET, "/")).bodyString().contains("""<script type="module" src="colours.js"></script>"""))
+        assertEquals(sha256(File("src/main/kotlin/rego4k/debugger/components/rego-editor.js").readBytes()), sha256(served.body.payload.array()))
+        assertTrue(debugger(Request(GET, "/")).bodyString().contains("""<script type="module" src="rego-editor.js"></script>"""))
     }
 
     @Test

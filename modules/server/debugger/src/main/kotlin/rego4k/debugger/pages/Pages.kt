@@ -45,7 +45,7 @@ import rego4k.debugger.tools.DebuggerTool
             title = "Debugger",
             head = {
                 script(type = "module", src = "datastar.js") {}
-                script(type = "module", src = "colours.js") {}
+                script(type = "module", src = "rego-editor.js") {}
                 with(components) { styles() }
             },
             content = {

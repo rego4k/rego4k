@@ -109,9 +109,21 @@ class BrowserTest {
     }
 
     @Test
+    fun `each editor is the web component rego-editor, for Rego and for JSON, and its coloured text scrolls with its text`() {
+        assertEquals("query editor input", browser.text("[...document.querySelectorAll('rego-editor')].map((e) => e.querySelector('textarea').id).join(' ')"))
+        assertEquals("true", browser.text("customElements.get('rego-editor') !== undefined && document.querySelector('rego-editor').hasAttribute('data-rocket-host')"))
+        browser.eval("const input = document.getElementById('input'); input.value = ${js("{\"a\": [1, true]}")}; input.dispatchEvent(new Event('input', {bubbles: true}));")
+        assertEquals("\"a\" 1 true", browser.text("['tok-string', 'tok-number', 'tok-keyword'].map((c) => document.querySelector('#colours-input .' + c).textContent).join(' ')"))
+        val module = "package app\n" + "# line\n".repeat(300)
+        browser.eval("const e = document.getElementById('editor'); e.value = ${js(module)}; e.dispatchEvent(new Event('input', {bubbles: true})); e.scrollTop = 400; e.dispatchEvent(new Event('scroll'));")
+        browser.waitUntil("document.getElementById('editor').scrollTop > 0 && document.getElementById('colours-editor').scrollTop === document.getElementById('editor').scrollTop")
+        assertEquals("", browser.console())
+    }
+
+    @Test
     fun `the page below a path sends its actions to the paths below the path`() {
         load("/debugger/")
-        assertTrue(browser.text("[...document.scripts].map((s) => s.src).join(' ')").contains("/debugger/colours.js"))
+        assertTrue(browser.text("[...document.scripts].map((s) => s.src).join(' ')").contains("/debugger/rego-editor.js"))
         key("Enter", ctrl = true)
         assertEquals("Paused at step 1: Enter data.app = _", status())
         key("F11")

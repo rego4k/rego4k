@@ -67,7 +67,7 @@ import rego4k.optins.Rego4kVolatile
  *   the focused example input, and add an empty one if it has none.
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/breakpoints/{row}` and
  *   `POST /api/breakpoints/remove/{index}`: the other actions of the page (see [Action]).
- * - `GET /colours.js`: the colours of the editors in the browser, at each key.
+ * - `GET /rego-editor.js`: the web component of the editors (see `textEditor`).
  * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
  *   patches only the errors, and not the signals, so that it cannot change the text of the editor.
@@ -189,7 +189,7 @@ class Debugger(
             }
         },
         "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
-        "/colours.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(COLOURS) },
+        "/rego-editor.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(REGO_EDITOR_SCRIPT) },
         actions,
     )
 
@@ -260,5 +260,5 @@ private val KONDOR = KondorJson()
  */
 @Rego4kVolatile val DATASTAR = Debugger::class.java.getResource("datastar.js")!!.readText()
 
-/** The colours of the editors in the browser: `components/colours.js`, from the classes as [DATASTAR]. */
-private val COLOURS = DefaultComponents::class.java.getResource("colours.js")!!.readText()
+/** The web component of the editors: `components/rego-editor.js`, from the classes as [DATASTAR]. */
+private val REGO_EDITOR_SCRIPT = DefaultComponents::class.java.getResource("rego-editor.js")!!.readText()

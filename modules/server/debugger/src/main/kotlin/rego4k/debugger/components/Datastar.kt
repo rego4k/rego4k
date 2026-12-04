@@ -1,6 +1,11 @@
 package rego4k.debugger.components
 
+import kotlinx.html.FlowContent
+import kotlinx.html.HTMLTag
+import kotlinx.html.HtmlBlockTag
 import kotlinx.html.Tag
+import kotlinx.html.TagConsumer
+import kotlinx.html.visit
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.Key
@@ -74,3 +79,18 @@ private fun pressed(key: Key): String = listOf(
     if (key.shift) "evt.shiftKey" else "!evt.shiftKey",
     if (key.ctrl) "(evt.ctrlKey || evt.metaKey)" else "!(evt.ctrlKey || evt.metaKey)",
 ).joinToString(" && ")
+
+/**
+ * The element of a web component of Rocket, the components of Datastar, with the tag [tagName], for example
+ * `rego-editor`. The server writes its children and its attributes. The script of the component defines the tag in the
+ * browser, for example `rego-editor.js` of the debugger.
+ */
+class WebComponent(tagName: String, consumer: TagConsumer<*>) :
+    HTMLTag(tagName, consumer, emptyMap(), inlineTag = false, emptyTag = false), HtmlBlockTag
+
+/** Writes the element of the web component with the [tagName] and the CSS [classes], with the children of [block]. */
+fun FlowContent.webComponent(tagName: String, classes: String? = null, block: WebComponent.() -> Unit) =
+    WebComponent(tagName, consumer).visit {
+        classes?.let { attributes["class"] = it }
+        block()
+    }

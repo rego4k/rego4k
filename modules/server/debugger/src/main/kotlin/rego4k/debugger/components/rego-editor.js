@@ -1,11 +1,17 @@
-// The colours of the editors of the debugger, in the browser at each key. Each editor is a textarea over a pre with the
-// coloured text (see Editors.kt). On each input event, this script writes the pre again, with the tokens of the text.
-// The tokenizers are ports of the scanners of the server: RegoTokens (core) and jsonTokens (JsonTokens.kt). The test
-// OpaColoursTest runs them with node, and compares their tokens with the tokens of the server.
+// The Rocket web component <rego-editor>: an editor of Rego, JSON or text, with the colours of its tokens (see
+// Editors.kt). The server writes its children: an element `.colours` with a `pre` of the coloured text, and a `textarea`
+// with transparent text over it. At each key, the component writes the `pre` again with the tokens of the text, and it
+// scrolls the `pre` with the `textarea`.
 //
-// The server gives the parse errors after a pause in the typing: the errors element of an editor has the marks
-// (data-marks, [[offset, message], ...]) and the hash of the text (data-hash, as Java's String.hashCode). The marks show
-// only on the text that the server examined.
+// The attribute `language` is `rego`, `json` or `text`. The attribute `errors` is the id of the element with the parse
+// errors that the server gives after a pause in the typing. That element has the marks of the errors (data-marks,
+// [[offset, message], ...]) and the hash of the text that has them (data-hash, as Java's String.hashCode). The
+// component shows the marks only on the text that the server examined.
+//
+// The tokenizers are ports of the scanners of the server: RegoTokens (core) and jsonTokens (JsonTokens.kt). The test
+// OpaColoursTest runs them in GraalJS, and compares their tokens with the tokens of the server.
+
+import { rocket } from "./datastar.js";
 
 const KEYWORDS = new Set(["as", "default", "else", "false", "import", "package", "not", "null", "true", "with", "some", "in", "every", "contains", "if"]);
 // A longer symbol comes before its prefix, as in OPERATOR_TOKENS of the server.
@@ -156,14 +162,10 @@ const hash = (text) => { let h = 0; for (let i = 0; i < text.length; i++) h = (M
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Writes the pre of the editor again with the colours of its text, as colouredText of DefaultComponents does. */
-function colour(editor) {
-    const pre = document.querySelector(`#colours-${editor.id} pre`);
-    const errors = document.getElementById(`errors-${editor.id}`);
-    if (!pre) return;
-    const text = editor.value;
+/** Writes the [pre] again with the colours of the text of the [textarea] in the [language], and the marks of the [errors]. */
+function colour(textarea, pre, errors, language) {
+    const text = textarea.value;
     const marks = errors && Number(errors.dataset.hash) === hash(text) ? JSON.parse(errors.dataset.marks || "[]") : [];
-    const language = editor.dataset.language;
     const tokens = language === "json" ? jsonTokens(text) : language === "text" ? [] : regoTokens(text);
     pre.innerHTML = spans(text, tokens, marks).map((span) => {
         const classes = [span.kind && `tok-${span.kind}`, span.error !== null && "tok-error"].filter(Boolean);
@@ -173,16 +175,34 @@ function colour(editor) {
     }).join("") + "\n";
 }
 
-if (typeof document !== "undefined") {
-    document.addEventListener("input", (event) => { if (event.target.dataset?.language) colour(event.target); });
-    // A patch of the errors of an editor brings its marks.
-    new MutationObserver((changes) => {
-        for (const change of changes) {
-            const target = change.target;
-            if (target instanceof Element && target.id?.startsWith("errors-")) {
-                const editor = document.getElementById(target.id.substring("errors-".length));
-                if (editor) colour(editor);
-            }
-        }
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-marks", "data-hash"] });
-}
+rocket("rego-editor", {
+    mode: "light",
+    props: ({ string, oneOf }) => ({ language: oneOf("rego", "json", "text"), errors: string }),
+    setup({ host, props, cleanup }) {
+        // A patch of the server can replace the children, so the component finds them at each event.
+        const textarea = () => host.querySelector("textarea");
+        const pre = () => host.querySelector(".colours pre");
+        const update = () => {
+            if (textarea() && pre()) colour(textarea(), pre(), document.getElementById(props.errors), props.language);
+        };
+        // A scroll event does not bubble, so the component listens in the capture phase.
+        const scroll = (event) => {
+            const colours = host.querySelector(".colours");
+            if (event.target !== textarea() || !colours) return;
+            colours.scrollTop = event.target.scrollTop;
+            colours.scrollLeft = event.target.scrollLeft;
+        };
+        host.addEventListener("input", update);
+        host.addEventListener("scroll", scroll, true);
+        // A patch of the errors brings their marks.
+        const marks = new MutationObserver((changes) => {
+            if (changes.some((change) => change.target.id === props.errors)) update();
+        });
+        marks.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-marks", "data-hash"] });
+        cleanup(() => {
+            host.removeEventListener("input", update);
+            host.removeEventListener("scroll", scroll, true);
+            marks.disconnect();
+        });
+    },
+});

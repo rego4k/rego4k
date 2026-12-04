@@ -58,7 +58,7 @@ body.alone { margin: 0; background: var(--bg); }
 
 /* An editor: a textarea with transparent text over the coloured text. Both have the same font, size, padding and line
    height, so that each character of the textarea is over its coloured character. */
-.text-editor { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.text-editor { display: block; position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
 .text-editor .colours, .text-editor textarea.text {
   font-family: var(--mono); font-size: 13px; line-height: 1.4; padding: 6px; tab-size: 4; white-space: pre;
   overflow-wrap: normal; letter-spacing: normal;
