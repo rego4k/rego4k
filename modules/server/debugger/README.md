@@ -212,7 +212,7 @@ the elements that a change of the text patches. `ComponentsTest` steps through a
 
 The page is laid out as an IDE, as the debugger of Regal in VS Code. The panel on the left has two tabs if the
 debugger has a catalog: **Bundles** opens a bundle, and **Files** shows the files of the page. A bundle opens in the
-tab **Files**. The button with the arrow closes the panel, and the source then gets its width. The explorer in the
+tab **Files**, which shows the name of the bundle above its tree. The button with the arrow closes the panel, and the source then gets its width. The explorer in the
 tab **Files** is a tree of folders. A module is in the folder of its
 package, so `package billing.rules` is in `billing/rules`. A data file is a `data.json` in the folder of its path in
 the data document, as in a bundle. Click a file to edit it. The field above the tree adds, renames and deletes files

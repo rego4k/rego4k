@@ -44,6 +44,19 @@ class CatalogTest {
     }
 
     @Test
+    fun `the tab of the files shows the name of the open bundle, also after a change of bundle`() {
+        assertEquals(emptyList<String>(), page.texts("#bundle-name"))
+        open("billing")
+        assertEquals(listOf("billing"), page.shown("#bundle-name"))
+        open("empty")
+        assertEquals(listOf("empty"), page.shown("#bundle-name"))
+        page.type("path", "policy.rego")
+        page.click("add-file")
+        page.click("start")
+        assertEquals(listOf("empty"), page.shown("#bundle-name"))
+    }
+
+    @Test
     fun `a click on an example input copies it into the input, and the replay steps into the file of the rule`() {
         open("billing")
         example("test_large")

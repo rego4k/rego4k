@@ -8,7 +8,7 @@ package rego4k.debugger.models
  * While the page edits, [files] adds, renames and deletes files on the page. In a replay, it is null. While the page
  * edits a bundle of a `WritableCatalog`, [save] writes the changes to the catalog. If the catalog cannot save the
  * bundle, [readOnly] tells why, and [save] is null. A catalog that is not a `WritableCatalog` has no [save] and no
- * [readOnly].
+ * [readOnly]. The [bundle] is the name of the bundle of the files, or null if the page has no bundle.
  *
  * ```text
  * app/                   FolderRow, depth 0
@@ -18,7 +18,7 @@ package rego4k.debugger.models
  * data.json              FileRow, depth 0: data
  * ```
  */
-class Explorer(val rows: List<ExplorerRow>, val files: FileActions? = null, val save: Action? = null, val readOnly: String? = null)
+class Explorer(val rows: List<ExplorerRow>, val files: FileActions? = null, val save: Action? = null, val readOnly: String? = null, val bundle: String? = null)
 
 /**
  * The actions of the explorer on the files. A component binds a text field to [Field.PATH]: each focus of a file puts

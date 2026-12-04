@@ -199,6 +199,7 @@ open class DefaultComponents : DebuggerComponents {
     }
 
     override fun FlowContent.explorer(explorer: Explorer) {
+        explorer.bundle?.let { bundle -> div("bundle-name") { id = "bundle-name"; title = "The bundle of the files"; +bundle } }
         div("tree-actions") {
             explorer.files?.let { files ->
                 input(classes = "path") {

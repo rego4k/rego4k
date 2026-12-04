@@ -74,6 +74,7 @@ body.alone { margin: 0; background: var(--bg); }
 .tok-error { text-decoration: underline wavy var(--error); text-decoration-skip-ink: none; }
 .explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
 /* The actions on the files: the field of the path on its own line, then the buttons. */
+.explorer .bundle-name { padding: 0 8px 6px; font-weight: 600; overflow-wrap: anywhere; }
 .tree-actions { display: flex; flex-wrap: wrap; gap: 4px 3px; padding: 0 6px 6px; }
 .tree-actions .path { flex: 1 0 100%; min-width: 0; box-sizing: border-box; padding: 3px 6px; font-family: var(--mono); font-size: 12px; }
 .tree-actions button { padding: 1px 5px; font-size: 12px; }

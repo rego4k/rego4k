@@ -169,13 +169,15 @@ private fun messages(state: PageState): Messages {
 private fun explorer(signals: Signals, catalog: BundleCatalog?): Explorer {
     val query = FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, false, Action.focus(Signals.QUERY)).takeIf { !signals.editing }
     val rows = listOfNotNull(query) + explorerRows(signals.files, signals.focus, signals.closed, emptySet(), { Action.focus(it) }, { Action.folder(it) })
-    if (!signals.editing) return Explorer(rows)
+    val bundle = signals.bundle.takeIf { it != "" }
+    if (!signals.editing) return Explorer(rows, bundle = bundle)
     val focused = signals.focus in signals.files.indices
     return Explorer(
         rows,
         FileActions(Action.addFile, Action.renameFile.takeIf { focused }, Action.deleteFile.takeIf { focused && signals.files.size > 1 }),
         save = Action.save.takeIf { canSave(catalog, signals.bundle) },
-        readOnly = (catalog as? WritableCatalog)?.takeIf { signals.bundle != "" }?.readOnly(signals.bundle),
+        readOnly = (catalog as? WritableCatalog)?.takeIf { bundle != null }?.readOnly(signals.bundle),
+        bundle = bundle,
     )
 }
 
