@@ -8,6 +8,7 @@ import kotlinx.html.a
 import kotlinx.html.article
 import kotlinx.html.body
 import kotlinx.html.button
+import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.footer
 import kotlinx.html.h2
@@ -22,12 +23,14 @@ import kotlinx.html.nav
 import kotlinx.html.p
 import kotlinx.html.script
 import kotlinx.html.span
+import kotlinx.html.summary
 import kotlinx.html.stream.createHTML
 import kotlinx.html.title
 import kotlinx.html.ul
 import kotlinx.html.unsafe
 import rego4k.site.pages.Contents
 import rego4k.site.pages.Entry
+import rego4k.site.pages.ModuleGroup
 import rego4k.site.pages.Page
 
 /**
@@ -116,19 +119,27 @@ object Layout {
         }
     }
 
-    /** A page of the docs: the sidebar with the sections of the docs, and the article. */
+    /**
+     * A page of the docs: the sidebar with the sections of the docs, and the article. If the page has an index of the
+     * modules, the entry of the page in the sidebar shows it. Below 60rem, the sidebar is after the article, so the
+     * index is also a list that opens above the article, with a chip for each module.
+     */
     private fun docsArticle(page: Page): String = document("${page.title} | rego4k docs", page.description) {
         main("wrap docs") {
+            if (page.moduleIndex.isNotEmpty()) details("module-index-top") {
+                summary { +"Index of the modules" }
+                moduleIndex(page.moduleIndex, "chip")
+            }
             article("prose") { unsafe { +page.html } }
             nav("docs-nav") {
                 attributes["aria-label"] = "Docs"
                 p("docs-label") { +"Docs" }
-                for (section in Contents.docs) contents(section.heading, section.entries, page.path)
+                for (section in Contents.docs) contents(section.heading, section.entries, page.path, page.moduleIndex)
             }
         }
     }
 
-    private fun FlowContent.contents(heading: String, entries: List<Entry>, current: String) {
+    private fun FlowContent.contents(heading: String, entries: List<Entry>, current: String, moduleIndex: List<ModuleGroup> = emptyList()) {
         h2 { +heading }
         ul {
             for (entry in entries) li {
@@ -136,7 +147,16 @@ object Layout {
                     if (entry.path == current) attributes["aria-current"] = "page"
                     +entry.label
                 }
+                if (entry.path == current && moduleIndex.isNotEmpty()) div("module-index") { moduleIndex(moduleIndex, null) }
             }
+        }
+    }
+
+    /** Each group of the [index] with a link to the section of each of its modules. Each link has the [linkClass]. */
+    private fun FlowContent.moduleIndex(index: List<ModuleGroup>, linkClass: String?) {
+        for (group in index) {
+            p("module-group") { +group.heading }
+            ul { for (artifactId in group.artifactIds) li { a("#$artifactId", classes = linkClass) { +artifactId } } }
         }
     }
 

@@ -18,7 +18,7 @@ import rego4k.site.pages.Contents
  * - The name of a module in a heading, or in the text of another link, is a chip without a link of its own. The heading
  *   keeps its `id`.
  */
-class ModuleChips(private val artifactIds: Set<String>) : AttributeProvider, PostProcessor {
+class ModuleChips(val artifactIds: Set<String>) : AttributeProvider, PostProcessor {
     override fun process(document: Node): Node {
         val names = mutableListOf<Code>()
         document.accept(object : AbstractVisitor() {

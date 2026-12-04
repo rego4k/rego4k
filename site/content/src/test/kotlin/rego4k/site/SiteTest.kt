@@ -164,8 +164,9 @@ class SiteTest {
 
     /**
      * Each module of the repository (each directory below `modules` with a `build.gradle.kts`) has a section in the docs,
-     * at [rego4k.site.pages.Contents.module], with the facts that the build files give (its Maven coordinates). Thus a
-     * new module fails this test until the docs describe it. The test
+     * at [rego4k.site.pages.Contents.module], with the facts that the build files give (its Maven coordinates), and a
+     * link in the index of the modules: in the sidebar, and in the list above the article. Thus a new module fails this
+     * test until the docs describe it. The test
      * `each link in the site goes to a page or a file of the site, and to an id of the page` checks each link to a section.
      */
     @Test
@@ -177,6 +178,11 @@ class SiteTest {
         val page = site.html.getValue("/docs/modules/")
         assertEquals(emptyList<String>(), artifactIds.filter { "id=\"$it\"" !in page })
         assertEquals(emptyList<String>(), artifactIds.filter { "<code>dev.rego4k:$it</code>" !in page })
+        val sidebar = page.substringAfter("<div class=\"module-index\">").substringBefore("</div>")
+        assertEquals(emptyList<String>(), artifactIds.filter { "<a href=\"#$it\">$it</a>" !in sidebar })
+        val top = page.substringAfter("<details class=\"module-index-top\">").substringBefore("</details>")
+        assertEquals(emptyList<String>(), artifactIds.filter { "<a href=\"#$it\" class=\"chip\">$it</a>" !in top })
+        assertTrue("module-index" !in site.html.getValue("/docs/engine/"))
         assertTrue(artifactIds.size > 30)
     }
 
