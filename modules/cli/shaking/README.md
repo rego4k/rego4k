@@ -1,6 +1,7 @@
 # rego4k-cli-shaking
 
-`rego4k-cli-shaking` is the command line of tree shaking. `shakingCommands(rego)` gives the command `shake`, and
+`rego4k-cli-shaking` is the command `rego4k shake`, which makes a bundle with only the rules and the data that an
+entrypoint can reach. `shakingCommands(rego)` gives the command `shake`, and
 [`rego4k-cli-full`](../full/README.md) puts it in the command `rego4k`. The command calls `Bundle.shake` and
 `Bundle.shakeDryRun` of [`rego4k-bundles-core`](../../bundles/core/README.md). With `--wasm`, it gives the shaken
 bundle to `opa build -t wasm`, through `Opa.cli` of [`rego4k-opa-command-line`](../../opa/command-line/README.md).

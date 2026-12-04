@@ -1,6 +1,7 @@
 # rego4k-cli-core
 
-`rego4k-cli-core` is the base of rego4k's command line. Each module in `modules/cli` gives its commands as `Command`s,
+`rego4k-cli-core` is the base of rego4k's command line: it reads the flags of a command as `opa` reads them, and runs
+the command. Each module in `modules/cli` gives its commands as `Command`s,
 and `Cli` runs the command that a command line names.
 
 ## Contents

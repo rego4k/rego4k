@@ -1,6 +1,6 @@
 # rego4k-server-debugger
 
-A debugger for Rego policies, in the browser. You write or open a policy, give it an input, and step through the
+`rego4k-server-debugger` is a debugger for Rego policies, in the browser. You write or open a policy, give it an input, and step through the
 evaluation as you step through Kotlin in an IDE. At each step you see the line in the source, the bindings of the
 vars, the part of the input that the step reads, and the output document as the rules make it.
 

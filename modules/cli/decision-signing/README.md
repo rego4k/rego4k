@@ -1,6 +1,7 @@
 # rego4k-cli-decision-signing
 
-`rego4k-cli-decision-signing` is the command line of signed decisions. `decisionSigningCommands(rego)` gives four
+`rego4k-cli-decision-signing` is the command line of signed decisions: it signs, verifies and reproduces a decision, and
+signs an input. `decisionSigningCommands(rego)` gives four
 commands, and [`rego4k-cli-full`](../full/README.md) puts them in the command `rego4k`. The commands use
 [`rego4k-signing-signer`](../../signing/signer/README.md) and [`rego4k-signing-verifier`](../../signing/verifier/README.md).
 A team can sign, verify and reproduce a decision from a script or a CI step.

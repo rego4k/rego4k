@@ -1,6 +1,6 @@
 # rego4k-signing-verifier
 
-`rego4k-signing-verifier` is for a system that receives signed decisions. It verifies the signature of a signed
+`rego4k-signing-verifier` verifies signed decisions for a system that receives them. It verifies the signature of a signed
 decision and gives the `Decision`: the output, the query, the timestamp, the hash of the policy, the digests of the
 input and the data, and the principal that sent the input. It does not evaluate Rego. [`rego4k-signing-signer`](../signer/README.md) signs decisions.
 

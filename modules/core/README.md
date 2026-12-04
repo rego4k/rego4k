@@ -1,6 +1,6 @@
 # rego4k-core
 
-`rego4k-core` is the Rego engine. It parses, compiles and evaluates Rego (v1 syntax) in the JVM.
+`rego4k-core` parses, compiles and evaluates Rego (v1 syntax) in the JVM. It is the Rego engine of rego4k.
 
 ## Contents
 

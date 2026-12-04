@@ -1,5 +1,6 @@
 // The Maven publication of a module in `modules`: `<group>:rego4k-<module>:<version>`, with the POM that Maven
-// Central needs. `gradle.properties` holds the group, the version and the licence. "Publishing" in site/content/pages/project.md tells how
+// Central needs: the name, the description (the first sentence of the README of the module), the URL of the site,
+// the licence, the developer and the SCM. `gradle.properties` holds the group, the version and the licence. "Publishing" in site/content/pages/project.md tells how
 // to publish. The `library` plugin applies this plugin to each module in `modules`, and the build file of `modules/bom` to the BOM.
 
 import rego4k.gradle.publishing.readmeSummary
@@ -17,7 +18,7 @@ val publication = publishing.publications.register<MavenPublication>("maven") {
     pom {
         name.set(artifactId)
         description.set(providers.fileContents(layout.projectDirectory.file("README.md")).asText.map(::readmeSummary))
-        url.set("https://github.com/rego4k/rego4k")
+        url.set("https://rego4k.dev")
         licenses {
             license {
                 name.set(providers.gradleProperty("licenceName"))

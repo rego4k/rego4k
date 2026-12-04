@@ -1,8 +1,8 @@
 # rego4k-server-docs
 
-`rego4k-server-docs` is the module `docs` of the decision server of [`modules/server`](../README.md). It serves an HTML
-page that shows the OpenAPI descriptions of the server: each operation with its parameters, its request body, its
-responses, their schemas and their examples. The page has a link to the JSON of each description.
+`rego4k-server-docs` serves an HTML page that shows the OpenAPI descriptions of the decision server of
+[`modules/server`](../README.md). It is the module `docs` of the server. The page shows each operation with its
+parameters, its request body, its responses, their schemas and their examples. The page has a link to the JSON of each description.
 
 It is a separate module because it renders HTML with kotlinx.html. A server that does not show the page does not need
 kotlinx.html.

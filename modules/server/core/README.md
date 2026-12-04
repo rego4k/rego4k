@@ -1,7 +1,7 @@
 # rego4k-server-core
 
-`rego4k-server-core` is the base of the decision server of [`modules/server`](../README.md). It has no routes of its
-own. The other modules of the server add their routes to it.
+`rego4k-server-core` is the base of the decision server of [`modules/server`](../README.md): an http4k `HttpHandler`
+that hosts bundles and joins the routes of the other modules of the server. It has no routes of its own. The other modules of the server add their routes to it.
 
 ## Contents
 

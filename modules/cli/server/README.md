@@ -1,6 +1,7 @@
 # rego4k-cli-server
 
-`rego4k-cli-server` is the command line of the decision server. `serverCommands(rego)` gives the command
+`rego4k-cli-server` is the command `rego4k run --server`, which serves policies with OPA's REST API, as
+`opa run --server` does. `serverCommands(rego)` gives the command
 `run --server`, and [`rego4k-cli-full`](../full/README.md) puts it in the command `rego4k`. The command serves the
 policies of its paths with the modules of [`modules/server`](../../server/README.md), as `opa run --server` serves
 them with OPA. A script or a container that starts `opa run --server` can start `rego4k run --server` with the same

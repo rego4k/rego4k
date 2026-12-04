@@ -93,7 +93,7 @@ A module publishes these files:
 - its **jar**;
 - a **sources jar**;
 - an **empty Javadoc jar**. Maven Central accepts an empty Javadoc jar;
-- a **POM**;
+- a **POM**. Its description is the first sentence of the README of the module;
 - the **Gradle module metadata**.
 
 The **BOM** [`rego4k-bom`](/docs/modules/#rego4k-bom) names each module. The convention plugin **`published`** makes the
