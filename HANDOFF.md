@@ -122,8 +122,9 @@ The workflow `release` (`.github/workflows/release.yml`) releases to Maven Centr
 1. In GitHub, open Actions > release > Run workflow, and choose `patch`, `minor` or `major`. The workflow increments
    the highest tag `v<major>.<minor>.<patch>`. Without a tag, it increments `0.0.0`, so the first `patch` release is `0.0.1`.
 2. Wait for the workflow. It runs `check fuzzGate`. Then it builds and signs each module and the BOM with
-   `-Pversion=<version>`, and uploads them with `:bom:nmcpPublishAggregationToCentralPortal` as one deployment. If the
-   upload succeeds, it pushes the tag `v<version>`.
+   `-Pversion=<version>` (`:bom:nmcpZipAggregation`). It attests the build provenance of each jar, POM and module file
+   in the zip. Then it uploads the same zip as one deployment, with `:bom:nmcpPublishAggregationToCentralPortal
+   -x :bom:nmcpZipAggregation -x :bom:nmcpCheckAggregationFiles`. If the upload succeeds, it pushes the tag `v<version>`.
 3. At https://central.sonatype.com, open "Publish". Examine the deployment, and click "Publish".
 4. Change `site/content/home/release.md` and "Get started" in `README.md`: they tell that nothing is on Maven Central yet.
    Change the start of "Publishing" in `site/content/pages/project.md` and the sentence in `modules/bom/README.md` too. Do this
@@ -139,6 +140,19 @@ directory of the BOM, without an upload. On 2026-12-03, it held a jar, a sources
 file for each of the 33 modules, and a POM and a module file for the BOM: 835 files. Each file had an `.asc`
 signature that `gpg --verify` accepted, with a test key, and the checksums `.md5`, `.sha1` and `.sha512`. Each POM had
 the group `dev.rego4k` and the version `0.1.0`.
+
+**Provenance and reproducible jars.** "Verify a jar" in `site/content/pages/project.md` explains them to users. The
+attestation gives SLSA Build Level 2, not Level 3. The workflow `reproduce` builds a tag again and compares the SHA-256
+of each jar, POM and module file with Maven Central. The evidence of 2026-12-04, at `2c8cbd58` with the changes of this
+work:
+- Two copies of the worktree built `:bom:nmcpZipAggregation -Pversion=0.0.1 --no-build-cache`. The copies had
+  different paths and different umasks (022 and 077), and fresh build directories. The two zips held 688 files each,
+  and the SHA-256 of each file was the same. The 688 files are 172 jars, POMs and module files, with their `.md5`,
+  `.sha1` and `.sha512` files. The 172 files are 3 jars, a POM and a module file for each of the 34 modules, and a POM
+  and a module file for the BOM.
+- The globs of the attest step matched the same 172 files in the extracted zip.
+- A fake Portal on `localhost` (`baseUrl` in a copy) got the upload of the command of the release. Gradle did not
+  build or write the zip again, and the upload body held the bytes of the zip.
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server

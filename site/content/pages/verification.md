@@ -232,6 +232,10 @@ These workflows run on GitHub Actions:
   against the latest release of OPA. See [The latest release of OPA](/verification/#the-latest-release-of-opa).
 - **`demo`**: [.github/workflows/demo.yml](.github/workflows/demo.yml) deploys the demo to Heroku on each push to
   `main`. Its comments give the secret and the variable that it needs.
+- **`release`** and **`reproduce`**: [.github/workflows/release.yml](.github/workflows/release.yml) releases to Maven
+  Central and attests the build provenance of each file. [.github/workflows/reproduce.yml](.github/workflows/reproduce.yml)
+  builds a release again and compares each file with Maven Central. Both run only by hand. See
+  [Verify a jar](/project/#verify-a-jar).
 
 The jobs get the **tools** with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the
 **Gradle caches** and `.bench-tools` between runs.

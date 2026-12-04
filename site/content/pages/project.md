@@ -139,8 +139,9 @@ The build gets the **version** on the command line, for example `-Pversion=0.1.0
 ### Release
 
 The workflow **`release`** (`.github/workflows/release.yml`) runs only by hand, on `main`. It runs
-`./gradlew check fuzzGate`. Then it builds, signs and uploads the modules with the new version. If the upload succeeds,
-it pushes the tag of the version.
+`./gradlew check fuzzGate`. Then it builds and signs the modules with the new version. It attests the build provenance
+of each file (see [Verify a jar](#verify-a-jar)), and uploads the files. If the upload succeeds, it pushes the tag of
+the version.
 
 It needs these **secrets** of the repository:
 
@@ -161,6 +162,30 @@ If a secret is missing, the job fails before the checks. To release, do these st
    the first release.
 
 If you **drop a deployment** in the Portal, its tag stays. The next release then increments that tag.
+
+### Verify a jar
+
+**Provenance.** The workflow `release` makes a GitHub **artifact attestation** for each jar, sources jar, Javadoc jar,
+POM and Gradle module file of a release. The attestation is a statement of
+[SLSA v1 provenance](https://slsa.dev/spec/v1.0/provenance) that [Sigstore](https://www.sigstore.dev/) signs. It
+names the repository, the workflow, the commit and the run that built the file. To verify a jar from Maven Central,
+run these commands:
+
+```sh
+curl -sO https://repo1.maven.org/maven2/dev/rego4k/rego4k-core/<version>/rego4k-core-<version>.jar
+gh attestation verify rego4k-core-<version>.jar --repo rego4k/rego4k
+```
+
+The workflow runs on a runner that GitHub hosts, and GitHub signs the provenance. This gives
+[SLSA Build Level 2](https://slsa.dev/spec/v1.0/levels). Level 3 needs a build in a reusable workflow that the steps
+of the caller cannot change. The release does not do that yet.
+
+**Reproducible jars.** Two builds of the same commit write the same bytes, in any directory. The convention plugin
+`published` gives each entry of an archive a fixed time, and the entries a fixed order. To build a release again and
+compare it with Maven Central, run the workflow **`reproduce`** (`.github/workflows/reproduce.yml`) with the tag of
+the release. It builds the tag, downloads each jar, POM and module file from Maven Central, and compares the SHA-256 of
+each pair. It fails and names the file if a file is different. It does not compare the PGP signatures, because a
+signature holds the time when it was made.
 
 ## Licence
 
