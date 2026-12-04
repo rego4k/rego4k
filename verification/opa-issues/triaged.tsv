@@ -1,0 +1,7 @@
+# The bug reports and security advisories of OPA that we have triaged for rego4k. issues.py leaves them out of
+# untriaged.md. One line for each: <id> TAB <status> TAB <note>.
+# - id: the number of the issue, for example 1296, or the id of an advisory, for example GHSA-xxxx-xxxx-xxxx.
+# - status: fixed (rego4k had the bug, and a case now tests it), tested (rego4k did not have the bug, and a case now
+#   tests it), or irrelevant (the bug cannot occur in rego4k, for example a bug of OPA's server, CLI flags that rego4k
+#   does not have, or Go code).
+# - note: the case that tests it (its file and note), or why it is irrelevant.

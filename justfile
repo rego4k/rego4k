@@ -90,3 +90,8 @@ lock:
 # Run the benchmark of all the engines, and write build/bench/report.html. It takes a long time.
 bench:
     ./gradlew bench
+
+# Find OPA's bug reports and security advisories that are not in verification/opa-issues/triaged.tsv. Writes
+# verification/opa-issues/untriaged.md, and the text of each report to build/opa-issues/ for an agent.
+opa-issues:
+    python3 -I verification/opa-issues/issues.py
