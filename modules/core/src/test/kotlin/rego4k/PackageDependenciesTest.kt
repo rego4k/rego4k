@@ -16,7 +16,8 @@ import java.io.File
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `errors`: `RegoException`. It holds the location of the error in the source.
  * - `types`: the types of values, as OPA's type checker sees them. The type of a builtin uses them.
- * - `builtins`: the API that a builtin uses.
+ * - `budgets`: `Budget` and `BudgetMeter`, the limits of an evaluation. The meter throws a `RegoException`.
+ * - `builtins`: the API that a builtin uses. Its context holds the meter of the budget.
  * - `parser`: the parser. It calls the `yaml.unmarshal` builtin to read a `# METADATA` block.
  * - `compiled`: the output of the compiler: `CompiledPolicy`, `CompiledQuery`, `CompiledRule` and `RuleNode`.
  *   A `CompiledPolicy` holds the types of its rules, for the type check of a query.
@@ -42,6 +43,7 @@ class PackageDependenciesTest {
         "compiled" to arrayOf("rego4k.compiler.compiled.."),
         "parser" to arrayOf("rego4k.parser.."),
         "builtins" to arrayOf("rego4k.builtins.."),
+        "budgets" to arrayOf("rego4k.budgets.."),
         "errors" to arrayOf("rego4k.errors.."),
         "types" to arrayOf("rego4k.types.."),
         "ast" to arrayOf("rego4k.ast.."),
@@ -59,7 +61,8 @@ class PackageDependenciesTest {
         "compiler" to listOf("compiled", "errors", "types"),
         "compiled" to listOf("ast", "types"),
         "parser" to listOf("builtins", "encodings"),
-        "builtins" to listOf("errors", "types"),
+        "builtins" to listOf("budgets", "types"),
+        "budgets" to listOf("errors"),
         "types" to listOf("values"),
         "errors" to listOf("ast"),
         "ast" to listOf("values", "trampolines"),

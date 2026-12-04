@@ -12,6 +12,8 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.Builtins
+import rego4k.budgets.BudgetMeter
+import rego4k.trampolines.checkpoint
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.RuleNode
@@ -102,6 +104,8 @@ open class Evaluation @Rego4kVolatile constructor(
     @property:Rego4kVolatile val baseData: Value,
     /** The rule indexes of the [policy]. All the evaluators of a policy share them. */
     @property:Rego4kVolatile val ruleIndexes: RuleIndexes,
+    /** The meter of the budget of the query. See [step]. */
+    @property:Rego4kVolatile val meter: BudgetMeter,
 ) {
     @Rego4kVolatile val root: RuleNode get() = policy.root
 
@@ -219,4 +223,13 @@ open class Evaluation @Rego4kVolatile constructor(
 
     /** The rule at [location] gives the [member] of the set at the data path [prefix] and then [path]. */
     @Rego4kVolatile open fun ruleMember(location: Location?, prefix: List<Value>, path: List<Value>, member: Value) {}
+}
+
+/**
+ * One step of the evaluation: it spends a step of the budget of the query (see [rego4k.budgets.BudgetMeter]), and does
+ * a [checkpoint] of the trampoline. Each cycle of nested calls in the evaluator goes through a step.
+ */
+@Rego4kVolatile suspend fun Evaluation.step() {
+    meter.spend()
+    checkpoint()
 }

@@ -6,7 +6,6 @@ import rego4k.ast.exprkinds.*
 import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.forEachKeyValue
 import rego4k.parser.body
 import rego4k.optins.Rego4kVolatile
@@ -25,7 +24,7 @@ import rego4k.optins.Rego4kVolatile
  * ```
  */
 @Rego4kVolatile suspend fun Evaluation.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    checkpoint()
+    step()
     if (i == body.size) return k()
     return evalExpr(body[i], ctx, env) { evalBody(body, i + 1, ctx, env, k) }
 }
@@ -77,7 +76,10 @@ private suspend fun Evaluation.evalSomeIn(kind: SomeIn, ctx: Ctx, env: Env, k: C
         return evalTerm(ref, ctx, env) { value -> unifyValue(kind.value, value, ctx, env, k) }
     }
     return evalTerm(collection, ctx, env) { value ->
-        forEachKeyValue(value) { key, item -> unifyKeyValue(kind.key, kind.value, key, item, ctx, env, k) }
+        forEachKeyValue(value) { key, item ->
+            meter.spend()
+            unifyKeyValue(kind.key, kind.value, key, item, ctx, env, k)
+        }
     }
 }
 
@@ -86,7 +88,7 @@ private suspend fun Evaluation.evalSomeIn(kind: SomeIn, ctx: Ctx, env: Env, k: C
  * bindings. If the check holds, calls [k] one time.
  */
 private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    checkpoint()
+    step()
     val holds = when (kind) {
         is Not -> !succeeds { kk -> evalNotExpr(kind.expr, ctx, env, kk) }
         is Block -> succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }

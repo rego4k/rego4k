@@ -58,8 +58,8 @@ object RegoEvaluator : Evaluator {
         // Each branch calls `query` on its own class. If the branches gave one `Evaluation`, the JVM would load
         // `TracingEvaluation` to verify this function. Then the JIT compiler must examine the class of the evaluation at
         // each step of the trace (see `Evaluation`).
-        if (tracer == null) return Evaluation(policy, context.builtins, data, ruleIndexes).query(query, input, context, strict)
-        return TracingEvaluation(policy, context.builtins, data, ruleIndexes, tracer).query(query, input, context, strict)
+        if (tracer == null) return Evaluation(policy, context.builtins, data, ruleIndexes, context.meter).query(query, input, context, strict)
+        return TracingEvaluation(policy, context.builtins, data, ruleIndexes, context.meter, tracer).query(query, input, context, strict)
     }
 }
 

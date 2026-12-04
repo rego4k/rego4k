@@ -2,6 +2,8 @@ package rego4k.builtins.contexts
 
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
+import rego4k.budgets.Budget
+import rego4k.budgets.BudgetMeter
 import rego4k.values.Value
 import rego4k.optins.Rego4kVolatile
 
@@ -13,6 +15,11 @@ import rego4k.optins.Rego4kVolatile
 open class PureBuiltinContext @Rego4kVolatile constructor(
     /** The builtins of the engine. A builtin can use another builtin with [call], for example `yaml.unmarshal`. */
     val builtins: Builtins,
+    /**
+     * The meter of the budget of the query (see [BudgetMeter]). A builtin that can make a large value from small
+     * arguments spends a step for each item or character before it makes the value.
+     */
+    val meter: BudgetMeter = BudgetMeter(Budget.UNLIMITED),
 ) {
     /**
      * Calls the builtin [name] of the engine. Returns its first result, or null if it is undefined. From this context,

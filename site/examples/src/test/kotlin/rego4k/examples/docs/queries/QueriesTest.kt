@@ -37,6 +37,14 @@ class QueriesTest {
     }
 
     @Test
+    fun `a query that uses more than its budget stops with OPA's error of a cancelled query`() {
+        val (error, three) = budgetExceeded()
+        assertEquals("eval_cancel_error", error.code)
+        assertEquals("caller cancelled query execution: the evaluation used more than 1000000 steps", error.message)
+        assertEquals(Num(3), three)
+    }
+
+    @Test
     fun `the explanation shows that the rule index matched no rule`() {
         val lines = explanation()
         assertTrue(lines.first().endsWith("Enter data.authz.allow = _"), lines.first())

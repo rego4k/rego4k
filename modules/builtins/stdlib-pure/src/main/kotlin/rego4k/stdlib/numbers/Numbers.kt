@@ -88,6 +88,7 @@ object Numbers {
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val step = if (a <= c) BigInteger.ONE else BigInteger.ONE.negate()
+            meter.spend(rangeSize(a, c, BigInteger.ONE))
             val out = ArrayList<Value>()
             var i = a
             while (if (step.signum() > 0) i <= c else i >= c) { out += Num(i); i += step }
@@ -104,6 +105,7 @@ object Numbers {
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val s = args.num(2).toBigIntegerOrNull() ?: throw OperandTypeException("operand 3 must be integer number but got floating-point number")
             if (s.signum() <= 0) throw BuiltinException("numbers.range_step: step must be a positive integer") // OPA repeats the name.
+            meter.spend(rangeSize(a, c, s))
             val out = ArrayList<Value>()
             if (a <= c) { var i = a; while (i <= c) { out += Num(i); i += s } }
             else { var i = a; while (i >= c) { out += Num(i); i -= s } }
@@ -111,3 +113,10 @@ object Numbers {
         },
     )
 }
+
+/**
+ * The number of items of the range from [a] to [b] with the positive [step], for the budget of the query. The
+ * result is at most `Int.MAX_VALUE`, because an array cannot hold more items.
+ */
+private fun rangeSize(a: BigInteger, b: BigInteger, step: BigInteger): Long =
+    ((a - b).abs() / step + BigInteger.ONE).min(BigInteger.valueOf(Int.MAX_VALUE.toLong())).toLong()

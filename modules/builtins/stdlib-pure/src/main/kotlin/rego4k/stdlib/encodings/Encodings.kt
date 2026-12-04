@@ -1,5 +1,7 @@
 package rego4k.stdlib.encodings
 
+import rego4k.budgets.Budget
+import rego4k.budgets.BudgetMeter
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ObjectType
@@ -35,7 +37,7 @@ object Encodings {
         fun value(i: Int): Int {
             val b = src[i].toInt() and 0xFF
             val v = if (b < 0x80) Character.digit(b, 16) else -1
-            if (v < 0) throw BuiltinException(GoFmt.sprintf(Str("encoding/hex: invalid byte: %#U"), listOf(GoFmt.Int64(b.toLong()))).value)
+            if (v < 0) throw BuiltinException(GoFmt.sprintf(Str("encoding/hex: invalid byte: %#U"), listOf(GoFmt.Int64(b.toLong())), BudgetMeter(Budget.UNLIMITED)).value)
             return v
         }
         val out = ByteArray(src.size / 2) { ((value(2 * it) shl 4) or value(2 * it + 1)).toByte() }
@@ -120,7 +122,10 @@ object Encodings {
             }
             val hasLayout = opts["prefix"] != null || opts["indent"] != null
             if (!pretty && !(opts["pretty"] == null && hasLayout)) Str(JsonWriter.write(args[0]).toString())
-            else Str(JsonWriter.pretty(args[0], prefix, indent))
+            else {
+                meter.spend(prettySize(args[0], prefix.length + indent.length))
+                Str(JsonWriter.pretty(args[0], prefix, indent))
+            }
         },
         Builtin.Pure("json.unmarshal", Type.function("x" to ScalarType.STRING, result = "y" to Type.ANY), description = "Deserializes the input string.") { args ->
             try { JsonReader.unmarshal(args.strValue(0)) } catch (e: JsonReader.JsonError) { throw BuiltinException(e.message ?: "invalid json") }
@@ -129,4 +134,27 @@ object Encodings {
             Bool((args[0] as? Str)?.let { JsonReader.isValid(it.value) } ?: false)
         },
     )
+}
+
+/**
+ * The most characters of layout that `JsonWriter.pretty` writes for [v], for the budget of the query. Each value and
+ * each closing bracket starts a line, and a line has at most the prefix and one indent for each level: [layout] is
+ * the length of the prefix and the indent together. A long indent on a deep value thus costs the steps of its size.
+ */
+private fun prettySize(v: Value, layout: Int): Long {
+    var lines = 0L
+    var depth = 0
+    val pending = ArrayDeque(listOf(v to 1))
+    while (pending.isNotEmpty()) {
+        val (value, level) = pending.removeLast()
+        lines += 2
+        depth = maxOf(depth, level)
+        when (value) {
+            is Arr -> value.items.forEach { pending += it to level + 1 }
+            is SetV -> value.forEach { pending += it to level + 1 }
+            is Obj -> value.entries.forEach { pending += it.value to level + 1 }
+            else -> {}
+        }
+    }
+    return lines * layout * depth
 }

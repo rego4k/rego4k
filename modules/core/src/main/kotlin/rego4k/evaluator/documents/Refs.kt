@@ -17,7 +17,7 @@ import rego4k.evaluator.rules.hasValueRules
 import rego4k.evaluator.rules.partialValue
 import rego4k.ast.RuleKind
 import rego4k.ast.sources.Location
-import rego4k.trampolines.checkpoint
+import rego4k.evaluator.step
 import rego4k.optins.Rego4kVolatile
 
 // Refs: a walk along the path of a ref, in a value, in the input, or in the data document.
@@ -111,20 +111,26 @@ import rego4k.optins.Rego4kVolatile
 /**
  * The part of [walkPath] for the key at index [i] of [path] that needs an evaluation, for example `a[b[0]]`. The key can
  * be a ref with such a key too: refs nested 10000 levels deep are a deep recursion, and so are the continuations of
- * their keys. Thus the function and its continuation do a [checkpoint].
+ * their keys. Thus the function and its continuation do a [step].
  */
 private suspend fun Evaluation.walkEvaluatedKey(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
-    checkpoint()
+    step()
     return evalTerm(path[i], ctx, env) { key ->
-        checkpoint()
+        step()
         val child = if (dataKeys) storeIndex(v, key) else v.index(key)
         if (child == null) true else walkPath(child, path, i + 1, ctx, env, k, dataKeys)
     }
 }
 
-/** The part of [walkPath] for the pattern at index [i] of [path]: the walk tries each key of [v]. */
+/**
+ * The part of [walkPath] for the pattern at index [i] of [path]: the walk tries each key of [v]. Each key spends a step
+ * of the budget, because the continuation can fail without a [step], for example in `xs[_] == ys[_]`.
+ */
 private suspend fun Evaluation.walkPattern(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean =
-    forEachKeyValue(v) { key, child -> unifyValue(path[i], key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, dataKeys) } }
+    forEachKeyValue(v) { key, child ->
+        meter.spend()
+        unifyValue(path[i], key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, dataKeys) }
+    }
 
 /**
  * Evaluates a ref into `data`, as OPA does (`evalTree`). The walk follows the rule tree and the base data together.

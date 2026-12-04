@@ -121,7 +121,9 @@ class Eval(
 
     fun run(iter: EvalIter) = evalExpr(iter)
 
+    /** Evaluates the expressions from [index]. Each call spends a step of the budget of the query (see `BudgetMeter`). */
     fun evalExpr(iter: EvalIter) {
+        s.builtinContext.meter.spend()
         if (index >= query.size) return iter(this)
         if (expr.with.isNotEmpty()) return evalWith(iter)
         evalStep(iter, true)

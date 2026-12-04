@@ -16,7 +16,6 @@ import rego4k.evaluator.analysis.knownValue
 import rego4k.evaluator.analysis.canEval
 import rego4k.evaluator.analysis.hasNestedCall
 import rego4k.evaluator.analysis.readsRules
-import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.evalRef
 import rego4k.evaluator.documents.evalRootRef
 import rego4k.parser.body
@@ -168,7 +167,7 @@ private suspend fun Evaluation.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, 
      * left, the search for calls ends. Thus the loop visits each term a constant number of times.
      */
     suspend fun evalRemaining(remaining: Int): Boolean {
-        checkpoint()
+        step()
         val done = ArrayList<Int>()
         try {
             var left = remaining

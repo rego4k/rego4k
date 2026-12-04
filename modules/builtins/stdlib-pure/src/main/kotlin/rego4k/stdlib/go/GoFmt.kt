@@ -2,6 +2,7 @@ package rego4k.stdlib.go
 
 import java.math.BigInteger
 import java.util.Arrays
+import rego4k.budgets.BudgetMeter
 import rego4k.encodings.JsonWriter
 import rego4k.values.*
 import rego4k.stdlib.codepoints.textRange
@@ -43,9 +44,10 @@ import rego4k.optins.Rego4kVolatile
 
     /**
      * The result can hold bytes that are not UTF-8, because `%s` and `%v` write the bytes of a string argument, and
-     * the text of [format] keeps its bytes.
+     * the text of [format] keeps its bytes. After each verb, the [meter] spends a step for each character that the
+     * verb wrote. Go limits a width and a precision to 1e6, but a format can have many verbs.
      */
-    fun sprintf(format: Str, args: List<Arg>): Str = Printer(args).apply { printf(format) }.result()
+    fun sprintf(format: Str, args: List<Arg>, meter: BudgetMeter): Str = Printer(args, meter).apply { printf(format) }.result()
 
     /** Go's `strconv.Quote`. */
     fun goQuote(s: String): String = GoStrconv.quote(s)
@@ -73,7 +75,7 @@ import rego4k.optins.Rego4kVolatile
     private fun mapKey(k: Value): ByteArray = (k as? Str)?.bytes() ?: JsonWriter.write(k).toString().toByteArray()
 
     /** The state of one call: Go's `pp` and its `fmt`. */
-    private class Printer(private val args: List<Arg>) {
+    private class Printer(private val args: List<Arg>, private val meter: BudgetMeter) {
         private val buf = StringBuilder()
 
         /** The output before [buf]. It is not empty only after a string argument whose bytes are not UTF-8. */
@@ -193,7 +195,9 @@ import rego4k.optins.Rego4kVolatile
                             plusV = plus
                             plus = false
                         }
+                        val before = buf.length + bytes.size()
                         printArg(args[argNum], verb)
+                        meter.spend((buf.length + bytes.size() - before).toLong())
                         argNum++
                     }
                 }

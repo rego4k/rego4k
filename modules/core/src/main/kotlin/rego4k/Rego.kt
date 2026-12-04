@@ -6,6 +6,8 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Var
 import rego4k.builtins.Builtin
 import rego4k.builtins.BuiltinException
+import rego4k.budgets.Budget
+import rego4k.budgets.BudgetMeter
 import rego4k.builtins.Builtins
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.contexts.ImpureCalls
@@ -79,6 +81,9 @@ interface Rego {
     /** The value of `opa.runtime`. */
     val runtime: Value
 
+    /** The limits of each evaluation, unless a query gets its own budget (see [Budget]). */
+    val budget: Budget
+
     /**
      * Parses and compiles [modules] with the [parser] and the [compiler], or gets the compiled policy from the [cache].
      * The key of the policy holds a SHA-256 hash of the name and the text of each module, in the order of [modules]. It
@@ -141,7 +146,7 @@ interface Rego {
                     else -> throw RegoException(RegoException.TYPE, "unknown must be a ref: $unknown", null)
                 }
             }
-            val context = BuiltinContext(rego.builtins, rego.clock.instant(), rego.localZone, rego.runtime, ImpureCalls.LIVE, PrintHook.NONE)
+            val context = BuiltinContext(rego.builtins, rego.clock.instant(), rego.localZone, rego.runtime, ImpureCalls.LIVE, PrintHook.NONE, BudgetMeter(rego.budget))
             return PartialEvaluator(compiled, rego.builtins, context, strict = false).partial(compiledQuery, input, data, refs)
         }
 
@@ -169,7 +174,8 @@ interface Rego {
              * query called an impure builtin. To reproduce a result, evaluate the query again with the same input, data
              * and provided values. The [tracer] gets each step of the evaluation. [impureCalls] makes each call of an
              * impure builtin (see [ImpureCalls]), for example from a record of the calls of an earlier evaluation.
-             * [printHook] gets the output of each call of `print` (see [PrintHook]).
+             * [printHook] gets the output of each call of `print` (see [PrintHook]). If the evaluation uses more than
+             * its [budget], it stops with the error `eval_cancel_error` (see [Budget]).
              */
             fun result(
                 input: Value? = null,
@@ -181,9 +187,10 @@ interface Rego {
                 tracer: Tracer? = null,
                 impureCalls: ImpureCalls = ImpureCalls.LIVE,
                 printHook: PrintHook = PrintHook.NONE,
+                budget: Budget = rego.budget,
             ): QueryResult {
                 cached.used()
-                val context = BuiltinContext(rego.builtins, timestamp, localZone, runtime, impureCalls, printHook)
+                val context = BuiltinContext(rego.builtins, timestamp, localZone, runtime, impureCalls, printHook, BudgetMeter(budget))
                 return rego.evaluator.query(compiled, cached.ruleIndexes, query, input, data, context, strictBuiltinErrors, tracer)
             }
         }
@@ -202,12 +209,14 @@ interface Rego {
          * - [clock], [localZone] and [runtime]: the values of the provided builtins (see [Builtin.Provided]). A test can
          *   fix each value. By default, they are the system clock, the zone of the JVM and an empty object. The time zone
          *   data comes from the JVM (see `ZoneData`), so a `Rego` cannot replace it.
+         * - [budget]: the limits of each evaluation: a time and a number of steps. By default, [Budget.UNLIMITED].
          * - [pure]: if it is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each
          *   query depends only on the policy, the input, the data and the provided values that it read.
          *
          * ```
          * val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
          * val cached = Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
+         * val limited = Rego(Builtins.Pure.stdlib(Re2Engine), budget = Budget(time = 2.seconds, steps = 1_000_000))
          * ```
          */
         operator fun invoke(
@@ -219,8 +228,9 @@ interface Rego {
             clock: InstantSource = InstantSource.system(),
             localZone: ZoneId = ZoneId.systemDefault(),
             runtime: Value = Obj.EMPTY,
+            budget: Budget = Budget.UNLIMITED,
             pure: Boolean = false,
-        ): Rego = RegoEngine(builtins + metadataBuiltins, parser, compiler, evaluator, cache, clock, localZone, runtime, pure)
+        ): Rego = RegoEngine(builtins + metadataBuiltins, parser, compiler, evaluator, cache, clock, localZone, runtime, budget, pure)
     }
 }
 
@@ -237,6 +247,7 @@ class RegoEngine(
     override val clock: InstantSource,
     override val localZone: ZoneId,
     override val runtime: Value,
+    override val budget: Budget,
     pure: Boolean,
 ) : Rego {
     init {

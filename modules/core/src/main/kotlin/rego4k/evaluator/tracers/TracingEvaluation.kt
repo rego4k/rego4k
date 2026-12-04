@@ -1,6 +1,7 @@
 package rego4k.evaluator.tracers
 
 import rego4k.ast.Body
+import rego4k.budgets.BudgetMeter
 import rego4k.ast.Expr
 import rego4k.ast.Head
 import rego4k.ast.Rule
@@ -67,8 +68,9 @@ import rego4k.optins.Rego4kVolatile
     builtins: Builtins,
     baseData: Value,
     ruleIndexes: RuleIndexes,
+    meter: BudgetMeter,
     tracer: Tracer,
-) : Evaluation(policy, builtins, baseData, ruleIndexes) {
+) : Evaluation(policy, builtins, baseData, ruleIndexes, meter) {
     private val tracing = Tracing(tracer)
 
     /** The rewrites of the bodies of the modules and of the query. */

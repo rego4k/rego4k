@@ -3,6 +3,7 @@ package rego4k.stdlib.strings
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
+import rego4k.budgets.BudgetMeter
 import rego4k.encodings.JsonReader
 import rego4k.values.*
 import rego4k.stdlib.codepoints.cps
@@ -80,7 +81,7 @@ object Strings {
      * As in Go, the algorithm works on the bytes. Thus an empty pattern inserts its replacement before each byte,
      * also inside a character of more than one byte.
      */
-    @Rego4kVolatile fun goReplace(s: Str, pairs: List<Pair<Str, Str>>): Str {
+    @Rego4kVolatile fun goReplace(s: Str, pairs: List<Pair<Str, Str>>, meter: BudgetMeter): Str {
         val src = s.bytes()
         val patterns = pairs.map { (old, new) -> old.bytes() to new.bytes() }
         val out = java.io.ByteArrayOutputStream()
@@ -90,6 +91,7 @@ object Strings {
             val match = patterns.firstOrNull { (old, _) -> !(old.isEmpty() && prevMatchEmpty) && src.startsWith(old, i) }
             prevMatchEmpty = match != null && match.first.isEmpty()
             if (match != null) {
+                meter.spend(match.second.size.toLong())
                 out.write(match.second)
                 i += match.first.size
             } else {
@@ -99,6 +101,17 @@ object Strings {
             }
         }
         return Str(out.toByteArray())
+    }
+
+    /** The number of the occurrences of [sub] in [text] that do not overlap. [sub] is not empty. */
+    private fun occurrences(text: String, sub: String): Long {
+        var n = 0L
+        var i = text.indexOf(sub)
+        while (i >= 0) {
+            n++
+            i = text.indexOf(sub, i + sub.length)
+        }
+        return n
     }
 
     private fun ByteArray.startsWith(prefix: ByteArray, at: Int) =
@@ -138,8 +151,11 @@ object Strings {
         },
         Builtin.Pure("replace", Type.function("x" to ScalarType.STRING, "old" to ScalarType.STRING, "new" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Replace replaces all instances of a sub-string.") { args ->
             val s = args.strValue(0); val old = args.strValue(1); val new = args.strValue(2)
-            if (old.value.isEmpty()) goReplace(s, listOf(old to new))
-            else withBytes(listOf(s, old, new)) { str(text(s).replace(text(old), text(new))) }
+            if (old.value.isEmpty()) goReplace(s, listOf(old to new), meter)
+            else withBytes(listOf(s, old, new)) {
+                meter.spend(occurrences(text(s), text(old)) * new.value.length.toLong())
+                str(text(s).replace(text(old), text(new)))
+            }
         },
         Builtin.Pure("strings.replace_n", Type.function("patterns" to Type.objectOf(ScalarType.STRING, ScalarType.STRING), "value" to ScalarType.STRING, result = "output" to ScalarType.STRING),
             description = "Replaces a string from a list of old, new string pairs.\n" +
@@ -152,7 +168,7 @@ object Strings {
                 (k as? Str ?: throw OperandTypeException("operand 1 non-string key found in pattern object")) to
                     (v as? Str ?: throw OperandTypeException("operand 1 non-string value found in pattern object"))
             }
-            goReplace(s, pairs)
+            goReplace(s, pairs, meter)
         },
         Builtin.Pure("split", Type.function("x" to ScalarType.STRING, "delimiter" to ScalarType.STRING, result = "ys" to Type.arrayOf(ScalarType.STRING)), description = "Split returns an array containing elements of the input string split on a delimiter.") { args ->
             Arr(split(args.strValue(0), args.strValue(1)))
@@ -192,10 +208,7 @@ object Strings {
         Builtin.Pure("strings.count", Type.function("search" to ScalarType.STRING, "substring" to ScalarType.STRING, result = "output" to ScalarType.NUMBER), description = "Returns the number of non-overlapping instances of a substring in a string.") { args ->
             val s = args.strValue(0); val sub = args.strValue(1)
             if (sub.value.isEmpty()) Num(s.value.codePointCount(0, s.value.length) + 1)
-            else withBytes(listOf(s, sub)) {
-                val t = text(s); val u = text(sub)
-                var n = 0; var i = t.indexOf(u); while (i >= 0) { n++; i = t.indexOf(u, i + u.length) }; Num(n)
-            }
+            else withBytes(listOf(s, sub)) { Num(occurrences(text(s), text(sub))) }
         },
         Builtin.Pure("strings.any_prefix_match", Type.function("search" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), "base" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "result" to ScalarType.BOOLEAN), description = "Returns true if any of the search strings begins with any of the base strings.") { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
@@ -215,7 +228,7 @@ object Strings {
         Builtin.Pure("sprintf", Type.function("format" to ScalarType.STRING, "values" to Type.arrayOf(Type.ANY), result = "output" to ScalarType.STRING), description = "Returns the given string, formatted.") { args ->
             val fmt = args.strValue(0)
             val list = args.arr(1).items
-            GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) })
+            GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) }, meter)
         },
         Builtin.Pure("strings.split_n", Type.function("x" to ScalarType.STRING, "delimiter" to ScalarType.STRING, "n" to ScalarType.NUMBER, result = "ys" to Type.arrayOf(ScalarType.STRING)), description = "Returns an array of at most `n` parts of `x` split on `delimiter`. If `n` is positive, returns the first `n` parts. If `n` is negative, returns the last `abs(n)` parts. If `n` is zero, returns an empty array. If `abs(n)` exceeds the number of parts, all parts are returned.") { args ->
             val parts = split(args.strValue(0), args.strValue(1))

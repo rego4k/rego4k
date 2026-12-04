@@ -1418,6 +1418,24 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     strings and the arguments of `print`), and a comprehension keeps its location. Then the trace and the debugger show
     the source text of the term. An expression without a term location has the location of its rule or its expression.
     If that location has no text, the trace shows the Rego text of the term (`withText`).
+- **The budget** (`budgets/`, 2026-12-04): `Budget(time, steps)` limits one evaluation. `Rego(budget = ...)` gives
+  it to each query, and `Prepared.result(budget = ...)` to one query. By default, a `Rego` has `Budget.UNLIMITED`.
+  - `Prepared.result` makes a `BudgetMeter` for each query and puts it in the `BuiltinContext` (`meter`). The
+    `Evaluation` gets it too. `Evaluation.step` spends one step and does the checkpoint of the trampoline, at each place
+    that did a checkpoint before. The walk of a pattern in a ref and `some ... in` spend one step for each key, because
+    their continuation can fail without a step. After each builtin call, the evaluator spends one step and the size of
+    the top level of the result. The partial evaluator spends one step for each `evalExpr`.
+  - The meter reads the clock after each 1024 steps. Thus the cost of a step is one addition and one comparison.
+  - If the budget is used up, the meter throws `RegoException("eval_cancel_error", "caller cancelled query execution:
+    ...")`, the code and the message of OPA's `topdown.CancelErr`. Each later `spend` throws again, so a `catch` of
+    `RegoException` in the evaluator (a lazy `with` value, the second pass of a conflict) cannot hide it.
+  - The builtins that make a large value from small arguments spend the steps first: `numbers.range`,
+    `numbers.range_step`, `net.cidr_expand`, `net.cidr_contains_matches`, `replace`, `strings.replace_n`, `sprintf`
+    (after each verb), `json.marshal_with_options` (a bound of the layout), `walk` and `graph.reachable_paths`.
+    `test.sleep` sleeps at most until the end of the time of the budget.
+  - The cost: the conformance suite (`OpaConformanceTest`, 21347 tests) took 65.5 s and 99.1 s before the change, and
+    85.6 s and 68.9 s after it, in the order A, B, A, B, at a load of 20 to 45. The noise is larger than any cost. The
+    machine was too loaded for `benchGate`.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a

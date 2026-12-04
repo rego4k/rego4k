@@ -53,6 +53,26 @@ As in OPA, an error of a **builtin** makes the call **undefined**. To stop the q
 ```kotlin docs-queries-errors
 ```
 
+## The budget of an evaluation
+
+A policy can loop for a long time, or make a very large value, for example `numbers.range(1, 1000000000)`. If the
+policies or the queries come from people that you do not trust, give each evaluation a **budget**.
+
+- `Budget(time, steps)` limits the **time** of one evaluation and its number of **steps**.
+- The evaluator spends one step for each body, each item of an iteration and each call. A builtin also spends one step
+  for each item or character of its result, before it makes a large result.
+- If an evaluation uses more than its budget, it stops with **OPA's error** of a cancelled query: the code
+  `eval_cancel_error` and the message `caller cancelled query execution`.
+
+Give the budget to `Rego` for all the queries, or to `Prepared.result` for one query. By default, a `Rego` has
+`Budget.UNLIMITED`.
+
+```kotlin docs-queries-budget
+```
+
+A time alone does not limit the **memory**: a builtin can use all the memory before the time is over. Thus give a
+server that evaluates the policies of other people both limits.
+
 ## The trace of a query
 
 `query` and `Prepared.result` take a `Tracer`, which gets each step of the evaluation as a `TraceEvent`.

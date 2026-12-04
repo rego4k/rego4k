@@ -3,6 +3,7 @@ package rego4k.examples.docs.queries
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
+import rego4k.budgets.Budget
 import rego4k.builtins.Builtins
 import rego4k.compile
 import rego4k.engines.standard
@@ -16,6 +17,7 @@ import rego4k.stdlib.stdlib
 import rego4k.values.Value
 import java.time.Instant
 import rego4k.re2.Re2Engine
+import kotlin.time.Duration.Companion.seconds
 
 /** The input of a viewer who reads, as the guides use it. */
 val viewerReads: Value = Value.of("method" to "GET", "user" to Value.of("roles" to listOf("viewer")))
@@ -73,6 +75,32 @@ fun builtinError(): Pair<Value?, RegoException> {
     }
     // example end
     return undefined to error
+}
+
+/** The error of a query that uses more than its budget, and the value of the same query with a larger budget. */
+fun budgetExceeded(): Pair<RegoException, Value?> {
+    val source = "package loops\n\nn := count(numbers.range(1, input.size))\n"
+    val input = Value.of(mapOf("size" to 1_000_000_000))
+    // example docs-queries-budget
+    val rego = Rego(
+        Builtins.Pure.stdlib(Re2Engine),
+        budget = Budget(time = 2.seconds, steps = 1_000_000),
+    )
+    val n = rego.compile(RegoFileName("loops.rego") to RegoFile(source))
+        .prepare("data.loops.n")
+    val error = try {
+        n.result(input)
+        throw IllegalStateException("the query must fail")
+    } catch (e: RegoException) {
+        // eval_cancel_error: caller cancelled query execution: the evaluation
+        // used more than 1000000 steps
+        e
+    }
+    // a budget for one query replaces the budget of the Rego
+    val small = Value.of(mapOf("size" to 3))
+    val three = n.result(small, budget = Budget(steps = 100)).expressions
+    // example end
+    return error to three.single().single()
 }
 
 /** The lines of `opa eval --explain full` for a viewer who deletes. */

@@ -9,7 +9,6 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.analysis.canEval
 import rego4k.evaluator.analysis.evaluatesInLoop
-import rego4k.trampolines.checkpoint
 import rego4k.optins.Rego4kVolatile
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
@@ -72,7 +71,7 @@ import rego4k.optins.Rego4kVolatile
  */
 @Rego4kVolatile suspend fun Evaluation.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     // Patterns nested 10000 levels deep, with vars on both sides, unify through this function at each level.
-    checkpoint()
+    step()
     val mark = env.mark()
     try {
         val waiting = ArrayList<Pair<Term, Term>>()
@@ -191,7 +190,7 @@ private suspend fun bindThen(name: String, v: Value, env: Env, k: Continuation):
  * a call or a collection) needs a nested call, because it can match in more than one way.
  */
 @Rego4kVolatile suspend fun Evaluation.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    checkpoint()
+    step()
     val mark = env.mark()
     try {
         for (j in i until terms.size) {

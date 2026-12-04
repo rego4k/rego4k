@@ -194,6 +194,7 @@ object Net {
             val out = ArrayList<Value>()
             var x = BigInteger(1, n.ip)
             val last = BigInteger(1, lastIp(n))
+            meter.spend((last - x + BigInteger.ONE).min(BigInteger.valueOf(Int.MAX_VALUE.toLong())).toLong())
             while (x <= last) {
                 out += Str(ipString(toBytes(x, n.ip.size)))
                 x = x.add(BigInteger.ONE)
@@ -203,6 +204,7 @@ object Net {
         Builtin.Pure("net.cidr_contains_matches", Type.function("cidrs" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), "cidrs_or_ips" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), result = "output" to Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null))), description = "Checks if collections of cidrs or ips are contained within another collection of cidrs and returns matches. This function is similar to `net.cidr_contains` except it allows callers to pass collections of CIDRs or IPs as arguments and returns the matches (as opposed to a boolean result indicating a match between two CIDRs/IPs).") { args ->
             val out = ArrayList<Value>()
             for ((cidr1, key1) in cidrMatchTerms(args[0], 1)) for ((cidr2, key2) in cidrMatchTerms(args[1], 2)) {
+                meter.spend()
                 if (cidrContains(cidr1, cidr2)) out.add(Arr(listOf(key1, key2)))
             }
             SetV(out)

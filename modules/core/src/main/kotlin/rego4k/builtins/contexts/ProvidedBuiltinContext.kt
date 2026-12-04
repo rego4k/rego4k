@@ -2,6 +2,8 @@ package rego4k.builtins.contexts
 
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
+import rego4k.budgets.Budget
+import rego4k.budgets.BudgetMeter
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneId
@@ -19,7 +21,8 @@ open class ProvidedBuiltinContext @Rego4kVolatile constructor(
     private val givenTime: Instant,
     private val givenLocalZone: ZoneId,
     private val givenRuntime: Value,
-) : PureBuiltinContext(builtins) {
+    meter: BudgetMeter = BudgetMeter(Budget.UNLIMITED),
+) : PureBuiltinContext(builtins, meter) {
     /** The provided values that the query read. */
     @Rego4kVolatile var provided = ProvidedValues()
         private set

@@ -42,6 +42,33 @@ val greeting = policy.eval("data.example.greeting", input = Value.of("user" to "
 module. `Value.of` gives the value of Kotlin data (maps, lists, sets, strings, numbers, booleans and `null`).
 `Value.of("user" to "bob")` gives an object from its entries. `Value.toKotlin()` gives the Kotlin data of a value.
 
+## The budget of an evaluation
+
+The evaluator has no limit by default. A policy can loop for minutes, or make a value that uses all the memory, for
+example `numbers.range(1, 1000000000)`. If the policies, the queries or the inputs come from people that you do not
+trust, give each evaluation a `Budget` (`budgets/`):
+
+```kotlin
+val rego = Rego(builtins, budget = Budget(time = 2.seconds, steps = 1_000_000))
+val result = policy.prepare("data.p.allow").result(input, budget = Budget(steps = 10_000))   // for one query
+```
+
+- `time` is the time from the start of the evaluation. The evaluator reads the clock after each 1024 steps.
+- `steps` limits the work and the memory. The evaluator spends one step for each body, each item of an iteration and
+  each call. The partial evaluator spends one step for each expression.
+- After each call of a builtin, the evaluator spends one step for each item or character of the result.
+- A builtin that can make a large value from small arguments spends the steps before it makes the value, through
+  `PureBuiltinContext.meter`. In the standard library, these are `numbers.range`, `numbers.range_step`,
+  `net.cidr_expand`, `net.cidr_contains_matches`, `replace`, `strings.replace_n`, `sprintf`,
+  `json.marshal_with_options`, `walk` and `graph.reachable_paths`.
+
+If an evaluation uses more than its budget, it stops with OPA's error of a cancelled query: the code
+`eval_cancel_error` and the message `caller cancelled query execution`, with the limit after it. A time alone does not
+limit the memory, so a server that evaluates the policies of other people needs both limits.
+
+The cost of the budget is one addition and one comparison for each step. See "The budget" in `HANDOFF.md` for the
+measurements.
+
 ## The cache of compiled policies
 
 `RegoCache` is an interface. By default, a `Rego` has `RegoCache.NONE`, and each `Rego.compile` parses and compiles its
@@ -160,8 +187,9 @@ graph TD
     compiled --> types
     parser --> builtins
     parser --> encodings
-    builtins --> errors
+    builtins --> budgets
     builtins --> types
+    budgets --> errors
     types --> values
     errors --> ast
     ast --> values

@@ -10,7 +10,7 @@ import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.rules.conflicts.Conflicts
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.trampolines.checkpoint
+import rego4k.evaluator.step
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.evaluator.evalTerm
 import rego4k.parser.body
@@ -25,7 +25,7 @@ import rego4k.optins.Rego4kVolatile
  * - The evaluator calls [k] at the first solution of the rules, and caches its value. Then it evaluates the other
  *   solutions. Each one must give the same value. If not, it is a conflict at the rule or the `else` branch of the
  *   value. Thus an error in [k] comes before a conflict. The message of a conflict lists the values (see [Conflicts]).
- *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of rules can be deep.
+ *   The call of [k] is a nested call, so it does a [step] first: a chain of rules can be deep.
  * - If the rules can only give one value (see [headConstant]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` rule, if there is one.
  *
@@ -61,7 +61,7 @@ import rego4k.optins.Rego4kVolatile
                         first = v
                         ctx.ruleValues.put(evaluation, v)
                         ruleValue(branches.first().location, prefix, emptyList(), v)
-                        checkpoint()
+                        step()
                         more = k(v)
                     } else if (first != v) {
                         throw RegoException.conflict(branch.location, "rule ${ruleName(prefix)} produced conflicting values").also { conflict = it }

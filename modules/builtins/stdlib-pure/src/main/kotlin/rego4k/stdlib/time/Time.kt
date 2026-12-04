@@ -1,5 +1,6 @@
 package rego4k.stdlib.time
 
+import kotlin.time.Duration.Companion.nanoseconds
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
@@ -29,7 +30,14 @@ object Time {
         Builtin.Pure("time.parse_duration_ns", Type.function("duration" to ScalarType.STRING, result = "ns" to ScalarType.NUMBER), description = "Returns the duration in nanoseconds represented by a string.") { args -> Num(parseDuration(args.strValue(0))) },
         Builtin.Pure("test.sleep", Type.function(ScalarType.STRING, result = ScalarType.NULL)) { args ->
             val ns = parseDuration(args.strValue(0))
-            Thread.sleep(ns.toLong() / 1_000_000)
+            // If the sleep is longer than the time that is left in the budget of the query, the sleep ends just after
+            // the end of the budget. Then the meter stops the query.
+            val remaining = meter.remaining
+            if (ns.toLong().nanoseconds <= remaining) Thread.sleep(ns.toLong() / 1_000_000)
+            else {
+                Thread.sleep(remaining.inWholeMilliseconds + 1)
+                meter.examine()
+            }
             Null
         },
     )

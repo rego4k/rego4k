@@ -63,6 +63,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   └── grammar             `Parser`, `RegoTokens`, the state of one parse, OPA's scanner and the lexical rules
 ├── builtins                `Builtin` and `Builtins`: the API of builtins, with their errors
 │   └── contexts            The context of each kind of builtin, the provided values and their record, and `ZoneData`
+├── budgets                 `Budget` and `BudgetMeter`: the limits of the time and the steps of one evaluation
 ├── errors                  `RegoException`: an error with an OPA error code
 ├── types                   The types of values, as OPA's type checker sees them
 ├── ast                     The nodes of a parsed module: `Module`, `Import`, `Rule`, `Head`, `Expr` and `With`

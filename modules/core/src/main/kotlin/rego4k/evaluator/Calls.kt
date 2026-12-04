@@ -10,7 +10,6 @@ import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.analysis.canEval
-import rego4k.trampolines.checkpoint
 import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
@@ -165,6 +164,7 @@ private suspend fun Evaluation.callBuiltin(name: String, args: List<Value>, call
         throw RegoException(RegoException.INTERNAL, "$name: $e", call.location).apply { initCause(e) }
     }
     builtinCalled(name, args, call.location)
+    for (result in results) meter.spend(1L + size(result))
     return if (results.size == 1) k(results[0]) else giveEach(results, k)
 }
 
@@ -181,6 +181,19 @@ private suspend fun Evaluation.evalFunctionRule(branches: List<Rule.Defined>, ar
     }
 }
 
+/**
+ * The size of the result of a builtin, for its cost in the budget of the query: the number of items of a collection,
+ * or the number of characters of a string. A nested value costs only its top level, so a builtin that makes a large
+ * nested value spends its steps itself.
+ */
+private fun size(value: Value): Int = when (value) {
+    is Str -> value.value.length
+    is Arr -> value.size
+    is SetV -> value.size
+    is Obj -> value.size
+    else -> 0
+}
+
 /** Calls [k] with each of the [values], until [k] returns false. Returns false if [k] returned false. */
 private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): Boolean {
     for (v in values) if (!k(v)) return false
@@ -195,7 +208,7 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
  *   argument with the value [output], the evaluator also unifies the value of the head with it. Then it evaluates the body.
  *   The `else` chain of each rule works as for other rules.
  * - At the first solution, the evaluator calls [k]. Each other solution must give the same value. If not, it is a conflict.
- *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of functions can be deep.
+ *   The call of [k] is a nested call, so it does a [step] first: a chain of functions can be deep.
  * - If all the rules have the same constant value (see [rego4k.evaluator.rules.headConstant]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` function, if there is one.
  * - The cache key does not have the output argument, as in OPA. Thus a call with an output argument can cache a value
@@ -230,7 +243,7 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
             ctx.ruleValues.put(evaluation, v)
             if (first == null) {
                 first = v
-                checkpoint()
+                step()
                 more = k(v)
             } else if (first != v) {
                 throw RegoException.conflict(location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs").also { conflict = it }

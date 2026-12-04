@@ -1,5 +1,7 @@
 package rego4k.stdlib.strings
 
+import rego4k.budgets.Budget
+import rego4k.budgets.BudgetMeter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import rego4k.values.Str
@@ -34,7 +36,7 @@ class StringsTest {
 
     @Test
     fun `goReplace gives the first pattern the priority`() {
-        assertEquals(Str("12c"), Strings.goReplace(Str("abc"), listOf(Str("a") to Str("1"), Str("b") to Str("2"))))
-        assertEquals(Str("Xb"), Strings.goReplace(Str("ab"), listOf(Str("a") to Str("X"), Str("ab") to Str("Y"))))
+        assertEquals(Str("12c"), Strings.goReplace(Str("abc"), listOf(Str("a") to Str("1"), Str("b") to Str("2")), BudgetMeter(Budget.UNLIMITED)))
+        assertEquals(Str("Xb"), Strings.goReplace(Str("ab"), listOf(Str("a") to Str("X"), Str("ab") to Str("Y")), BudgetMeter(Budget.UNLIMITED)))
     }
 }

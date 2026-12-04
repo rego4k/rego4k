@@ -3,6 +3,7 @@ package rego4k.builtins.contexts
 import rego4k.ast.sources.Location
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
+import rego4k.budgets.BudgetMeter
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneId
@@ -22,7 +23,8 @@ class BuiltinContext @Rego4kVolatile constructor(
     @property:Rego4kVolatile val impureCalls: ImpureCalls,
     /** Gets the output of each call of `print` in the query. */
     @property:Rego4kVolatile val printHook: PrintHook,
-) : ProvidedBuiltinContext(builtins, time, localZone, runtime) {
+    meter: BudgetMeter,
+) : ProvidedBuiltinContext(builtins, time, localZone, runtime, meter) {
     /** A memo for builtins that must return the same value for the same args in one query, for example `rand.intn`. */
     val memo: MutableMap<Any, Value> = HashMap()
 
