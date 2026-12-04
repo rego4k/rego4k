@@ -10,6 +10,9 @@ import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.ArrayCompr
+import rego4k.ast.terms.ObjectCompr
+import rego4k.ast.terms.SetCompr
 import rego4k.ast.terms.Term
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.body
@@ -59,8 +62,8 @@ import rego4k.optins.Rego4kVolatile
                 val e = pass.next()
                 val vars = safeOutputs(e, bound, usage) ?: continue
                 pass.remove()
+                out += if (unboundOuter.isEmpty()) e else withLateClosuresOrdered(e, bound)
                 outputs += vars
-                out += e
             }
             if (out.size > before) continue
             val next = withClosuresAsLocal { firstSafe(remaining, bound, usage) }
@@ -73,12 +76,50 @@ import rego4k.optins.Rego4kVolatile
             }
             val (e, vars) = next
             remaining.remove(e)
+            out += withLateClosuresOrdered(e, bound)
             outputs += vars
-            out += e
         }
         val unsafeInHead = mutableSetOf<String>().also { s -> head.forEach { collectVars(it, s, includeClosures = false) } }.filterNot(bound)
         unsafeInHead.minOrNull()?.let { throw RegoException(RegoException.UNSAFE_VAR, "var ${it.substringBefore('\$')} is unsafe", body.firstOrNull()?.location) }
         return out
+    }
+
+    /**
+     * The vars of the bodies around the body that the order examines now, which are not bound when its closures run.
+     * The resolution ordered these closures with the vars bound. See [withLateClosuresOrdered].
+     */
+    private var unboundOuter: Set<String> = emptySet()
+
+    /**
+     * Returns [e] with each closure ordered again if it reads a var that is not bound when it runs. [bound] tells the
+     * vars that are bound before [e].
+     *
+     * The resolution orders the body of a closure with all the vars of the bodies around it bound. If no expression is
+     * safe, the order takes an expression with its closures as local (see [withClosuresAsLocal]). Then the evaluator can
+     * evaluate a closure before the expression binds its vars. As in OPA, the body of the closure then binds these vars
+     * itself, so the order of the body must take them as not bound. A closure in the body of such a closure can read
+     * these vars too, so the order of the body examines its closures in the same way ([unboundOuter]).
+     *
+     * ```rego
+     * z := {x: [1][x], "b": [y | y = x; x = 0]}
+     * # The evaluator evaluates the comprehension before [1][x], with x not bound. Its body becomes x = 0; y = x.
+     * ```
+     */
+    private fun withLateClosuresOrdered(e: Expr, bound: (String) -> Boolean): Expr = mapClosures(e) { closure ->
+        val late = mutableSetOf<String>().also { collectVars(closure, it, includeClosures = true) }
+            .filterTo(mutableSetOf()) { (it in bodyLocals || it in unboundOuter) && !bound(it) }
+        if (late.isEmpty()) closure else {
+            val saved = unboundOuter
+            unboundOuter = late
+            try {
+                when (closure) {
+                    is ArrayCompr -> closure.copy(body = reorder(closure.body, bound, listOf(closure.head)))
+                    is SetCompr -> closure.copy(body = reorder(closure.body, bound, listOf(closure.head)))
+                    is ObjectCompr -> closure.copy(body = reorder(closure.body, bound, listOf(closure.key, closure.value)))
+                    else -> closure
+                }
+            } finally { unboundOuter = saved }
+        }
     }
 
     /** The first expression of [remaining] that is safe (see [safeOutputs]), and the vars that it binds. */

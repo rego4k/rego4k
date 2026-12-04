@@ -25,3 +25,52 @@ cases:
   query: "data.p.r"
   strict_error: true
   want_result: []
+# A closure in an expression that binds the vars of the closure. If the evaluator evaluates the closure first, the
+# body of the closure binds these vars itself, and its order takes them as not bound. OPA evaluates the entries of an
+# object in the order of their keys, and a var key comes after a string key.
+- note: "safetyorder/a closure before the ref that binds its var"
+  query: "z := {x: {\"a\": 1}[x], \"b\": [y | y = x; x = \"c\"]}"
+  want_result: [{"x": "a", "z": {"a": 1, "b": ["c"]}}]
+- note: "safetyorder/a closure after the ref that binds its var"
+  query: "z := {\"e\": {\"c\": \"b\"}[x], x: [y | y := x; \"d\" = x]}"
+  want_result: [{"x": "c", "z": {"c": [], "e": "b"}}]
+- note: "safetyorder/a closure before the ref that binds its var, with a ref key"
+  modules:
+  - |
+    package p
+
+    base := {"k": "a"}
+  query: "z := {data.p.base.k: {\"c\": \"b\"}[x], x: [y | y := x; \"d\" = x]}"
+  want_result: [{"x": "c", "z": {"a": "b", "c": ["d"]}}]
+- note: "safetyorder/a closure in a closure before the ref that binds its var"
+  query: "z := {x: {\"a\": 1}[x], \"b\": [y | y = [w | w = x]; x = \"c\"]}"
+  want_result: [{"x": "a", "z": {"a": 1, "b": [["c"]]}}]
+- note: "safetyorder/a closure that binds its var before an error"
+  query: "z := {x: {\"a\": 1}[x], \"b\": [y | y = x / 0; x = 2]}"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "safetyorder/a closure before the ref that binds its var, in a rule"
+  modules:
+  - |
+    package p
+
+    r := z if {
+    	some n in [10]
+    	z := {x: {"a": n}[x], "b": [y | y = x + n; x = 1]}
+    }
+  query: "z := data.p.r"
+  want_result: [{"z": {"a": 10, "b": [11]}}]
+- note: "safetyorder/a closure before the ref that binds its var, from the fuzzer"
+  modules:
+  - |
+    package p
+
+    import data.lib.helpers as l_helpers
+
+    r0 if { z := {data.p.base: {data.p.base["١٢"]: data.p.base["}"][x], `�`: input.a}, x: {"a": y | y := x; data.d.null[2] = x}} }
+  data: {"d":{"c":[[3]],"null":[3,3,0]},"p":{"base":{"}":[1e-7,1E2,-1],"١٢":"ı"}}}
+  input: {"a":true}
+  query: "trace(data.p.base[\"١٢\"], n) with input as {{null: false, \"a/b\": `a`}: data.p.r0, input: [false, false]}"
+  strict_error: true
+  want_result: [{"n":true}]

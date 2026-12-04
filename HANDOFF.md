@@ -1410,6 +1410,14 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
   - As in OPA's `biunify`, a comprehension is evaluated only if the value on the other side can match it. A set can
     match each comprehension, but an array, an object or a scalar can match only a comprehension of its own kind. A ref
     goes before a comprehension. Thus `{1 | data.p.r} = input.o` does not evaluate `data.p.r` if `input.o` is an object.
+  - The evaluator does not bind a var to a var. OPA does not need it either: it orders the body of a closure with
+    only the vars that the expressions before the closure bind (`reorderBodyForSafety`). The resolution orders a
+    closure body with all the vars of the bodies around it bound. If the order of the body around it takes an
+    expression with its closures as local, the evaluator can evaluate a closure before the expression binds its vars.
+    In `z := {x: [1][x], "b": [y | y = x; x = 0]}`, OPA evaluates the comprehension first, because a var key comes after
+    a string key. Thus `compiler/safety` orders such a closure body again, with these vars not bound
+    (`withLateClosuresOrdered`): `x = 0; y = x`. Before, the evaluator stopped with `cannot unify`. See the
+    `safetyorder/a closure ...` cases.
 - **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin.Pure(name, type) { args -> Value? }`, `Builtin.Provided(name, type) { args -> Value? }` or `Builtin.Impure(name, type) { args -> Value? }`, with a `FunctionType` from `rego4k.types`,
   for example `Type.function(ScalarType.STRING, result = ScalarType.NUMBER)`. The compiler examines each call with the type.
