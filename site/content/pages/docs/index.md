@@ -1,8 +1,25 @@
 # rego4k docs
 
-The docs are the technical reference of rego4k: the engine and its parts, the values, the queries, the builtins, the
-bundles, the servers, the tests, the command line, and the relation to OPA. The guides show one task from start to
-end. The docs tell how each part works, and how to replace it.
+## I want to
+
+- **Evaluate a policy** in my Kotlin service: [Make an engine](/docs/engine/#make-an-engine), then
+  [the forms of a result](/docs/queries/#the-forms-of-a-result).
+- **Load policies** from a directory: [Compile the modules](/docs/engine/#compile-the-modules).
+- **Load a bundle**: [Read and compile a bundle](/docs/bundles/#read-and-compile-a-bundle).
+- **Convert JSON** from [http4k](https://www.http4k.org) to a value: [From JSON](/docs/values/#from-json).
+- **Convert Kotlin data** to a value: [From Kotlin data](/docs/values/#from-kotlin-data).
+- **Use the regex semantics of [OPA](https://www.openpolicyagent.org)** (RE2): [The differences](/docs/opa/#the-differences).
+- **Sign each decision**, and verify it with cosign: [Sign a decision](/docs/signing/#sign-a-decision), then
+  [Verify and reproduce a decision](/docs/signing/#verify-and-reproduce-a-decision).
+- **Step through a policy** in the browser: [Run the debugger alone](/docs/debugger/#run-it-alone).
+- **Shrink a bundle** to the rules of its entrypoints: [Tree shaking](/docs/bundles/#tree-shaking).
+- **Run my Rego tests** in JUnit: [In JUnit](/docs/testing/#in-junit).
+- **Test `http.send`** with no network: [`http.send` in a test](/docs/testing/#httpsend-in-a-test).
+- **Add a builtin** of my own: [A builtin of your own](/docs/builtins/#a-builtin-of-your-own).
+- **Host policies** on a decision server: [The hosted bundles](/docs/server/#the-hosted-bundles).
+- **Replace the `opa` command line**: [Run it](/docs/cli/#run-it).
+- **Replace a part** of the engine: [Replace a part](/docs/engine/#replace-a-part).
+- **Decorate a part** of the engine: [Decorate a part](/docs/engine/#decorate-a-part).
 
 ## The code on these pages
 
@@ -20,8 +37,9 @@ The programs read the policy of the guides, `authz.rego`. An admin can do anythi
 
 ## The sections
 
-| Section | What it tells |
+| Section | Content |
 |---|---|
+| [Modules](/docs/modules/) | Each module: what it does, its Maven coordinates, its dependencies and its README. |
 | [Rego and its parts](/docs/engine/) | The engine, its parser, compiler, evaluator and cache, and how to replace or decorate each part. |
 | [Values and conversion](/docs/values/) | The documents as `Value`s, and their conversion from Kotlin data and JSON. |
 | [Queries and results](/docs/queries/) | `allowed`, `eval`, `query`, `prepare` and `result`, errors, and the trace of a query. |
