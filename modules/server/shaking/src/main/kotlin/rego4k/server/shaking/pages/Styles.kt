@@ -16,6 +16,10 @@ html, body { height: 100%; }
 #shaking input, #shaking select, #shaking button { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
 #shaking input { font-family: var(--mono); width: 280px; max-width: 100%; }
 #shaking button { cursor: pointer; }
+#shaking .entrypoint-field { display: inline-flex; width: 340px; max-width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+#shaking .entrypoint-field:focus-within { border-color: var(--accent); }
+#shaking .entrypoint-field input { flex: 1 1 auto; min-width: 0; width: auto; border: 0; background: transparent; outline: none; }
+#shaking .entrypoint-field button.shake { flex: 0 0 auto; margin: 2px; padding: 2px 10px; border-radius: 4px; }
 #shaking button.shake, #shaking .views button.chosen { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 #shaking .views { display: flex; gap: 4px; }
 #shaking .status { flex: 0 0 auto; padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }

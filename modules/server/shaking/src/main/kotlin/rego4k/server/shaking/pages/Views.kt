@@ -56,7 +56,7 @@ fun FlowContent.shaking(components: DebuggerComponents, model: ShakingModel) {
     }
 }
 
-/** The bundle, the entrypoints with a list of the packages and rules of the bundle, and the button that shakes. */
+/** The bundle, and the entrypoints with a list of the packages and rules of the bundle. */
 private fun FlowContent.form(model: ShakingModel) {
     label {
         +"Bundle "
@@ -69,18 +69,23 @@ private fun FlowContent.form(model: ShakingModel) {
     }
     label {
         +"Entrypoints "
-        input {
-            id = "entrypoints"
-            placeholder = model.entrypoints.firstOrNull { '/' in it } ?: "authz/allow"
-            title = "The paths of the entrypoints, as opa build -e takes them, with spaces between them"
-            attributes["list"] = "entrypoint-list"
-            attributes["data-bind"] = PageState.ENTRYPOINTS
-            attributes["data-on:keydown"] = "evt.key === 'Enter' && @post('${ShakingPage.SHAKE}')"
-        }
+        span("entrypoint-field") { entrypoints(model) }
     }
     dataList {
         id = "entrypoint-list"
         for (entrypoint in model.entrypoints) option { value = entrypoint }
+    }
+}
+
+/** The field of the entrypoints, with the button that shakes at its end, so that the two look like one control. */
+private fun FlowContent.entrypoints(model: ShakingModel) {
+    input {
+        id = "entrypoints"
+        placeholder = model.entrypoints.firstOrNull { '/' in it } ?: "authz/allow"
+        title = "The paths of the entrypoints, as opa build -e takes them, with spaces between them"
+        attributes["list"] = "entrypoint-list"
+        attributes["data-bind"] = PageState.ENTRYPOINTS
+        attributes["data-on:keydown"] = "evt.key === 'Enter' && @post('${ShakingPage.SHAKE}')"
     }
     button(classes = "shake") {
         id = "shake"
