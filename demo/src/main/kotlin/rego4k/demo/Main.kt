@@ -4,6 +4,8 @@ import com.sun.net.httpserver.HttpServer
 import org.http4k.server.HttpExchangeHandler
 import rego4k.demo.bundles.DemoBundles
 import rego4k.demo.directories.DemoDirectory
+import rego4k.demo.filters.ClientAddress
+import rego4k.demo.limits.DemoLimits
 import rego4k.demo.directories.DirectoryException
 import rego4k.demo.watches.DirectoryWatch
 import java.net.InetSocketAddress
@@ -26,8 +28,10 @@ fun main(args: Array<String>) {
         exit(e.message)
     }
     val directory = options.directory?.let { DemoDirectory(it.toAbsolutePath(), writable = true) } ?: DemoBundles.BUILT_IN
+    // Heroku sets DYNO. Behind its router, the address of a client is the last address of X-Forwarded-For.
+    val clients = if (System.getenv("DYNO") != null) ClientAddress.HEROKU else ClientAddress.SOCKET
     val demo = try {
-        Demo(directory)
+        Demo(directory, limits = DemoLimits.filter(clients))
     } catch (e: DirectoryException) {
         exit(e.message)
     }

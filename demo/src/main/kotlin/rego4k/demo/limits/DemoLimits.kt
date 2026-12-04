@@ -1,10 +1,19 @@
 package rego4k.demo.limits
 
+import io.github.resilience4j.bulkhead.Bulkhead
+import io.github.resilience4j.bulkhead.BulkheadConfig
 import org.http4k.core.Filter
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.SERVICE_UNAVAILABLE
+import org.http4k.core.then
+import org.http4k.filter.ResilienceFilters
 import rego4k.budgets.Budget
 import rego4k.caches.RegoCache
 import rego4k.debugger.signals.EditorLimits
+import rego4k.demo.filters.ClientAddress
+import rego4k.demo.filters.ClientRateLimit
 import rego4k.server.filters.RequestSizeLimit
+import java.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -31,6 +40,28 @@ object DemoLimits {
     /** The most files of the debugger, and the most characters in one file, the input or the query. */
     val EDITOR = EditorLimits(files = 100, fileSize = 64 * 1024)
 
-    /** The filter of the limits of each request: [RequestSizeLimit] gives 413 above [MAX_BODY]. */
-    fun filter(): Filter = RequestSizeLimit(MAX_BODY)
+    /** The requests of one client in each [PERIOD]. */
+    const val REQUESTS = 300
+
+    /** The period of the limit of the requests of each client. */
+    val PERIOD: Duration = Duration.ofSeconds(10)
+
+    /** The most requests that the demo handles at the same time. */
+    const val CONCURRENT = 4
+
+    /** The time that a request waits for a place, if [CONCURRENT] requests run. */
+    val WAIT: Duration = Duration.ofSeconds(2)
+
+    /**
+     * The filters of the limits of each request, in this order:
+     * 1. [ClientRateLimit] for each address that [clients] gives: 429 above [REQUESTS] in [PERIOD].
+     * 2. [RequestSizeLimit]: 413 above [MAX_BODY].
+     * 3. http4k's `ResilienceFilters.Bulkheading`: at most [CONCURRENT] requests at the same time. A request that waits
+     *    more than [WAIT] gets 503 with `Retry-After`.
+     */
+    fun filter(clients: ClientAddress): Filter = ClientRateLimit(clients, REQUESTS, PERIOD)
+        .then(RequestSizeLimit(MAX_BODY))
+        .then(ResilienceFilters.Bulkheading(Bulkhead.of("demo", BulkheadConfig.custom().maxConcurrentCalls(CONCURRENT).maxWaitDuration(WAIT).build())) {
+            Response(SERVICE_UNAVAILABLE).header("Retry-After", "1").body("The demo is busy. Try again in 1 s.")
+        })
 }

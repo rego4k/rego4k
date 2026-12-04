@@ -1,18 +1,52 @@
 package rego4k.demo.limits
 
+import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
+import org.http4k.core.RequestSource
+import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.REQUEST_ENTITY_TOO_LARGE
+import org.http4k.core.Status.Companion.SERVICE_UNAVAILABLE
+import org.http4k.core.then
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.demo.Demo
+import rego4k.demo.filters.ClientAddress
 import java.net.URI
 import java.net.URLEncoder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class DemoLimitsTest {
+    @Test
+    fun `the demo handles at most a few requests at the same time, and a request that waits too long gets 503`() {
+        val inside = CountDownLatch(DemoLimits.CONCURRENT)
+        val release = CountDownLatch(1)
+        val handler = DemoLimits.filter(ClientAddress.SOCKET).then { _: Request ->
+            inside.countDown()
+            release.await()
+            Response(OK)
+        }
+        val threads = Executors.newVirtualThreadPerTaskExecutor()
+        try {
+            val running = (1..DemoLimits.CONCURRENT).map { i -> threads.submit<Response> { handler(Request(GET, "/").source(RequestSource("10.0.0.$i"))) } }
+            assertTrue(inside.await(10, TimeUnit.SECONDS))
+            val busy = handler(Request(GET, "/").source(RequestSource("10.0.1.1")))
+            assertEquals(SERVICE_UNAVAILABLE, busy.status)
+            assertEquals("1", busy.header("Retry-After"))
+            release.countDown()
+            assertTrue(running.all { it.get(10, TimeUnit.SECONDS).status == OK })
+        } finally {
+            release.countDown()
+            threads.shutdown()
+        }
+    }
+
     @Test
     fun `the demo rejects a body above the limit with 413`() {
         val body = "{\"input\": \"" + "x".repeat(DemoLimits.MAX_BODY) + "\"}"

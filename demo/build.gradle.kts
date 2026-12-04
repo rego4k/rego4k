@@ -149,6 +149,7 @@ dependencies {
     implementation(project(":builtins-re2"))
     implementation(project(":builtins-http4k-send"))
     implementation(libs.http4k.web.datastar)
+    implementation(libs.http4k.ops.resilience4j)
     implementation(libs.kotlinx.html)
 
     testImplementation(libs.http4k.testing.webdriver.datastar)

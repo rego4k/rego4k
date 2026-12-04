@@ -17,6 +17,7 @@ import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.directories.DemoDirectory
 import rego4k.budgets.Budget
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.filters.ClientAddress
 import rego4k.demo.limits.DemoLimits
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.DOCS_FRAME
@@ -57,7 +58,7 @@ import rego4k.signing.verifier.Principal
 class Demo(
     directory: DemoDirectory = DemoBundles.BUILT_IN,
     budget: Budget = DemoLimits.BUDGET,
-    limits: Filter = DemoLimits.filter(),
+    limits: Filter = DemoLimits.filter(ClientAddress.SOCKET),
 ) : HttpHandler {
     private val bundles = DemoBundles.hosted(directory, budget)
 

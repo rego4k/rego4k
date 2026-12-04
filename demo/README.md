@@ -214,6 +214,19 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
 - **A limit of the size of a request:** `RequestSizeLimit` of `rego4k-server-core` gives 413 for a body of more than
   256 KiB. It reads at most the limit, also from a request without a `Content-Length`. http4k 6.61 has no filter for
   the size of a request, and its `SizeLimitedInputStream` is internal.
+- **A limit of the requests of each client:** 300 requests in each 10 s (`ClientRateLimit`). Above it, a client gets
+  429 with `Retry-After`. A page loads about 10 files, and each step of the debugger is a request, so the limit
+  is high. Each client has a `RateLimiter` of resilience4j, and http4k's `ResilienceFilters.RateLimit`
+  (`http4k-ops-resilience4j`) applies it. The demo keeps the limiters of at most 10000 clients in memory, and forgets
+  the client with the earliest request. The server keeps no other state. A limiter in memory is correct for one
+  dyno: with two dynos, each gives a client the full limit.
+- **The address of a client:** behind the router of Heroku (`DYNO` is set), the address is the last address of
+  `X-Forwarded-For`. The router adds the address that connected to it at the end, after any value that the client
+  sent. Thus a client cannot choose its address. Without Heroku, the address is the address of the connection
+  (`ClientAddress`).
+- **A limit of the requests at the same time:** http4k's `ResilienceFilters.Bulkheading` with a `Bulkhead` of
+  resilience4j lets 4 requests run at the same time. A request waits at most 2 s for a place, and then gets 503 with
+  `Retry-After`. 4 evaluations of 100000 steps use much less than the heap.
 - **Limits of the editors:** the debugger takes at most 100 files, and 64 KiB in one file, the input or the query
   (`EditorLimits`). Above them, the page tells why, and the debugger does nothing.
 
