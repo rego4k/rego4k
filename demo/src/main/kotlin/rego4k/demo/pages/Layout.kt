@@ -35,12 +35,13 @@ import rego4k.server.docs.pages.DocsFrame
  * navigation, and the [content]. The page has the Datastar client
  * and the colours of the editors of the debugger, and the styles of its sources (`sourceStyles`): the colours, the
  * coloured text, the explorer, the code view, the editors and the IDE layout. A page of text has the class `page`. A
- * page that fills the window, as the debugger, has the class `window` (see `demo.css`).
+ * page that fills the window, as the debugger, has the class `window` (see `demo.css`). If [indexed] is false, the page
+ * asks the search engines not to index it (see `Robots`).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun document(title: String, classes: String, docs: List<DocsLink>, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+internal fun document(title: String, classes: String, docs: List<DocsLink>, indexed: Boolean = true, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
     lang = "en"
-    demoHead(title) {
+    demoHead(title, indexed) {
         sourceStyles()
         script(type = "module", src = "/debugger/datastar.js") {}
         script(type = "module", src = "/debugger/colours.js") {}
@@ -54,11 +55,12 @@ internal fun document(title: String, classes: String, docs: List<DocsLink>, cont
 
 /**
  * The frame of the pages of the components, for example the debugger: the navigation of the demo above the page, and the
- * links to the docs of the page, by its title.
+ * links to the docs of the page, by its title. The state of these pages is in their URLs and their signals, so the
+ * search engines must not index them.
  */
 val PAGE_FRAME = PageFrame { page ->
     lang = "en"
-    demoHead(page.title) { page.head(this) }
+    demoHead(page.title, indexed = false) { page.head(this) }
     body(classes = "window") {
         navigation()
         docsLinks(
@@ -75,7 +77,7 @@ val PAGE_FRAME = PageFrame { page ->
 /** The frame of the page of the OpenAPI descriptions: the navigation of the demo above the descriptions. */
 val DOCS_FRAME = DocsFrame { docs ->
     lang = "en"
-    demoHead("OpenAPI") { docs.head(this) }
+    demoHead("OpenAPI", indexed = true) { docs.head(this) }
     body {
         navigation()
         docsLinks(listOf(DocsLinks.OPENAPI))
@@ -103,11 +105,12 @@ internal fun FlowContent.docsLink(link: DocsLink) {
  * The `head` of each page: the character set, the [title], the favicon, the fonts and the tokens of the design system
  * of rego4k.dev, then the scripts and the styles of the [page], and last the styles of the demo. Thus a rule of
  * `demo.css` wins over a rule of the page with the same specificity. The demo serves the files of the design system at
- * `/design-system/` (see `DemoFiles`).
+ * `/design-system/` (see `DemoFiles`). If the page is not [indexed], it has `<meta name="robots" content="noindex">`.
  */
-private fun HTML.demoHead(title: String, page: HEAD.() -> Unit) = head {
+private fun HTML.demoHead(title: String, indexed: Boolean, page: HEAD.() -> Unit) = head {
     meta(charset = "utf-8")
     meta(name = "viewport", content = "width=device-width, initial-scale=1")
+    if (!indexed) meta(name = "robots", content = "noindex")
     title("$title - rego4k demo")
     link(rel = "icon", type = "image/svg+xml", href = "/design-system/assets/favicon.svg")
     link(rel = "preconnect", href = "https://api.fontshare.com")

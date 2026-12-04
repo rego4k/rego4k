@@ -14,6 +14,7 @@ import org.http4k.routing.static
 import rego4k.demo.bundles.DemoBundles
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.demo.catalogs.DemoCatalog
+import rego4k.demo.crawlers.Robots
 import rego4k.demo.directories.DemoDirectory
 import rego4k.budgets.Budget
 import rego4k.demo.files.DemoFiles
@@ -36,6 +37,7 @@ import rego4k.signing.verifier.Principal
 /**
  * The demo: the decision server with all its modules and the bundles of the [directory], and the pages of the policies.
  * By default, the directory is the built-in bundles of [DemoBundles], which are read-only.
+ * - `GET /robots.txt` keeps the crawlers from the pages with state and from the REST API (see [Robots]).
  * - `GET /` lists the policies, and `GET /policies/{name}` shows a policy with its examples (see [PolicyPages]).
  * - `/debugger/` is the debugger, with the bundles as its catalog ([DemoCatalog]) and the navigation of the demo around
  *   it. The debugger changes, adds, renames and deletes files on the page. If the directory is writable, the debugger
@@ -81,6 +83,7 @@ class Demo(
     private val routes = limits.then(
         routes(
             PolicyPages(directory, catalog, bundles, server).routes,
+            Robots.route,
             "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
             orElse bind server,
         ),

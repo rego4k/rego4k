@@ -229,6 +229,9 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
   `Retry-After`. 4 evaluations of 100000 steps use much less than the heap.
 - **No output in the log:** the output of `print` of a policy does not go to the log of the server. The debugger
   shows it below the status line. OPA's API of the decision server drops it, because its responses have no place for it.
+- **Crawlers:** `GET /robots.txt` disallows the debugger, tree shaking, the pages of the decisions and the REST API
+  (`Robots`). Each visit there evaluates a policy and gives a page that nobody needs in a search. These pages also have
+  `<meta name="robots" content="noindex">`. The list of the policies and the page of each policy stay open.
 - **Limits of the editors:** the debugger takes at most 100 files, and 64 KiB in one file, the input or the query
   (`EditorLimits`). Above them, the page tells why, and the debugger does nothing.
 
