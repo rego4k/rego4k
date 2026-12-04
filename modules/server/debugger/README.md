@@ -261,6 +261,8 @@ replay ends the replay. The tools by default are `OPA_TOOLS` (package `rego4k.de
 - **Test** runs the tests of the modules, as `opa test` does (`TestRunner` of `rego4k-testing-core`), with the data
   files as the data. Each test shows its outcome (`PASS`, `FAIL`, `ERROR` or `SKIPPED`), its name, its file and line,
   and its error or the output of `print`.
+- **Parse** shows the AST of the module in the editor as OPA's AST JSON, as `opa parse --format json` writes it
+  (`AstJson` and `AstJsonText` of core). For a data file, it tells to open a module.
 
 A tool is a `DebuggerTool`: a name, a label, a title and a function from the `Rego` and the signals to the new signals
 and a `ToolOutput`. `Debugger(rego, tools = ...)` and `DebuggerModule.module(..., tools = ...)` take the list, so a

@@ -73,7 +73,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   ├── sources             The places in the source text: `Location`, `Span` and `Comment`
 │   ├── traversals          The walks of the AST: nodes, vars, scopes, equality and the order of terms
 │   └── encodings           `AstJson`: a module or a node as OPA's AST JSON
-├── encodings               `JsonReader` and `JsonWriter`, with the results of Go's `encoding/json`
+├── encodings               `JsonReader` and `JsonWriter`, with the results of Go's `encoding/json`, and `AstJsonText` of `opa parse`
 ├── values                  The Rego values: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`, and `Value.of` of Kotlin data
 ├── optins                  `@Rego4kVolatile`: a declaration that can change in any release needs an opt-in
 └── trampolines             `Trampoline`: it moves a deep recursion from the stack of the JVM to the heap

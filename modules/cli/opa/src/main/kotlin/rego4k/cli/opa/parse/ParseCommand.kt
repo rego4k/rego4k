@@ -2,6 +2,7 @@ package rego4k.cli.opa.parse
 
 import rego4k.RegoFile
 import rego4k.RegoFileName
+import rego4k.encodings.AstJsonText
 import rego4k.cli.Command
 import rego4k.cli.Console
 import rego4k.cli.flags.CommandLine

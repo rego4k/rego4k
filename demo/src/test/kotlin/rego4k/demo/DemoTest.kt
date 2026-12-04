@@ -122,6 +122,15 @@ class DemoTest {
         assertEquals(setOf("PASS"), driver.findElements(By.cssSelector("#tests .outcome")).map { it.text }.toSet())
     }
 
+    @Test
+    fun `Parse in the debugger shows the AST of the module in the editor`() {
+        driver.get("/policies/kubernetes")
+        driver.findElement(By.id("open-debugger")).click()
+        driver.findElement(By.id("tool-parse")).click()
+        assertEquals("Parse The AST of admission.rego, as opa parse --format json writes it.", text("tool-summary"))
+        assertTrue(text("tool-text").contains("\"package\": {")) { text("tool-text") }
+    }
+
     /** The texts of the elements that match the CSS [selector] and that show. */
     private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
 

@@ -1,6 +1,5 @@
-package rego4k.cli.opa.parse
+package rego4k.encodings
 
-import rego4k.encodings.JsonWriter
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str

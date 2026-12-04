@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.Rego
+import rego4k.ast.encodings.AstJson
+import rego4k.encodings.AstJsonText
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.POLICY
@@ -61,6 +63,29 @@ class ToolsTest {
         replace("editor", "package app\n\nallow if undefined_function(1)\n")
         page.click("tool-test")
         assertTrue(page.text("tool-text").contains("undefined function undefined_function")) { page.text("tool-text") }
+    }
+
+    @Test
+    fun `Parse shows the AST of the module in the editor, as opa parse --format json writes it`() {
+        page.click("tool-parse")
+        assertEquals("Parse The AST of policy.rego, as opa parse --format json writes it.", page.text("tool-summary"))
+        val module = rego.parser.parseModule(page.text("editor"), "policy.rego")
+        assertEquals(AstJsonText.indented(AstJson(notNodes = false).module(module)).trimEnd(), page.text("tool-text").trimEnd())
+        assertTrue(page.texts("#tool-text .tok-string").contains("\"package\""))
+    }
+
+    @Test
+    fun `Parse of a data file, of an empty module and of a module that does not parse tells why it shows no AST`() {
+        page.focus("data.json")
+        page.click("tool-parse")
+        assertEquals("Parse Open a Rego module in the editor to see its AST.", page.text("tool-summary"))
+        page.focus("policy.rego")
+        replace("editor", "")
+        page.click("tool-parse")
+        assertEquals("Parse policy.rego does not parse.", page.text("tool-summary"))
+        replace("editor", "package app\n\nallow if {")
+        page.click("tool-parse")
+        assertTrue(page.text("tool-text").contains("rego_parse_error")) { page.text("tool-text") }
     }
 
     @Test
