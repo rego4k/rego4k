@@ -19,6 +19,7 @@ import rego4k.debugger.models.EditorText
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.optins.Rego4kVolatile
+import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
 import java.time.Duration
@@ -57,6 +58,17 @@ internal class Decisions(private val server: HttpHandler) {
                 val shown = if (response.status == OK && payload != null) JsonReader.parse(String(Base64.getDecoder().decode(payload))) else body
                 return JsonWriter.pretty(shown, "", "  ")
             }
+
+        /**
+         * The errors of Rego in an error response: the code and the message of each item of `errors`, for example
+         * `eval_cancel_error: caller cancelled query execution: ...` if the evaluation used more than its budget.
+         */
+        val errors: List<String>
+            get() {
+                if (response.status == OK) return emptyList()
+                val items = ((JsonReader.parse(response.bodyString()) as? Obj)?.get("errors") as? Arr)?.items.orEmpty()
+                return items.mapNotNull { item -> (item as? Obj)?.let { "${(it["code"] as? Str)?.value}: ${(it["message"] as? Str)?.value}" } }
+            }
     }
 }
 
@@ -83,6 +95,7 @@ internal fun FlowContent.decision(input: EditorText, calls: List<Decisions.Call>
                 +" "
                 span("time") { +"${call.time.toMillis()} ms" }
             }
+            for (error in call.errors) p("text-error") { +error }
             pre {
                 id = call.id
                 spans(jsonSpans(call.text))

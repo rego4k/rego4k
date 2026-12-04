@@ -3,11 +3,12 @@ package rego4k.demo.bundles
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
-import rego4k.caches.RegoCache
+import rego4k.budgets.Budget
 import rego4k.demo.directories.BundleDirectory
 import rego4k.demo.directories.DemoDirectory
 import rego4k.demo.directories.DirectoryException
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.limits.DemoLimits
 import rego4k.errors.RegoException
 import rego4k.httpsend.httpSend
 import rego4k.server.bundles.HostedBundles
@@ -32,12 +33,13 @@ object DemoBundles {
 
     /**
      * The bundles of the [directory], with OPA's builtins and an `http.send` that sends each request to the
-     * [StaffDirectory]. One `Rego` with a `RegoCache` compiles the bundles and the modules of the debugger. The bundle
+     * [StaffDirectory]. One `Rego` with a `RegoCache` compiles the bundles and the modules of the debugger. Each
+     * evaluation has the [budget], and the cache keeps at most [DemoLimits.cache] policies. The bundle
      * `default` is the default bundle. If the directory has no bundle `default`, the default bundle is empty. If a
      * bundle cannot be read or compiled, this function throws a [DirectoryException] that names its directory.
      */
-    fun hosted(directory: DemoDirectory): HostedBundles {
-        val rego = Rego(Builtins.stdlib(Re2Engine) + Builtins.httpSend(StaffDirectory), cache = RegoCache())
+    fun hosted(directory: DemoDirectory, budget: Budget): HostedBundles {
+        val rego = Rego(Builtins.stdlib(Re2Engine) + Builtins.httpSend(StaffDirectory), cache = DemoLimits.cache(), budget = budget)
         val all = directory.bundles()
         val (defaults, others) = all.partition { BundleName(it.name) == HostedBundles.DEFAULT }
         val hosted = named(defaults) { HostedBundles(rego, { directory.bundle(HostedBundles.DEFAULT.value)?.bundle() ?: Bundle() }) }

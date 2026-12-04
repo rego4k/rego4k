@@ -14,7 +14,9 @@ import rego4k.demo.bundles.DemoBundles
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.directories.DemoDirectory
+import rego4k.budgets.Budget
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.limits.DemoLimits
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
@@ -45,11 +47,13 @@ import rego4k.signing.verifier.Principal
  *   and `POST /bundles/kubernetes/v1/data/kubernetes/admission/review`, the signed decisions below
  *   `/v1/signed/data`, the dry run of tree shaking at `/v1/shaking`, and `GET /openapi.json`.
  *
+ * Each evaluation has the [budget] (see [DemoLimits]): the debugger, the decisions, the signed decisions and the REST API.
+ *
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier`, in `keys/`: it is not a secret.
  */
-class Demo(directory: DemoDirectory = DemoBundles.BUILT_IN) : HttpHandler {
-    private val bundles = DemoBundles.hosted(directory)
+class Demo(directory: DemoDirectory = DemoBundles.BUILT_IN, budget: Budget = DemoLimits.BUDGET) : HttpHandler {
+    private val bundles = DemoBundles.hosted(directory, budget)
 
     /** The catalog of the pages and the debugger. It writes the files of the [directory] and reloads its bundles. */
     val catalog = DemoCatalog(directory, bundles)

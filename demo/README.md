@@ -198,6 +198,20 @@ These are the rules:
   deployed demo on Heroku runs so. The debugger can still change, add, rename and delete files, but only on the page:
   it has no **Save**.
 
+## Limits
+
+The demo on https://demo.rego4k.dev is on the internet, on one basic dyno of Heroku: 512 MB, and a heap of 300 MB.
+Anybody can send a policy, a query and an input to it. Heavy traffic is acceptable, but one request must not stop the
+demo. `DemoLimits` (`limits/`) holds the numbers.
+
+- **A budget for each evaluation:** 2 s and 100000 steps (see "The budget of an evaluation" in the README of
+  [core](../modules/core/README.md)). The debugger, the decisions, the signed decisions and the REST API have it. On
+  2026-12-04, the decision of each example of the built-in bundles used at most 354 steps and 1 ms. A step makes at
+  most a few values, so the steps also limit the memory of one evaluation. If an evaluation uses more, the page shows
+  the error `eval_cancel_error`, and the REST API gives it in `errors`.
+- **A cache with a limit:** the debugger compiles the modules of each page. The cache of compiled policies keeps at
+  most 200 policies and 32 MiB.
+
 ## The built-in bundles
 
 The built-in bundles are in [`src/main/kotlin/rego4k/demo/bundles`](src/main/kotlin/rego4k/demo/bundles), in the
