@@ -170,7 +170,7 @@ To see the results, do these steps:
    - `fuzz-nightly`: the report of the long fuzz run, with one YAML file for each group of differences.
    - `mutation-report`: the report of PIT. Open `index.html`.
    - `conformance-report`: the result of each conformance case. The `check` job keeps it only if it fails.
-   - `opa-latest`: the summary and the reports of the checks against the latest release of OPA.
+   - `opa-latest`: the page and the reports of the checks against the latest release of OPA.
 
 ### The latest release of OPA
 
@@ -190,12 +190,24 @@ runs each day at 04:00 UTC, and when you start it. It does not change the pinned
       the pinned version. A known difference does not fail it. A new difference, a changed difference and a
       difference that is gone fail it.
    4. `fuzz`: `fuzzNightly`, with the date as the seed. A difference does not fail it.
-   5. `report`: [.github/scripts/opa-latest-report.py](.github/scripts/opa-latest-report.py) writes the job summary.
-      The summary lists the failed conformance cases (new, changed and unchanged cases), the other failed tests, the
-      output of the fuzz gate and the groups of the fuzz run. The step fails if one of the steps 2 to 4 failed.
+   5. `report`: [verification/opa-latest/report.py](verification/opa-latest/report.py) finds each difference of the
+      release from the pinned version. Each difference has a stable key, for example `builtin:<name>` for a new
+      builtin, `conformance:<file>#<note>` for a failed conformance case, `test:<class>#<test>` for another failed test
+      and `fuzz-gate:<case>` for a new, changed or gone difference of the fuzz gate. The script writes the line of the
+      release in [verification/opa-latest/tested-versions.tsv](verification/opa-latest/tested-versions.tsv), and the page
+      [The latest release of OPA](/opa-latest/). The page gives each difference with its detail and the command that
+      shows it. The page is also the job summary.
+   6. `commit`: if the record or the page changed, the step commits them to `main` as `github-actions[bot]`. Then it
+      starts the workflow `site`, which publishes the page. The comment of the step tells why this cannot make a loop.
+   7. `verdict`: the job fails if a difference is not in
+      [verification/opa-latest/documented-differences.tsv](verification/opa-latest/documented-differences.tsv), or if
+      a key of that file does not occur.
 
-Thus the workflow fails each day until somebody updates rego4k to the new release. The artifact `opa-latest` holds
-the summary, the conformance report, the JUnit results, the output of the fuzz gate and the report of the fuzz run.
+Thus the workflow fails each day until each difference of the release is fixed or documented. A documented difference
+has a line `<key><tab><reason>`. A documented difference that does not occur also fails the workflow, so that the
+list stays correct. To fix the differences, give [the page](/opa-latest/) to a coding agent. See
+[verification/opa-latest/README.md](verification/opa-latest/README.md). The artifact `opa-latest` holds the page, the
+conformance report, the JUnit results, the output of the fuzz gate and the report of the fuzz run.
 
 To run the same checks locally against a release, do these steps:
 1. Download the binary of the release into a directory of your own, and examine its checksum.
@@ -216,4 +228,6 @@ When the workflow `opa-latest` fails for a new release, do these steps:
 6. Run `./gradlew benchGate`. A new release of OPA can be faster or slower.
 7. Change the version in the text of `README.md`, the pages and the home page of `site`, and `HANDOFF.md`, for
    example "2538 cases (OPA v1.23.0)".
-8. Add a note about the update to the status in `HANDOFF.md`: the version, and what changed for rego4k.
+8. Remove the lines of [verification/opa-latest/documented-differences.tsv](verification/opa-latest/documented-differences.tsv).
+   Each key there compares a release with the old pinned version. The record of the tested versions stays.
+9. Add a note about the update to the status in `HANDOFF.md`: the version, and what changed for rego4k.

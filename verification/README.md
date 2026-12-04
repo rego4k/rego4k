@@ -12,3 +12,5 @@ binary as the oracle. See [Testing and verification](https://rego4k.dev/verifica
 - [`soak`](soak/README.md): the long run of fuzzing and mutation testing on one machine (`./gradlew soak -Phours=48`),
   with a report of new differences and surviving mutants. It continues after a stop.
 - [`unused-code`](unused-code/README.md): the check that fails the build if a declaration has no use.
+- [`opa-latest`](opa-latest/README.md): the report of the checks against the latest release of OPA, the record of the
+  tested versions and the documented differences. It is not a Gradle module.

@@ -770,8 +770,10 @@ The modules are:
   - `workflows/build.yml`: for each push and pull request, the jobs `check`, `fuzz-gate` and `benchmark` (`benchGate`).
   - `workflows/nightly.yml`: each night, `benchNightly`, `fuzzNightly` and `pitest`.
   - `workflows/opa-latest.yml`: each day, the tests, the fuzz gate and `fuzzNightly` against the latest release of
-    OPA, if it is not the pinned version. `scripts/opa-latest-report.py` writes the job summary. See "The latest
-    release of OPA" and "Update the pinned version of OPA" in `site/content/pages/verification.md`.
+    OPA, if it is not the pinned version. `verification/opa-latest/report.py` writes the record of the tested
+    versions and the page `site/content/pages/opa-latest.md`, and the job commits them to `main`. The job fails until
+    each difference is fixed or documented. See `verification/opa-latest/README.md`, and "The latest release of OPA"
+    and "Update the pinned version of OPA" in `site/content/pages/verification.md`.
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
     Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
     the job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.

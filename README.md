@@ -211,6 +211,13 @@ slower than native OPA. The modules are in
 [`verification`](verification/README.md). [Testing and verification](https://rego4k.dev/verification/) describes each
 layer, when it runs, the GitHub Actions build, and how to update the pinned version of OPA.
 
+Each day, the workflow `opa-latest` tests rego4k against the latest release of OPA, if it is not the pinned version.
+It records each tested version, and writes each difference from the pinned version, with a command that shows it, to
+[`site/content/pages/opa-latest.md`](site/content/pages/opa-latest.md) ([on the site](https://rego4k.dev/opa-latest/)).
+Give that page to a coding agent to fix the differences. The workflow fails until each difference is fixed or
+documented in [`verification/opa-latest/documented-differences.tsv`](verification/opa-latest/documented-differences.tsv).
+See [`verification/opa-latest`](verification/opa-latest/README.md).
+
 ## Reference
 
 The website has the reference. Its Markdown is in [`site/content/pages`](site/content/pages). Change a page in the same commit as the
