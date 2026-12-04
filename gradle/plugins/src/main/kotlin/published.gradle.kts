@@ -53,6 +53,15 @@ pluginManager.withPlugin("java-platform") {
     publication.configure { from(components["javaPlatform"]) }
 }
 
+// The archives are reproducible: two builds of the same commit write the same bytes, in any directory and on any
+// machine. Thus anybody can build a release again and compare each jar with the jar on Maven Central (the workflow
+// `reproduce`). An entry of an archive gets a fixed time and fixed permissions, and the entries have a fixed order.
+// Gradle 9 does this by default. These lines make the requirement visible in the build.
+tasks.withType<AbstractArchiveTask>().configureEach {
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
 // The build signs the publications only if it has a key, for example from the environment variable
 // `ORG_GRADLE_PROJECT_signingInMemoryKey` of a CI job. Without a key, a build needs no key.
 val signingKey = providers.gradleProperty("signingInMemoryKey")
