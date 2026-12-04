@@ -1779,19 +1779,25 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
 10. **Lazy input and data, with a record of the reads.** The specification is "Lazy input and data, with a record of
     the reads" in `site/content/pages/project.md`. A spike on 2026-12-04 tested it. Its patch is
     `/workspace/.scratch/lazy-input-spike.patch` (a lazy `Obj`, a resolver, a record, and the tests `LazySpikeTest`,
-    `LazyDebugTest` and `LazyCostTest`). The patch does not pass `check`: it has no KDoc for the owner's API, and the
-    names are the names of the spike. The owner must answer the open questions of the specification first. Do the
-    work in these steps, and commit after each step:
-    1. Move `CanonicalJson` from `rego4k-signing-utils` to `rego4k.encodings` in core.
-    2. Add `deferred` to `Value` as a field, and compute it in the loop of the hash of `Obj`, `Arr` and `SetV`. Make
+    `LazyDebugTest` and `LazyCostTest`). The patch does not pass `check`: it has no KDoc, and the names are the names
+    of the spike. Its record holds hashes, but the specification says that a read holds its value. The owner answered
+    the questions on 2026-12-04, except the reproduction of a decision from a partial input. Do the work in these
+    steps, and commit after each step:
+    1. Add `deferred` to `Value` as a field, and compute it in the loop of the hash of `Obj`, `Arr` and `SetV`. Make
        `Obj` open. Run `benchGate` before and after, and compare the ratios.
-    3. Add the package `rego4k.sources`: `Source`, `Node`, `Read`, `Aspect`, `ReadRecorder`, `ReadRecord` and the lazy
-       `Obj` and `Arr`. Add the identity key of a lazy arg to the cache of functions.
+    2. Add the package `rego4k.sources`: `Source`, `Node`, `Read` (with the value of the read), `Aspect`,
+       `ReadRecorder`, `ReadRecord` and the lazy `Obj` and `Arr`. Add the identity key of a lazy arg to the cache of
+       functions.
+    3. Add `ErrorHandling` and `HandledSource`, with `FAIL`, `default`, `ABSENT`, `fallback` and `byPath`, and the error
+       code `source_error`.
     4. Add a lazy mode to `OpaConformanceTest`, with the check of the spike: an input and data that keep only the parts
        that the record names give the same outcome. Add a test that calls each public member of `Obj` on a lazy object.
-    5. Add `evalRecorded` to `Prepared`, and close the record after the output.
+    5. Add `evalRecorded` to `Prepared`, with the mounts in `data`. Close the record after the output. Make `prepare`
+       fail for a mount with a rule or base data at its path or below it.
     6. Add the builders: `ObjectSource` for Kotlin objects, `Sources.obj` for raw values, and `JsonSources` in
-       `rego4k-http4k-json` for any http4k `Json<NODE>`.
-    7. Add `DirtyCheck` with the two phases, and tests with a source that changes.
-    8. Add `reads` to a signed decision (`decision/v2`), with the verifier and `reproduce-decision` for a partial input.
+       `rego4k-http4k-json` for any http4k `Json<NODE>` and for a Kondor converter. The laziness stops at one path of
+       the builder.
+    7. Add `DirtyCheck` with the two phases, `ReadRecord.digests`, and tests with a source that changes.
+    8. Change the signed decision to `decision/v2`, and remove `v1`: `reads`, the option `digests` or `values` of the
+       signer, and the subject `reads` for a lazy input. Change the verifier and its README.
     9. Add the highlight of the reads to the debugger and the demo, with a test in `DatastarWebDriver`.

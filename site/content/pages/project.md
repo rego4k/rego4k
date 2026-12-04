@@ -277,9 +277,13 @@ the cache entry. A call with an equal plain value does not, and the evaluator ev
   object reads each child with a new call of the source.
 - **Lazy value.** An `Obj` or an `Arr` over a source. It keeps each node that it read. Thus one evaluation sees one
   snapshot of the source, even if the source changes during the evaluation.
-- **Read.** One entry of the record: the root (`input` or `data`), the path, the aspect, and a hash.
+- **Read.** One entry of the record: the root (`input` or `data`), the path, the aspect, and the value that the read
+  gave.
 - **Aspect.** The part of a node that the evaluation read: `absent`, `type`, `size`, `keys` or `value`.
-- **Record of the reads.** All the reads of one evaluation. A **recorder** collects them.
+- **Record of the reads.** All the reads of one evaluation. A **recorder** collects them. The record is an object in the
+  code. The application decides what to do with it: keep it, log it, hash it or sign it.
+- **Mount.** A source at a path of `data`, for example `data.external.users`.
+- **Error handling.** A decorator of a source that gives a node when the source fails.
 
 ### The API
 
@@ -310,8 +314,11 @@ fun interface ReadRecorder {
     fun read(read: Read)
 }
 
-/** A read: the root (`input` or `data`), the path, the aspect, and the SHA-256 of what the read gave. */
-data class Read(val root: String, val path: List<Value>, val aspect: Aspect, val sha256: String?)
+/**
+ * A read: the root (`input` or `data`), the path, the aspect, and the [value] that the read gave (see "The record").
+ * [recovered] is true if an error handling of the source gave the node (see "Errors of a source").
+ */
+data class Read(val root: String, val path: List<Value>, val aspect: Aspect, val value: Value?, val recovered: Boolean)
 
 /** The reads of one evaluation. It is the default recorder. */
 class ReadRecord : ReadRecorder {
@@ -328,8 +335,45 @@ Absence, null and errors:
 
 - **Absence** is a `null` node. The record keeps an `absent` read, because `not input.token` depends on it.
 - **JSON `null`** is a complete node with the value `Null`.
-- **An error** of a source stops the query with an error. It is never undefined, even without strict errors. If a read
-  error made a ref undefined, `not input.blocked` would allow a request when the source fails.
+- **An error** of a source stops the query with the error code `source_error`. It is never undefined, even without
+  strict errors. If a read error made a ref undefined, `not input.blocked` would allow a request when the source fails.
+  An application that wants another behaviour says so with an error handling (see below).
+
+**Errors of a source.** An error handling is a decorator of a `Source`, as rule 7 of `AGENTS.md` asks. It gets each
+error of the source, and gives a node, or throws the error again:
+
+```text
+/** Gives the node at [path] when the source fails with [error], or throws [error] again. */
+fun interface ErrorHandling {
+    fun node(path: List<Value>, error: SourceException): Node?
+
+    companion object {
+        /** Throws the error again. The query stops with `source_error`. It is the default. */
+        val FAIL: ErrorHandling
+        /** The node of [value]. */
+        fun default(value: Value): ErrorHandling
+        /** No node: the path is absent. */
+        val ABSENT: ErrorHandling
+        /** The node of [fallback] at the same path. An error of [fallback] stops the query. */
+        fun fallback(fallback: Source): ErrorHandling
+        /** The handling of the longest path of [paths] that starts [path], or [otherwise]. */
+        fun byPath(paths: Map<List<Value>, ErrorHandling>, otherwise: ErrorHandling = FAIL): ErrorHandling
+    }
+}
+
+/** The source [source], with [handling] for its errors. */
+class HandledSource(val source: Source, val handling: ErrorHandling) : Source
+
+/** Sugar: the source with [handling] for its errors. */
+fun Source.onError(handling: ErrorHandling): Source = HandledSource(this, handling)
+
+val users = directory.onError(ErrorHandling.byPath(mapOf(listOf(Str("manager")) to ErrorHandling.ABSENT)))
+```
+
+- The handling is a part of the source, so it can be different for each source and for each path.
+- A read that a handling gave goes into the record with `recovered = true`. Thus an audit shows that a decision used a
+  default value.
+- The lazy value keeps the node that the handling gave, as it keeps each other node.
 
 **Blocking.** A call of a source can block. The evaluator runs on its own trampoline, not on a coroutine dispatcher, so
 a source cannot suspend. On JDK 21, an application can evaluate on a virtual thread, and then a blocked read is cheap.
@@ -347,15 +391,27 @@ recorded.solutions
 recorded.reads
 ```
 
+**Mounts in `data`.** A source can be at a path of `data`, as a bundle has its roots:
+
+```text
+val recorded = prepared.evalRecorded(input = requestSource, data = baseData, mounts = mapOf(listOf("external", "users") to userDirectory))
+```
+
+- The reads of a mount have the root `data` and the full path, for example `["external", "users", "alice", "roles"]`.
+- A mount must not have a rule at its path or below it, and it must not have base data there. If it has, `prepare`
+  fails. Thus the evaluator never merges a mount with the documents of the rules (see "Data" below).
+- Two mounts must not have paths that start one with the other.
+
 The record **closes after the output**. If the output holds a lazy value, `evalRecorded` reads the output in full
 before it closes the record. The spike found this: in 8 cases of the suite the output was a part of the input, for
 example `x := input`.
 
 ### The builders
 
-The builders are sugar over `Source`. They have two forms. Both forms can be in one document.
+The builders are sugar over `Source`. They have three forms: Kotlin objects, raw values and JSON. All the forms can be
+in one document.
 
-**Kotlin objects, as a Kondor converter.** A property of the builder names a key of the object. The builder calls the
+**Kotlin objects, with a builder in the style of Kondor.** A property of the builder names a key of the object. The builder calls the
 getter only when the policy reads the key:
 
 ```text
@@ -387,47 +443,66 @@ val input = Sources.obj {
 }
 ```
 
-**JSON, with the serializers of the application** (the owner's request). An application often has a JSON serializer
-for its data classes already: http4k `AutoMarshalling` (Jackson, Gson, Moshi), or Kondor. The JSON form uses it, so
-the application does not write a builder for each class:
+**JSON, with the converters of the application.** An application often has a JSON converter for its data classes
+already: http4k `AutoMarshalling` (Jackson, Gson, Moshi), or a Kondor converter. The JSON form uses it, so the
+application does not write a builder for each class:
 
 ```text
 val json = JsonSources(Jackson)              // in rego4k-http4k-json; any http4k Json<NODE>
 val input = Sources.obj {
     "method" to request.method.name
-    "user" lazy json { users.load(id) }      // the serializer runs only if the policy reads input.user
+    "user" lazy json { users.load(id) }      // the converter runs only if the policy reads input.user
+    "order" lazy json(JOrder) { orders.load(orderId) }  // a Kondor converter
 }
 val whole = json.of(order)                   // a lazy value over the JSON tree of one object
 ```
 
-- The fetch is lazy for each key of the builder. The serializer runs only when the policy reads the key.
-- The serializer writes a whole JSON tree for the object of a key. The conversion of that tree to values is lazy. A
-  JSON object is a `Node.Object`, and its children become values only when the policy reads them. Thus the record has
-  the precision of the JSON tree, but the getters of the object all run.
-- A serializer that writes one property at a time, for example a Kondor converter, can be lazy for each property. A
-  later step can add an adapter for Kondor, if Kondor gives its property converters. Jackson can do the same with its
-  bean serializers, but `AutoMarshalling` does not give them.
+- **The boundary of the laziness is one path of the builder.** The builder fetches the object of a path only when the
+  policy reads the path. Then it converts the whole object with the converter of the application.
+- The conversion of the JSON tree to values is lazy. A JSON object is a `Node.Object`, and its children become values
+  only when the policy reads them. Thus the record has the precision of the JSON tree, but each getter of the object
+  runs.
+- To fetch a part of an object only when the policy reads it, give that part its own path in the builder.
 
 The JSON form does not change the base layer: a JSON tree is one more implementation of `Source`.
 
-### The record format
+### The record
 
-A read is the root, the path, the aspect and a hash:
+The record is an object in the code: a list of `Read`. Each read holds the value that it gave, not a hash. The
+application decides what to do with the record, for example to keep it, log it, hash it or sign it. A hash, with a salt
+or without one, is a step of the serialization. The signing module does it (see "Signed decisions"), or the
+application does it.
+
+The value of a read depends on its aspect:
+
+| Aspect | The value |
+|---|---|
+| `value` | the value at the path, for example `Str("alice")`. It is a complete value: a scalar or a complete array. |
+| `keys` | a `SetV` of the keys of the object |
+| `size` | a `Num` with the number of keys or items |
+| `type` | a `Str` with the type name, as `type_name` gives it, for example `"object"` |
+| `absent` | `null` |
+
+A lazy object is never the value of a read. A read of a whole lazy object gives a `keys` read and a read for each
+child.
+
+**The cost in memory.** The record keeps a reference to each value that it holds. It does not copy a value, but it
+keeps the value after the evaluation. Thus the record of a query that reads the whole input holds the whole input. A
+`keys` read holds a set of keys, and the other partial reads hold one small value. An application that keeps many
+records, for example for the dirty check, can keep a digest of each value instead (see "The dirty check").
+
+A serialization of the record to JSON can give the value or its hash. An example with the values:
 
 ```json
 {"reads": [
-  {"root": "input", "path": ["user", "name"], "aspect": "value", "sha256": "2bd8..."},
-  {"root": "input", "path": ["user"], "aspect": "keys", "sha256": "91aa..."},
-  {"root": "input", "path": ["users"], "aspect": "size", "sha256": "e3c4..."},
+  {"root": "input", "path": ["user", "name"], "aspect": "value", "value": "alice"},
+  {"root": "input", "path": ["user"], "aspect": "keys", "value": ["address", "name", "roles"]},
+  {"root": "input", "path": ["users"], "aspect": "size", "value": 1000},
   {"root": "input", "path": ["token"], "aspect": "absent"},
-  {"root": "data", "path": ["roles", "alice"], "aspect": "value", "sha256": "f1e0..."}
+  {"root": "data", "path": ["external", "users", "alice", "roles"], "aspect": "value", "value": ["admin"], "recovered": true}
 ]}
 ```
 
-- The hash is the SHA-256 of the canonical JSON (`CanonicalJson`) of what the read gave: the value for `value`, the
-  sorted keys as an array for `keys`, the number for `size`, and the type name (`"object"`) for `type`. An `absent`
-  read has no hash.
-- `CanonicalJson` is in `rego4k-signing-utils` now. The record needs it in core, so it moves to `rego4k.encodings`.
 - A path is a JSON array of keys, so a key can hold a dot.
 - The compact form removes a read that another read covers: a read below a `value` read, a `type` read at a path that
   has another read, and a `size` read at a path that has a `keys` read.
@@ -449,9 +524,11 @@ A read is the root, the path, the aspect and a hash:
   form keeps them as one read for each leaf. A later step can collapse a whole object into one `value` read.
 - **Comprehensions and sets.** A deferred container does not read its elements to compute a hash. A set sorts its
   elements, so it reads each element until the comparison finds a difference.
-- **Data.** A lazy data document is a lazy value at the root `data`. The evaluator merges the base data with the
-  documents of the rules at a path where both exist, and the merge reads the keys of the base data there. Thus a lazy
-  document is most precise below a path that has no rules, as the roots of a bundle are.
+- **Data.** A mount is a lazy value at a path of `data`. The evaluator merges the base data with the documents of
+  the rules at a path where both exist, and the merge reads the keys of the base data there. A mount has no rule at its
+  path or below it, so the evaluator never merges it, and its record is precise. A ref above a mount, for example
+  `data.external`, gives an object that holds the lazy value of the mount. A whole lazy data document at the root
+  `data` is also possible, but the merge with the rules reads its keys.
 - **The output.** The output can hold a lazy value. The record closes after the output (see "The query API").
 - **A tracer.** The tracer formats values in its events. Thus a traced evaluation reads more than an evaluation without
   a tracer. The record of the debugger comes from an evaluation without a tracer.
@@ -464,16 +541,20 @@ A decision keeps its record. The dirty check has two phases, as alien-signals ha
    path, or if a changed path starts with the path of a read. A change below a `keys` or `size` read counts only if it
    adds or removes a key.
 2. **Pull.** For a decision that is perhaps dirty, the check reads each path of the record again, and compares the
-   hashes. If all the hashes are the same, the decision is clean. If not, the application evaluates it again.
+   value of each read with the value in the record. If all the values are the same, the decision is clean. If not, the
+   application evaluates it again.
 
 ```text
 interface DirtyCheck {
     /** True if [record] has a read that [changed] can affect. It reads nothing. */
     fun affected(record: ReadRecord, changed: List<Pair<String, List<Value>>>): Boolean
-    /** True if a read of [record] gives another hash from [sources] now. */
+    /** True if a read of [record] gives another value from [sources] now. */
     fun dirty(record: ReadRecord, sources: Map<String, Source>): Boolean
 }
 ```
+
+To keep less memory, an application can keep `record.digests(digest)`: the same reads with a digest of each value. The
+pull phase then compares the digests.
 
 The pull phase finds a value that changed and then changed back. Then the decision stays clean, as in alien-signals.
 
@@ -486,26 +567,34 @@ The record does not cover all the facts of a decision. A decision is always dirt
 
 ### Signed decisions
 
-A signed decision (see "A signed decision" in `modules/signing/verifier/README.md`) has the subject `input` with the SHA-256 of the
-canonical JSON of the whole input. A lazy input has no whole value. To compute the hash would read the whole input, and
-then the first goal fails.
+A signed decision (see "A signed decision" in `modules/signing/verifier/README.md`) has the subject `input` with the
+SHA-256 of the canonical JSON of the whole input. A lazy input has no whole value. To compute the hash would read the
+whole input, and then the first goal fails.
 
-The proposal:
+Nothing uses rego4k in production yet, so the format changes with no compatibility. The predicate type becomes
+`https://rego4k.dev/decision/v2`, and `decision/v1` is removed. The signer writes only `v2`, and the verifier reads only
+`v2`. The predicate type keeps a version for the next change.
 
-- With a lazy input, the predicate gets the field `reads`: the compact record, in the format above.
-- The digest of the subject `input` is the SHA-256 of the canonical JSON of the input reads.
-- The digest of `data` is the SHA-256 of the canonical JSON of the data reads, if the data is lazy.
-- The predicate type changes to `https://rego4k.dev/decision/v2`, because the meaning of the digest changes. A
-  verifier of `v1` rejects a `v2` decision. It does not accept a digest with the wrong meaning.
+The changes of the format:
 
-**Reproduce a decision.** A decision with reads can be reproduced from a **partial input**: the parts of the input that
-the record names. The spike showed that each case of the suite gives the same outcome with such an input. The verifier
-checks each hash of the record against the partial input, and then evaluates the policy. For an unread value whose key
-the policy read, the partial input needs a key with a placeholder value.
+- The predicate gets the field `reads`: the compact record. The signer serializes each read with the root, the path and
+  the aspect. `recovered` is in it if it is true.
+- The signer has an option for the values of the reads. With `digests`, the default, each read has the SHA-256 of the
+  canonical JSON (`CanonicalJson`) of its value. With `values`, each read has the value. An `absent` read has neither.
+- The subject has the name `input` and the digest of the whole input when the input is a plain value, for example a
+  signed input. The subject has the name `reads` and the digest of the canonical JSON of the serialized `reads` when the
+  input is lazy. The name of the subject says what the digest means.
+- The digest of `data` covers the plain data. The reads of a mount are in `reads`.
 
-**Hashes are not secret.** The hash of a value with few possible values, for example `true` or a role, does not hide
-the value. A reader can compute the hashes of all the candidates. An application that must hide the values must not
-publish the record, or must use a salt.
+**A digest does not hide a value.** The digest of a value with few possible values, for example `true` or a role, does
+not hide the value. A reader can compute the digests of all the candidates. The record holds the values, so the
+application decides what the signer writes: digests, values, or no reads.
+
+**Reproduce a decision.** This is open (see "Questions for the owner"). A decision with reads can be reproduced from a
+**partial input**: the parts of the input that the record names. The spike showed that each case of the suite gives the
+same outcome with such an input. For an unread value whose key the policy read, the partial input needs a key with a
+placeholder value. The record holds the values of the reads. Thus a decision that the signer writes with `values` holds
+enough to reproduce itself without the original input.
 
 ### The debugger
 
@@ -539,7 +628,7 @@ to 55:
 
 The noise of the evaluation is larger than a difference. The construction of values was slower with the spike in each
 pair, because the spike has a second loop over the elements for `deferred`. The implementation must compute `deferred`
-in the loop of the hash, and step 2 of the plan runs `benchGate` before and after the change.
+in the loop of the hash, and step 1 of the plan runs `benchGate` before and after the change.
 
 ### OPA compatibility
 
@@ -548,7 +637,8 @@ OPA has no lazy input. Here, compatibility means three things:
 - A query over a lazy value gives the same result as over the plain value. The conformance suite runs in a lazy mode
   to prove it, as it runs with a tracer and with a cache now.
 - The record has no effect on a result.
-- A source error is a rego4k error code, `source_error`. OPA has no such error.
+- A source error is a rego4k error code, `source_error`. OPA has no such error. An error handling changes the
+  document that the policy sees, as a `with` does. It does not change the semantics of Rego.
 
 ### Open risks
 
@@ -567,16 +657,8 @@ OPA has no lazy input. Here, compatibility means three things:
 
 ### Questions for the owner
 
-- **Signed decisions.** Is a new predicate type `decision/v2` correct for a decision with reads? The alternative is an
-  optional field `reads` in `v1`, with a subject digest that has a different meaning.
-- **Hashes of values with few possible values.** Must the record use a salt, or is a record that does not hide the
-  values acceptable?
-- **The partial input.** Must `reproduce-decision` accept a partial input, with a placeholder for each unread value whose
-  key the policy read?
-- **A read error.** Is `source_error` always an error, also without strict errors? The specification says yes.
-- **Lazy data.** Is a lazy document at the root `data` sufficient, or must a bundle mount a source at a path?
-- **The Kondor adapter.** Must the JSON form be lazy for each property of a Kondor converter? This needs a public API in
-  Kondor for its property converters.
+- **The partial input.** Must `reproduce-decision` accept a partial input, with a placeholder for each unread value
+  whose key the policy read? A decision that holds the values of its reads could also reproduce itself, with no input.
 
 ## Ideas to specify
 
