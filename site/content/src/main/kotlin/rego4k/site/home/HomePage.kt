@@ -1,6 +1,5 @@
 package rego4k.site.home
 
-import rego4k.site.markdown.DemoLinks
 import kotlinx.html.ARTICLE
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrInteractiveOrPhrasingContent
@@ -40,6 +39,7 @@ import kotlinx.html.unsafe
 import rego4k.site.codeblocks.CodeBlock
 import rego4k.site.examples.Examples
 import rego4k.site.layouts.Layout
+import rego4k.site.markdown.DemoLinks
 import rego4k.site.markdown.Markdown
 import rego4k.site.pages.Contents
 import java.io.File
@@ -51,7 +51,7 @@ import java.io.File
  * of the modules is `release.md`. The code of each band is an example of a program of `site/examples`. The build file
  * is an example of `BuildFilesTest`.
  */
-class HomePage(private val examples: Examples, private val markdown: Markdown, private val prose: File) {
+class HomePage(examples: Examples, private val markdown: Markdown, private val prose: File) {
     private val someIn = CodeBlock.example("rego", "home-some-in", examples)
     private val ast = CodeBlock.example("kotlin", "home-ast", examples)
     private val beforePolicy = CodeBlock.example("rego", "shaking-before-policy", examples)
@@ -66,7 +66,20 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
     private val authz = CodeBlock.example("kotlin", "home-authz", examples)
 
     /** The code blocks that the page shows. */
-    val codeBlocks = listOf(someIn, ast, shake, beforePolicy, beforeRoles, afterPolicy, afterRoles, pure, parts, http4k, buildFile, authz)
+    val codeBlocks = listOf(
+        someIn,
+        ast,
+        shake,
+        beforePolicy,
+        beforeRoles,
+        afterPolicy,
+        afterRoles,
+        pure,
+        parts,
+        http4k,
+        buildFile,
+        authz
+    )
 
     fun html(): String = Layout.document(
         "rego4k: Rego in the JVM",
@@ -88,12 +101,38 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 +"Kotlin-native Rego as a "
                 mark { +"hackable toolkit" }
             }
-            p("lede") { +"A JVM application can run "; a(Layout.OPA) { +"Rego" }; +" via a sidecar, a remote server, or wasm in "; a("https://www.graalvm.org/webassembly/") { +"GraalWasm" }; +"." }
-            p("lede") { +"rego4k is a "; strong { +"Kotlin library" }; +" that evaluates Rego in your process, with the "; strong { +"same results as OPA" }; +"." }
-            p("lede") { +"It also adds helpful new capabilities beyond what is possible with OPA." }
+            p("lede") {
+                a(Layout.OPA) { +"Rego" }
+                +" is a small policy-as-code language similar to Datalog "
+                +"that is rapidly becoming the industry standard."
+            }
+            p("lede") {
+                +"The options for a JVM application to run "
+                a(Layout.OPA) { +"Rego" }
+                +" are via a sidecar, a remote server, or wasm in "
+                a("https://www.graalvm.org/webassembly/") { +"GraalWasm" }
+                +"."
+                +" All of those options add complexity to your application."
+            }
+            p("lede") {
+                +"rego4k is a "
+                strong { +"Kotlin library" }
+                +" that compiles and evaluates Rego inside your JVM process, with the "
+                strong { +"same results as OPA" }
+                +"."
+            }
+            p("lede") {
+                +"A toolkit around the core library allows you to do things in your "
+                +"Kotlin app that wouldn't be possible with the OPA binary or WASM, "
+                +"like hosting a browser-based Rego debugger, or rewriting Rego "
+                +"dynamically."
+            }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
-                a(Layout.DEMO, classes = "btn btn-secondary") { DemoLinks.newTab(attributes);  +"Debug a policy in the demo" }
+                a(
+                    Layout.DEMO,
+                    classes = "btn btn-secondary"
+                ) { DemoLinks.newTab(attributes); +"Debug a policy in the demo" }
             }
         }
         nav("tour-index") {
@@ -112,21 +151,20 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div("tour-head") {
             h2 { id = "tour-title"; +"What changes when the engine is JVM-native?" }
         }
-        band("debugger", "band band-wide", { +"A step-through debugger you can host in your JVM/Datastar app" }, wide = true) {
-            figure("screenshot band-example") {
-                for (scheme in listOf("light", "dark")) img(src = "/images/debugger-$scheme.png", alt = DEBUGGER_ALT, classes = scheme) {
-                    width = "1400"
-                    height = "900"
-                }
-            }
-        }
-        band("surface", "band band-split flip", { +"The core of the engine has two dependencies that you can read in an hour" }) {
+        band(
+            "surface",
+            "band band-split flip",
+            { +"The core of the engine has two dependencies that you can read in an hour" }) {
             // A `div` around each `dt` and `dd` is valid HTML, but kotlinx.html has no `dt` in a `div`. The stream of the
             // page writes each element where the code calls it, so the `dt` of the list goes into the open `div`.
             dl("ledger band-example") ledger@{
                 div("rego4k") {
                     this@ledger.dt { +"rego4k-core" }
-                    this@ledger.dd { span("count") { +"about 1070 lines" }; +"of Kotlin in "; a("https://github.com/fork-handles/forkhandles/tree/trunk/parser4k") { +"parser4k" }; +" and "; a("https://github.com/fork-handles/forkhandles/tree/trunk/tuples4k") { +"tuples4k" }; +", its only dependencies." }
+                    this@ledger.dd {
+                        span("count") { +"about 1070 lines" }; +"of Kotlin in "; a("https://github.com/fork-handles/forkhandles/tree/trunk/parser4k") { +"parser4k" }; +" and "; a(
+                        "https://github.com/fork-handles/forkhandles/tree/trunk/tuples4k"
+                    ) { +"tuples4k" }; +", its only dependencies."
+                    }
                 }
                 div {
                     this@ledger.dt { +"opa 1.23.0" }
@@ -140,7 +178,10 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 unsafe { +ast.html("rego4k.ast", "the parsed expression, shortened") }
             }
         }
-        band("shaking", "band band-split flip band-surface", { +"Tree shaking: bundle only the rules that a decision can reach" }) {
+        band(
+            "shaking",
+            "band band-split flip band-surface",
+            { +"Tree shaking: bundle only the rules that a decision can reach" }) {
             div("band-example") {
                 unsafe { +shake.html("Deploy.kt", "rego4k-bundles-core") }
                 div("before-after") {
@@ -157,13 +198,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 }
             }
         }
-        band("deterministic", "band band-narrow", { +"Restrict the engine to builtins that you can reproduce" }) {
-            div("band-example") {
-                div("table-wrap") { kindsTable() }
-                unsafe { +pure.html("Audit.kt", "rego4k-builtins-stdlib-provided") }
-            }
-        }
-        band("signed", "band band-split flip", {
+        band("signed", "band band-split", {
             +"Signed "; a("https://in-toto.io") { +"in-toto" }; +" statements for "; a("https://slsa.dev") { +"SLSA" }; +", for each decision"
         }) {
             ol("steps band-example") {
@@ -171,6 +206,29 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 li { span { +"The "; strong { +"signer" }; +" adds the "; strong { +"hashes" }; +" of the policy, the input and the data." } }
                 li { span { +"The in-toto "; strong { +"statement" }; +" goes into a DSSE "; strong { +"envelope" }; +", signed with your key, with its certificate chain in "; code { +"x5c" }; +"." } }
                 li { span { +"A "; strong { +"receiver" }; +" verifies it with only the certificate of the authority, or with cosign." } }
+            }
+        }
+        band(
+            "debugger",
+            "band band-wide",
+            { +"Host a step-through Rego debugger inside your site" },
+            wide = true
+        ) {
+            figure("screenshot band-example") {
+                for (scheme in listOf("light", "dark")) img(
+                    src = "/images/debugger-$scheme.png",
+                    alt = DEBUGGER_ALT,
+                    classes = scheme
+                ) {
+                    width = "1400"
+                    height = "900"
+                }
+            }
+        }
+        band("deterministic", "band band-narrow", { +"Restrict the engine to builtins that you can reproduce" }) {
+            div("band-example") {
+                div("table-wrap") { kindsTable() }
+                unsafe { +pure.html("Audit.kt", "rego4k-builtins-stdlib-provided") }
             }
         }
         band("parts", "band band-split flip", { +"Hackable, composable, pluggable" }) {
@@ -185,7 +243,13 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
      * One band of the tour: the [title] and the prose of `<id>.md`, then the [example]. A [wide] band puts the title
      * beside the prose, and the example below both.
      */
-    private fun FlowContent.band(id: String, classes: String, title: H3.() -> Unit, wide: Boolean = false, example: ARTICLE.() -> Unit) = article(classes) {
+    private fun FlowContent.band(
+        id: String,
+        classes: String,
+        title: H3.() -> Unit,
+        wide: Boolean = false,
+        example: ARTICLE.() -> Unit
+    ) = article(classes) {
         this.id = id
         attributes["aria-labelledby"] = "$id-title"
         div("band-text") {
@@ -206,7 +270,13 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         }
         tbody {
             kind("Builtin.Pure", "its arguments only", "count", "sprintf", "regex.match")
-            kind("Builtin.Provided", "its arguments, and a value that the runtime gives and the query records", "time.now_ns", "time.date", "opa.runtime")
+            kind(
+                "Builtin.Provided",
+                "its arguments, and a value that the runtime gives and the query records",
+                "time.now_ns",
+                "time.date",
+                "opa.runtime"
+            )
             kind("Builtin.Impure", "something that nobody can give again", "rand.intn", "http.send", "uuid.rfc4122")
         }
     }
@@ -229,13 +299,33 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         h2 { id = "proof-title"; +"What we measured against OPA 1.23.0" }
         ul("facts") {
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
-            li { strong { +"2045 of 2193" }; p { +"explanations match "; code { +"opa eval --explain full" }; +" exactly. "; a("/divergences/#the-trace-and-the-explanations") { +"Each difference is listed and explained" }; +"." } }
+            li {
+                strong { +"2045 of 2193" }; p {
+                +"explanations match "; code { +"opa eval --explain full" }; +" exactly. "; a(
+                "/divergences/#the-trace-and-the-explanations"
+            ) { +"Each difference is listed and explained" }; +"."
+            }
+            }
             li { strong { +"4× faster" }; p { +"than native OPA on the benchmark's policies: 3.4 to 3.6 µs against 13.6 to 15.7 µs per evaluation." } }
             // The numbers of the soak run of 2026-12-04 (verification/soak/state/report.md of that run).
-            li { strong { +"48 hours" }; p { +"of fuzzing and mutation testing on an Apple M2 Max: 33 million generated cases compared with OPA, and "; a("https://pitest.org") { +"PIT" }; +" on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "; a("/verification/") { +"How we test rego4k" }; +"." } }
+            li {
+                strong { +"48 hours" }; p {
+                +"of fuzzing and mutation testing on an Apple M2 Max: 33 million generated cases compared with OPA, and "; a(
+                "https://pitest.org"
+            ) { +"PIT" }; +" on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "; a(
+                "/verification/"
+            ) { +"How we test rego4k" }; +"."
+            }
+            }
             li { strong { +"210 of 216" }; p { +"commands give the same output and exit code with "; code { +"rego4k" }; +" as with "; code { +"opa" }; +": "; code { +"eval" }; +", "; code { +"check" }; +", "; code { +"fmt" }; +", "; code { +"parse" }; +", "; code { +"test" }; +" and "; code { +"build" }; +". The other 6 use flags that rego4k does not support yet." } }
         }
-        p("facts-note") { +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) { DemoLinks.newTab(attributes);  +"demo.rego4k.dev" }; +"." }
+        p("facts-note") {
+            +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) {
+            DemoLinks.newTab(
+                attributes
+            ); +"demo.rego4k.dev"
+        }; +"."
+        }
     }
 
     private fun FlowContent.start() = section("wrap start") {
@@ -246,15 +336,30 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div("muted") { unsafe { +markdown.html(prose.resolve("release.md").readText()) } }
         div("start-grid") {
             ol("paths") {
-                path("Use the library in an existing application", listOf("rego4k-core", "rego4k-builtins-stdlib-pure"), "/guides/library/", "Read the guide for the library") {
+                path(
+                    "Use the library in an existing application",
+                    listOf("rego4k-core", "rego4k-builtins-stdlib-pure"),
+                    "/guides/library/",
+                    "Read the guide for the library"
+                ) {
                     +"If your service is currently calling an OPA sidecar, evaluate the same policies in its process. Use "
                     chip("rego4k-http4k-json")
                     +" to convert JSON from a request, using any popular JSON library."
                 }
-                path("Build a custom decision server", listOf("rego4k-server-core", "rego4k-server-policies"), "/guides/server/", "Read the guide for the server") {
+                path(
+                    "Build a custom decision server",
+                    listOf("rego4k-server-core", "rego4k-server-policies"),
+                    "/guides/server/",
+                    "Read the guide for the server"
+                ) {
                     +"If other services call OPA's REST API, serve the same API from your own http4k application. Then add what you need, such as signed decisions, or the debugger behind your own login."
                 }
-                path("Test your Rego with JUnit", listOf("rego4k-testing-junit"), "/guides/junit/", "Read the guide for tests") {
+                path(
+                    "Test your Rego with JUnit",
+                    listOf("rego4k-testing-junit"),
+                    "/guides/junit/",
+                    "Read the guide for tests"
+                ) {
                     +"If "
                     code { +"opa test" }
                     +" runs apart from your build, run it in the build. Each Rego test becomes a JUnit test, so Gradle and the IDE show it next to your Kotlin tests."
@@ -270,28 +375,43 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         }
     }
 
-    private fun kotlinx.html.OL.path(title: String, modules: List<String>, href: String, link: String, text: kotlinx.html.P.() -> Unit) = li {
+    private fun kotlinx.html.OL.path(
+        title: String,
+        modules: List<String>,
+        href: String,
+        link: String,
+        text: kotlinx.html.P.() -> Unit
+    ) = li {
         h3 { +title }
         p { text() }
         if (modules.isNotEmpty()) ul("chips") { for (module in modules) li { chip(module) } }
-        a(href, classes = "cta-link") { if (href.startsWith(Layout.DEMO)) DemoLinks.newTab(attributes); span { attributes["aria-hidden"] = "true"; +"→" }; +link }
+        a(
+            href,
+            classes = "cta-link"
+        ) {
+            if (href.startsWith(Layout.DEMO)) DemoLinks.newTab(attributes); span {
+            attributes["aria-hidden"] = "true"; +"→"
+        }; +link
+        }
     }
 
     /** The name of the module [artifactId] as a chip: a link to its section of the docs. */
-    private fun FlowOrInteractiveOrPhrasingContent.chip(artifactId: String) = a(Contents.module(artifactId), classes = "chip") { +artifactId }
+    private fun FlowOrInteractiveOrPhrasingContent.chip(artifactId: String) =
+        a(Contents.module(artifactId), classes = "chip") { +artifactId }
 
     private companion object {
         /** The text of the screenshot of the debugger, in the light and in the dark theme. */
-        const val DEBUGGER_ALT = "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads."
+        const val DEBUGGER_ALT =
+            "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads."
 
         /** The stops of the tour: the id of each band, and its name in the tour index. */
         val stops = listOf(
-            "debugger" to "A step-through debugger for your web app",
             "surface" to "Fewer CVE alerts in your image",
             "ast" to "The AST as Kotlin data",
             "shaking" to "Tree shaking",
-            "deterministic" to "Reproducible decisions, by choice",
             "signed" to "Signed in-toto statements for SLSA",
+            "debugger" to "Host a step-through Rego debugger inside your site",
+            "deterministic" to "Reproducible decisions, by choice",
             "parts" to "Hackable, composable, pluggable",
             "http4k" to "http4k + Datastar integrations",
         )
