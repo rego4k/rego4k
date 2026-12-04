@@ -85,16 +85,20 @@ class LongInputsTest {
 
         /**
          * The maximum ratio of the time of [N] to the time of [N] / 10. If each step is linear, the ratio is about 10.
-         * If a step is quadratic, it is about 100. A slow or busy machine makes both times longer, so the ratio stays.
+         * If a step is quadratic, it is about 100. A slow machine makes both times longer, so the ratio stays.
          */
         const val MAX_RATIO = 30
+
+        /** The number of timed runs of each size. Other work on the machine only adds time, so the shortest run is the best estimate. */
+        const val RUNS = 3
 
         /** A run of [N] that takes less time than this does not fail. Its time is mostly noise, and it has no slow step to find. */
         const val MIN_MS = 1_000L
 
         /**
-         * Runs [f] for [N] / 10 two times and then for [N], each on a thread with a stack of 512 KB. The first run warms
-         * the JIT compiler, and is not timed. Fails if [f] throws, or if [N] takes more than [MAX_RATIO] times as long as
+         * Runs [f] for [N] / 10 one time to warm the JIT compiler, without a timer. Then it times [RUNS] runs of [N] / 10
+         * and [RUNS] runs of [N], each on a thread with a stack of 512 KB, and keeps the shortest time of each size. Other
+         * work on the machine only adds time. Fails if [f] throws, or if [N] takes more than [MAX_RATIO] times as long as
          * [N] / 10, and more than [MIN_MS].
          */
         fun onSmallStackInLinearTime(f: (n: Int) -> Unit) {
@@ -108,10 +112,10 @@ class LongInputsTest {
                 return (System.nanoTime() - start) / 1_000_000
             }
             ms(N / 10)
-            val small = ms(N / 10)
-            val large = ms(N)
+            val small = (1..RUNS).minOf { ms(N / 10) }
+            val large = (1..RUNS).minOf { ms(N) }
             assertTrue(large < MIN_MS || large < MAX_RATIO * small) {
-                "The requests took $large ms for $N, and $small ms for ${N / 10}. The maximum ratio is $MAX_RATIO."
+                "The requests took $large ms for $N, and $small ms for ${N / 10}. The maximum ratio is $MAX_RATIO. Each time is the shortest of $RUNS runs."
             }
         }
     }

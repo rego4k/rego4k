@@ -17,28 +17,32 @@ internal fun <T> onSmallStack(name: String, f: () -> T): T {
 
 /**
  * The maximum ratio of the time of size n to the time of size n / 10. If each step is linear, the ratio is about 10.
- * If a step is quadratic, the ratio is about 100. A slow or busy machine makes both times longer, so the ratio stays.
+ * If a step is quadratic, the ratio is about 100. A slow machine makes both times longer, so the ratio stays.
  */
 private const val MAX_RATIO = 30
 
 /** A run of size n that takes less time than this does not fail. Its time is mostly noise, and it has no slow step to find. */
 private const val MIN_MS = 1_000L
 
+/** The number of timed runs of each size. Other work on the machine only adds time, so the shortest run is the best estimate. */
+private const val RUNS = 3
+
 /**
- * Runs [f] with [onSmallStack] for the size [n] / 10 two times, and then for the size [n]. Returns the result of the size
- * [n]. The first run warms the JIT compiler, and is not timed. Fails if the size [n] takes more than [MAX_RATIO] times as
- * long as the size [n] / 10, and more than [MIN_MS]. Thus a test fails if a step becomes quadratic, but not if the
- * machine is slow.
+ * Runs [f] with [onSmallStack] for the size [n] / 10 one time without a timer, to warm the JIT compiler. Then it times
+ * [RUNS] runs of the size [n] / 10 and [RUNS] runs of the size [n], and keeps the shortest time of each size. Returns the
+ * result of the last run of the size [n]. Fails if the size [n] takes more than [MAX_RATIO] times as long as the size
+ * [n] / 10, and more than [MIN_MS]. Thus a test fails if a step becomes quadratic, but not if the machine is busy.
  */
 internal fun <T> onSmallStackInLinearTime(name: String, n: Int, f: (size: Int) -> T): T {
     onSmallStack(name) { f(n / 10) }
-    val small = timed { onSmallStack(name) { f(n / 10) } }.second
-    val (result, large) = timed { onSmallStack(name) { f(n) } }
+    val small = (1..RUNS).minOf { timed { onSmallStack(name) { f(n / 10) } }.second }
+    val larges = (1..RUNS).map { timed { onSmallStack(name) { f(n) } } }
+    val large = larges.minOf { it.second }
     assertTrue(large < MIN_MS || large < MAX_RATIO * small) {
         "$name took $large ms for the size $n, and $small ms for the size ${n / 10}. The maximum ratio is $MAX_RATIO. " +
-            "Look for a step that is not linear in the size of the input."
+            "Each time is the shortest of $RUNS runs. Look for a step that is not linear in the size of the input."
     }
-    return result
+    return larges.last().first
 }
 
 /** Runs [f], and returns its result and its time in milliseconds. */
