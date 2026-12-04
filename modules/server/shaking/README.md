@@ -12,7 +12,8 @@ shows which parts of a bundle a decision can use.
 ## Contents
 
 - `TreeShaking.module(bundles, path, frame)` is the module `shaking`. It adds the routes of the dry run to the contract
-  of the server, and serves the tree shaking page below the path, by default `/shaking`.
+  of the server, and serves the tree shaking page below the path, by default `/shaking`. Its parameter `firstBundle`
+  is the bundle that the page shows when its URL has no bundle. The default is the default bundle of the server.
 - `DryRunRoutes` (package `api`) are the routes of the dry run, and `DryRunBody` is the body of their response.
 - `ShakingPage` (package `pages`) is the page, an http4k `HttpHandler`. It uses the components of the
   [debugger](../debugger/README.md): the explorer, the code view, `sources.css` and the `PageFrame`.

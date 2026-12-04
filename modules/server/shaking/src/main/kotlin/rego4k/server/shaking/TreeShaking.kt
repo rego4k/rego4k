@@ -8,6 +8,7 @@ import rego4k.server.mounts.Mount
 import rego4k.server.styles.Tokens
 import rego4k.server.shaking.api.DryRunRoutes
 import rego4k.server.shaking.pages.ShakingPage
+import rego4k.signing.verifier.bundles.BundleName
 
 /**
  * The module `shaking`: the dry run of tree shaking (`Bundle.shakeDryRun`) for the bundles of a [HostedBundles].
@@ -22,10 +23,17 @@ import rego4k.server.shaking.pages.ShakingPage
 object TreeShaking {
     /**
      * The module with the routes of the dry run of the [bundles], and the page below the [path], in the [frame]. The
-     * [tokens] give the colours, the fonts and the radii of the page (see [Tokens]).
+     * [tokens] give the colours, the fonts and the radii of the page (see [Tokens]). Without a bundle in its URL, the page
+     * shows the [firstBundle].
      */
-    fun module(bundles: HostedBundles, path: String = "/shaking", frame: PageFrame = PageFrame.DEFAULT, tokens: Tokens = Tokens.DEFAULT): ServerModule {
-        val mount = Mount(path, ShakingPage(bundles, frame, tokens))
+    fun module(
+        bundles: HostedBundles,
+        path: String = "/shaking",
+        frame: PageFrame = PageFrame.DEFAULT,
+        tokens: Tokens = Tokens.DEFAULT,
+        firstBundle: BundleName = HostedBundles.DEFAULT,
+    ): ServerModule {
+        val mount = Mount(path, ShakingPage(bundles, frame, tokens, firstBundle = firstBundle))
         return ServerModule("shaking", DryRunRoutes(bundles).routes, Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }

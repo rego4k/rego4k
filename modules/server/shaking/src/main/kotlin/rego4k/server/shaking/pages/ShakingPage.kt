@@ -35,16 +35,18 @@ import rego4k.debugger.components.sourceStyles
 import rego4k.debugger.server.DATASTAR
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.styles.Tokens
+import rego4k.signing.verifier.bundles.BundleName
 
 /**
  * The tree shaking page of the [bundles]: choose a bundle and its entrypoints, and see what tree shaking does to each
  * file (see `Bundle.shakeDryRun`). The explorer and the code view are the [components] of the debugger. The [frame]
  * writes the document around the page, for example the navigation of a host application. The server keeps no state:
- * all the state of the page is in its signals (see [PageState]).
+ * all the state of the page is in its signals (see [PageState]). The page opens on the [firstBundle], by default the
+ * default bundle of the server.
  *
  * - `GET /?bundle=billing&entrypoint=billing/allow` is the page with the dry run of the bundle `billing` for the
  *   entrypoint. Give `entrypoint` one time for each entrypoint. `file` is the index of the file in the code view, and
- *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the first bundle. Without an
+ *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the [firstBundle]. Without an
  *   entrypoint, it shows the dry run of the default entrypoint (see `ShakingModel.defaultEntrypoint`). If the server has
  *   no such bundle, the response is 404.
  * - `GET /datastar.js` is the Datastar client.
@@ -60,12 +62,13 @@ class ShakingPage(
     private val frame: PageFrame = PageFrame.DEFAULT,
     private val tokens: Tokens = Tokens.DEFAULT,
     private val components: DebuggerComponents = DefaultComponents(),
+    private val firstBundle: BundleName = HostedBundles.DEFAULT,
 ) : HttpHandler {
     private val routes = ServerFilters.CatchLensFailure().then(
         routes(
             "/" bind GET to { request ->
                 val state = PageState(
-                    request.query(PageState.BUNDLE) ?: bundles.policies.first().name.value,
+                    request.query(PageState.BUNDLE) ?: firstBundle.value,
                     request.queries("entrypoint").filterNotNull().joinToString(" "),
                     request.query(PageState.FILE)?.toIntOrNull() ?: 0,
                     request.query(PageState.VIEW)?.let(View::of) ?: View.DRY_RUN,

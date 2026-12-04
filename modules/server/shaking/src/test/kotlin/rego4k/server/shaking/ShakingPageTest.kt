@@ -25,6 +25,7 @@ import rego4k.server.DecisionServer
 import rego4k.server.shaking.pages.STYLES
 import rego4k.server.shaking.pages.ShakingModel
 import rego4k.server.styles.Tokens
+import rego4k.signing.verifier.bundles.BundleName
 
 /** The tree shaking page below `/shaking/`, in the Datastar web driver. */
 class ShakingPageTest {
@@ -128,6 +129,17 @@ class ShakingPageTest {
         val hosted = DecisionServer(Filter.NoOp, listOf(TreeShaking.module(ShakingServers.bundles(), "/tools/shaking", frame)))
         val page = hosted(Request(GET, "/tools/shaking/?entrypoint=authz/allow")).bodyString()
         assertTrue(page.contains("<title>Tree shaking - Admin</title>") && page.contains("<nav id=\"host-nav\">Home</nav>") && page.contains("id=\"shaking\"")) { page }
+    }
+
+    @Test
+    fun `the page opens on the default bundle, or on the first bundle that the host gives`() {
+        driver.get("/shaking/")
+        assertEquals("default", driver.findElement(By.cssSelector("#bundle option[selected]")).text)
+        val hosted = DecisionServer(Filter.NoOp, listOf(TreeShaking.module(ShakingServers.bundles(), firstBundle = BundleName("billing"))))
+        val billing = DatastarWebDriver({ request: Request -> hosted(if (request.uri.path.startsWith("/")) request else request.uri(request.uri.path("/shaking/${request.uri.path}"))) })
+        billing.get("/shaking/")
+        assertEquals("billing", billing.findElement(By.cssSelector("#bundle option[selected]")).text)
+        assertTrue(billing.findElement(By.id("status")).text.startsWith("Tree shaking for billing/audit keeps")) { billing.findElement(By.id("status")).text }
     }
 
     @Test
