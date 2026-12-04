@@ -210,7 +210,7 @@ def page(version, pinned, rows, found, documented, stale):
         "Each day, the workflow `opa-latest` tests rego4k against the latest release of OPA, if it is not the pinned "
         "version. The workflow writes this page. Do not change it by hand.",
         f"The pinned version (`opaVersion` in `gradle.properties`) was OPA {pinned} at the time of the last run. "
-        "[The latest release of OPA](/verification/#the-latest-release-of-opa) tells which checks the workflow runs.",
+        "[The latest release of OPA](/verification/#the-latest-release-of-opa) describes the checks of the workflow.",
         "## The tested versions",
         "The record is [verification/opa-latest/tested-versions.tsv](verification/opa-latest/tested-versions.tsv). "
         "The date is the date of the last run that gave different results. Each column of a check gives the outcome of its step.",

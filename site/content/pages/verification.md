@@ -198,7 +198,7 @@ runs each day at 04:00 UTC, and when you start it. It does not change the pinned
       [The latest release of OPA](/opa-latest/). The page gives each difference with its detail and the command that
       shows it. The page is also the job summary.
    6. `commit`: if the record or the page changed, the step commits them to `main` as `github-actions[bot]`. Then it
-      starts the workflow `site`, which publishes the page. The comment of the step tells why this cannot make a loop.
+      starts the workflow `site`, which publishes the page. The comment of the step explains why this cannot make a loop.
    7. `verdict`: the job fails if a difference is not in
       [verification/opa-latest/documented-differences.tsv](verification/opa-latest/documented-differences.tsv), or if
       a key of that file does not occur.
