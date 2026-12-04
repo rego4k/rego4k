@@ -17,7 +17,6 @@ import rego4k.compiler.TEMPLATE_STRING
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
 import rego4k.optins.Rego4kVolatile
-import rego4k.compiler.checks.safevars.vars.outputVars
 import rego4k.compiler.checks.safevars.vars.safetyVars
 import rego4k.compiler.checks.safevars.vars.allVars
 
@@ -27,6 +26,8 @@ import rego4k.compiler.checks.safevars.vars.allVars
  * Else the error is "var x is undeclared". A part that is a var has the safety check of the body instead.
  *
  * The check examines a rule or a query after [Expansion], which makes the call of each template string, as OPA does.
+ * OPA examines the template strings before it moves nested calls into expressions of their own, so [Bindings] gives the
+ * vars that the body binds.
  * A comprehension and the body of `every` have their own bound vars (see [closure]). [arity] gives the number of args of a function by
  * its full name, or null for an unknown function.
  *
@@ -35,7 +36,7 @@ import rego4k.compiler.checks.safevars.vars.allVars
  * r if { x := $"{y + 1}"; y := 1 }   # no error: y is bound in the body
  * ```
  */
-@Rego4kVolatile class TemplateStrings(private val arity: (String) -> Int?) {
+@Rego4kVolatile class TemplateStrings(private val arity: (String) -> Int?, private val moves: Moves) {
 
     /** The errors of an expanded branch of a rule: the vars of its parameters are bound. */
     fun check(rule: Rule.Defined): List<RegoException> =
@@ -46,9 +47,9 @@ import rego4k.compiler.checks.safevars.vars.allVars
 
     /** The errors of [body], and of [heads] (the head of a comprehension), where the vars for which [isGlobal] is true are bound. */
     private suspend fun check(body: Body, heads: List<Term>, isGlobal: (String) -> Boolean): List<RegoException> {
-        val bound = mutableSetOf<String>()
-        val safe = isGlobal.or { it in bound }
-        body.forEach { bound += outputVars(it, safe, arity) }
+        val bindings = Bindings(isGlobal, arity, moves)
+        body.forEach(bindings::add)
+        val safe = bindings.isBound
         return body.flatMap { expr(it, safe) } + heads.flatMap { term(it, safe) }
     }
 

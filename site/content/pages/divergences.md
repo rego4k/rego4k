@@ -279,13 +279,13 @@ rego4k adds the `every` after the call, as OPA does if a further expression foll
 ```rego divergences-every-after-read
 ```
 
-### A template string after `some ... in` with a ref
+### The name of an undeclared var of a template string in a query
 
-OPA checks the vars of a template string before it moves the refs out of the collection of `some ... in`. If the
-collection is a composite with a ref that binds a var, for example `[input.b[_]]`, the var of `some` is not bound yet. OPA
-gives "var x is undeclared", with the name of a var of the compiler in a query. rego4k gives the result of the query.
+If a var of a template string in a query is undeclared, OPA gives the name that its compiler gave to the var, for
+example `__localq2__`. OPA uses the names of the compiler of the modules there, so it cannot find the name of the source.
+rego4k gives the name of the source. In a rule, the two engines give the same name.
 
-```rego divergences-template-some-in
+```rego divergences-template-query-name
 ```
 
 ### An unsafe var with a closure

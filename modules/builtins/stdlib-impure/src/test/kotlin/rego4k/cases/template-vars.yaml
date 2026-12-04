@@ -91,3 +91,31 @@ cases:
   query: "x := $\"{[y]}\"; y := 1"
   want_error_code: rego_compile_error
   want_error: "1 error occurred: 1:16: rego_compile_error: var y referenced above"
+- note: "templatevars/a ref var in one argument of a call makes the other arguments safe, as in OPA"
+  modules:
+    - |
+      package p
+
+      r if {
+      	io.jwt.verify_eddsa(data.d.xs[t], object.get({}, t, 0), x)
+      	y := $"{[x]}"
+      }
+  query: "x := data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var t is unsafe"
+- note: "templatevars/a ref var of an expression makes a nested call in the path of the ref safe"
+  query: "x1 := data.d.xs[object.get({}, t, 0)]; y := $\"{[t]}\""
+  want_error_code: rego_unsafe_var_error
+  want_error: "var t is unsafe"
+- note: "templatevars/an expression with an unsafe var in a with value binds no vars"
+  modules:
+    - |
+      package p
+
+      r if {
+      	x := object.get({}, t, 0) with input as data.d.xs[t]
+      	y := $"{[t]}"
+      }
+  query: "x := data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "var t is undeclared"

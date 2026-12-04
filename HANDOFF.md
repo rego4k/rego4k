@@ -975,6 +975,10 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
       - `PrintCalls.kt`: the vars of the arguments of `print` must be bound or declared before the call ("var x is undeclared").
       - `TemplateStrings.kt`: the vars of a part of a template string that is not a var must be bound by an expression
         of the body, in any order ("var x is undeclared").
+      - `Bindings.kt`: the vars that each expression binds for `PrintCalls` and `TemplateStrings`. OPA examines `print` and
+        template strings before it moves nested calls and `with` values. Thus `Bindings` puts the terms of `Moves.moved`
+        back into their expression before `outputVars` reads it. For example, the ref `data.a[t]` in one argument of a
+        call binds `t` for a nested call in another argument.
   - `typecheck/`: OPA's type checker (`check.go` and `env.go` in OPA). It examines the rules after the rewrites of
     `Expansion` and in the order of `UnsafeVars`, as OPA does. A type error has the code `rego_type_error`.
     - `TypeChecker.kt`: the `TypeChecker` interface, a part of the `Compiler`. It is volatile (`@Rego4kVolatile`).

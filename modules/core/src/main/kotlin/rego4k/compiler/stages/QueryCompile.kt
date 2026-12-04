@@ -70,7 +70,7 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
 
     /** Examines the parts of template strings, then the arguments of `print`, in the [expanded] query. */
     private fun checkRewrites(expanded: Body) {
-        throwAll(TemplateStrings(arity).check(expanded))
+        throwAll(TemplateStrings(arity, moves).check(expanded))
         throwAll(PrintCalls(arity, moves).check(expanded))
     }
 

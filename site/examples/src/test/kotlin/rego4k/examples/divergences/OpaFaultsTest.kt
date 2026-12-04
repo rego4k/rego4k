@@ -152,13 +152,14 @@ class OpaFaultsTest {
     }
 
     @Test
-    fun `a template string after some in with a ref has its var`() {
+    fun `an undeclared var of a template string in a query has the name of the source`() {
         val query = """
-            # example divergences-template-some-in
-            some x in [input.b[_]]; y := $"{x[0]}"   # OPA: "var __localq2__ is undeclared"   rego4k: y == "1"
+            # example divergences-template-query-name
+            some x in [input.b[_]]; y := $"{x[0]}"   # OPA: "var __localq2__ is undeclared"   rego4k: "var x is undeclared"
             # example end
         """.trimIndent()
-        assertEquals(Value.of("1"), solutions(query, input = Value.of(mapOf("b" to mapOf("c" to listOf(1))))).single()["y"])
+        val error = assertThrows<RegoException> { solutions(query) }
+        assertEquals("var x is undeclared", error.message)
     }
 
     @Test

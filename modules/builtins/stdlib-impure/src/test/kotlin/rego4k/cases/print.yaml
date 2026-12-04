@@ -281,3 +281,23 @@ cases:
   data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
   query: "x := \"b\"; y := 1 with input as count(data.d[x]); print(y)"
   want_result: [{"x": "b", "y": 1}]
+- note: "print/a ref var in one argument of a call makes the other arguments safe, as in OPA"
+  query: "concat(data.d.xs[t], [object.get({}, t, 0)], x); print(x)"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var t is unsafe"
+- note: "print/a ref var in one argument of a call of a function makes a nested call in the other argument safe"
+  modules:
+    - |
+      package p
+
+      f(a, b) := [a, b]
+
+      g(a) := a
+
+      r if {
+      	x := f(data.d.xs[t], g(t))
+      	print(t)
+      }
+  query: "x := data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var t is unsafe"

@@ -18,7 +18,6 @@ import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
 import rego4k.optins.Rego4kVolatile
 import rego4k.compiler.checks.safevars.vars.allVars
-import rego4k.compiler.checks.safevars.vars.outputVars
 import rego4k.compiler.checks.safevars.vars.safetyVars
 
 /**
@@ -35,8 +34,7 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
  *
  * OPA checks `print` before it moves the nested calls, the `with` values and the heads of refs into expressions of
  * their own. Thus the expressions that [Expansion] moved out of an expression ([Moves.moved]) do not bind vars for the
- * closures of that expression. An expression that computes a term of [Moves.held] binds no vars if another of its
- * vars is unsafe.
+ * closures of that expression, and [Bindings] finds the vars that each expression binds as OPA does.
  */
 @Rego4kVolatile class PrintCalls(private val arity: (String) -> Int?, private val moves: Moves) {
 
@@ -51,14 +49,14 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
 
     /**
      * The errors of [body], where the vars for which [isSafe] is true are safe. Each expression sees these vars and the
-     * vars that the expressions before it bind (`outputVarsForBody` in OPA, see [Bindings]). The check adds the bound vars
+     * vars that the expressions before it bind (see [Bindings]). The check adds the bound vars
      * to one set, and does not copy the safe vars. Thus its time grows linearly with the length of the body.
      * [isGlobal] is true for the globals of the rule or the query. The function does a checkpoint of the trampoline, so
      * closures nested 10000 levels deep do not overflow the stack.
      */
     private suspend fun check(body: Body, isSafe: (String) -> Boolean, isGlobal: (String) -> Boolean): List<RegoException> {
         checkpoint()
-        val inClosures = Bindings(isSafe)
+        val inClosures = Bindings(isSafe, arity, moves)
         for (e in body) {
             val safeAround = if (e in moves.detached) isGlobal else inClosures.isBound
             closures(e).firstNotNullOfOrNull { (closure, declared) ->
@@ -66,7 +64,7 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
             }?.let { return it }
             inClosures.add(e)
         }
-        val bindings = Bindings(isSafe)
+        val bindings = Bindings(isSafe, arity, moves)
         val safe = bindings.isBound
         // The vars of the expressions before the call of `print`. The check collects them only for a call of `print`, so
         // that it does not walk the nested bodies of a body without such a call again for each body around it.
@@ -87,36 +85,6 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
             bindings.add(e)
         }
         return emptyList()
-    }
-
-    /**
-     * The vars that the expressions of a body bind, as OPA sees them before it moves terms into expressions of their own.
-     * [add] adds the expressions in their order. An expression of [Moves.moved] is a part of the next expression that is
-     * not moved: together they bind their vars only after that expression. A `not` binds no vars, also with its moved
-     * expressions.
-     */
-    private inner class Bindings(isSafe: (String) -> Boolean) {
-        private val bound = mutableSetOf<String>()
-        private val boundByMoved = mutableSetOf<String>()
-
-        /** True for a var that is safe, or that an expression before the current expression binds. */
-        val isBound = isSafe.or { it in bound }
-
-        fun add(e: Expr) {
-            boundByMoved += outputs(e, isBound.or { it in boundByMoved })
-            if (e in moves.moved) return
-            if (e.kind !is Not) bound += boundByMoved
-            boundByMoved.clear()
-        }
-
-        /** The vars that [e] binds (see [outputVars]). An expression with an unsafe var of [Moves.held] and another unsafe var binds none. */
-        private fun outputs(e: Expr, isSafe: (String) -> Boolean): Set<String> {
-            val outputs = outputVars(e, isSafe, arity)
-            // Only an expression that binds vars needs the walk of its safety vars. Thus a chain of `and` is not walked at each level.
-            if (outputs.isEmpty()) return outputs
-            val unsafe = safetyVars(e).filterNot(isSafe)
-            return if (unsafe.size > 1 && unsafe.any { it in moves.held }) emptySet() else outputs
-        }
     }
 
     /** The closures of [e] that are not in another closure, each with the vars that it declares: the key and the value of `every`. */

@@ -24,7 +24,6 @@ import rego4k.compiler.isPrintCall
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.optins.Rego4kVolatile
-import rego4k.compiler.checks.safevars.vars.safetyVars
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
@@ -174,7 +173,6 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
         metadata?.replace(e, ::metadataVar)?.let { replaced ->
             e.with.forEach { term(it.value, e.location, support) }
-            hold(support)
             moves.moved += support
             return support + expr(replaced)
         }
@@ -189,7 +187,6 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
                 else -> value
             })
         }
-        hold(support)
         val extras = mutableListOf<Expr>()
         val domainExprs = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
@@ -201,7 +198,7 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
                 // As in OPA, a name of a rule in the pattern of `some` is not its ref.
                 val value = inPattern { term(k.value, e.location, extras) }
                 val key = k.key?.let { inPattern { term(it, e.location, extras) } } ?: Var("\$e${names.next()}")
-                TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(value, ref(refHead(k.collection, e.location, extras), listOf(key), e.location, extras)), e.location))
+                TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(value, ref(term(k.collection, e.location, extras), listOf(key), e.location, extras)), e.location))
             }
             is Every -> {
                 val domain = fresh(k.domain)
@@ -231,9 +228,6 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
         moves.moved += moved
         return moved + e.copy(kind = kind, with = withs)
     }
-
-    /** Adds the new vars of the expressions [moved] to [Moves.held]. Each new var starts with `$`. */
-    private fun hold(moved: List<Expr>) = moved.forEach { e -> safetyVars(e).filterTo(moves.held) { it.startsWith('$') } }
 
     /** An argument of `print` in a set comprehension, as OPA does (`rewritePrintCalls`): `x` becomes `{$e0 | $e0 = x}`. */
     private fun printArg(arg: Term, location: Location?): Term = fresh(arg).let { SetCompr(it, listOf(eq(it, arg, location)), arg.location) }
@@ -272,7 +266,7 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
                     out
                 }
             }
-            is Ref -> ref(refHead(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
+            is Ref -> ref(term(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
             is ArrayTerm -> ArrayTerm(t.items.map { term(it, location, support) })
             is SetTerm -> SetTerm(t.items.map { term(it, location, support) })
             is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { renamed(it) }.map { (k, v) -> term(k, location, support) to term(v, location, support) })
@@ -334,18 +328,12 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
         }
     }
 
-    /** The ref of [path] in [head]. A composite or a closure as the head becomes a var, which [Moves.held] holds. */
+    /** The ref of [path] in [head]. A composite or a closure as the head becomes a var. */
     private fun ref(head: Term, path: List<Term>, location: Location?, support: MutableList<Expr>): Ref = when (head) {
         is Ref -> Ref(head.head, head.path + path)
         is ArrayTerm, is ObjectTerm, is SetTerm, is ArrayCompr, is SetCompr, is ObjectCompr ->
-            Ref(hoist(head, location, support).also { moves.held += it.name }, path)
+            Ref(hoist(head, location, support), path)
         else -> Ref(head, path)
-    }
-
-    /** The term [head] of a ref without nested calls (see [term]). The new vars of its calls go to [Moves.held]. */
-    private suspend fun refHead(head: Term, location: Location?, support: MutableList<Expr>): Term {
-        val start = support.size
-        return term(head, location, support).also { hold(support.subList(start, support.size)) }
     }
 
     private suspend fun comprehension(head: List<Term>, body: Body, location: Location?, make: (List<Term>, Body) -> Term): Term {
