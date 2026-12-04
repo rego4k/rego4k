@@ -10,6 +10,8 @@ import rego4k.site.markdown.ModuleChips
 import rego4k.site.modules.ModuleFacts
 import rego4k.site.modules.Modules
 import rego4k.site.pages.Contents
+import rego4k.debugger.scripts.Script
+import rego4k.optins.Rego4kVolatile
 import java.io.File
 
 /**
@@ -46,9 +48,11 @@ class Site(private val module: File) {
 
     /**
      * Writes the site into [output]: the pages as `index.html` files, the styles, the tokens and the assets of the
-     * design system, and each image of [screenshots] in `images/`. It deletes [output] first. The task `screenshots` of
+     * design system, the scripts `datastar.js` and `theme-switch.js` of the debugger (see `Script`), and each image of
+     * [screenshots] in `images/`. It deletes [output] first. The task `screenshots` of
      * the demo takes the screenshots on each build, for example `debugger-light.png` and `debugger-dark.png`.
      */
+    @OptIn(Rego4kVolatile::class)
     fun write(output: File, screenshots: File) {
         output.deleteRecursively()
         html.forEach { (path, html) -> output.resolve(path.removePrefix("/") + "index.html").apply { parentFile.mkdirs() }.writeText(html) }
@@ -57,6 +61,7 @@ class Site(private val module: File) {
         designSystem.resolve("tokens.css").copyTo(output.resolve("design-system/tokens.css"))
         designSystem.resolve("assets").copyRecursively(output.resolve("design-system/assets"))
         designSystem.resolve("fonts").copyRecursively(output.resolve("design-system/fonts"))
+        for (script in listOf(Script.DATASTAR, Script.THEME_SWITCH)) output.resolve(script.fileName).writeText(script.text)
         screenshots.listFiles { file -> file.extension == "png" }.orEmpty().forEach { it.copyTo(output.resolve("images/${it.name}")) }
     }
 }

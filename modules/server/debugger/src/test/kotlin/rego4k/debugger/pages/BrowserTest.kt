@@ -159,7 +159,9 @@ class BrowserTest {
         key("F8")
         key("F11")
         key("F11")
-        assertEquals("item[\"price\"] = input[\"items\"][0][\"price\"]", browser.text("document.getElementById('read').textContent"))
+        // A response patches the signals, and then the elements. The text of the read comes with the elements.
+        val read = "item[\"price\"] = input[\"items\"][0][\"price\"]"
+        browser.waitUntil("document.getElementById('read')?.textContent === ${js(read)}")
         browser.screenshot(File("build/screenshots/debugger.png"))
         assertTrue(File("build/screenshots/debugger.png").length() > 0)
     }
@@ -174,10 +176,19 @@ class BrowserTest {
 
     /** Does [action], and waits until the HTML of the page changes. */
     private fun changing(action: () -> Unit) {
-        val before = browser.text("document.getElementById('debugger').outerHTML")
+        val before = browser.text(HTML)
         action()
-        browser.waitUntil("document.getElementById('debugger').outerHTML !== ${js(before)}")
+        browser.waitUntil("$HTML !== ${js(before)}")
     }
+
+    /**
+     * The HTML of the element `debugger`, without the changes of Rocket. Rocket marks the host of each web component
+     * after a patch, and rewrites the actions of its children, so these changes do not show that the server patched
+     * the page.
+     */
+    private val HTML = "document.getElementById('debugger').outerHTML" +
+        ".replace(/ data-(rocket-host|scope-children|ignore|rocket-deferred-ignore)(=\"[^\"]*\")?/g, '')" +
+        ".replace(/@dispatchRocket\\((&quot;|\")(\\w+)(&quot;|\"),/g, '@$2(')"
 
     private fun status() = browser.text("document.getElementById('status').textContent")
 }

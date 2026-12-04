@@ -73,11 +73,13 @@ class BrowserTest {
         browser.resize(1440, HEIGHT)
         val visible = "[...document.querySelectorAll('.screenshot img')].filter((img) => img.offsetWidth > 0).map((img) => img.className).join(' ')"
         for (page in listOf("/", "/guides/debugger/", "/docs/debugger/")) {
-            browser.load("http://localhost:${server.address.port}$page")
+            browser.open("http://localhost:${server.address.port}$page")
             for (scheme in SCHEMES) {
                 browser.eval("document.documentElement.dataset.theme = '$scheme'")
                 assertEquals(scheme, browser.text(visible), "$page, $scheme")
             }
+            // The switch follows a theme that another script sets, after the browser delivers the change of the attribute.
+            browser.waitUntil("document.querySelector('.theme-switch').getAttribute('aria-pressed') === 'true'")
             browser.eval("document.querySelector('.theme-switch').click()")
             assertEquals("light", browser.text(visible), "$page, after a click on the switch")
         }
@@ -91,7 +93,7 @@ class BrowserTest {
     fun `the theme switch changes the theme, and the next page keeps it`(@TempDir storage: File) {
         val browser = Browser(storage)
         browser.resize(390, HEIGHT)
-        browser.load("http://localhost:${server.address.port}/")
+        browser.open("http://localhost:${server.address.port}/")
         val first = browser.text("getComputedStyle(document.body).backgroundColor")
         val wasDark = browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')") == "true"
         browser.eval("document.querySelector('.theme-switch').click()")
@@ -100,12 +102,23 @@ class BrowserTest {
         assertEquals((!wasDark).toString(), browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')"))
         assertTrue(browser.text("getComputedStyle(document.body).backgroundColor") != first)
 
-        browser.load("http://localhost:${server.address.port}/docs/")
+        browser.open("http://localhost:${server.address.port}/docs/")
         assertEquals(theme, browser.text("document.documentElement.dataset.theme"))
+        assertEquals(theme, browser.text("localStorage.getItem('rego4k-theme')"))
         assertEquals((!wasDark).toString(), browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')"))
         browser.eval("document.querySelector('.theme-switch').click()")
         assertEquals(wasDark.toString(), browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')"))
         assertEquals(first, browser.text("getComputedStyle(document.body).backgroundColor"))
+        assertEquals(emptyList<String>(), console(browser))
+    }
+
+    /**
+     * Loads the page at [url], and waits until the web component `<theme-switch>` runs: Rocket removes `data-ignore`
+     * from it when Datastar has applied the attributes of its button.
+     */
+    private fun Browser.open(url: String) {
+        load(url)
+        waitUntil("(e => e.hasAttribute('data-rocket-host') && !e.hasAttribute('data-ignore'))(document.querySelector('theme-switch'))")
     }
 
     /**

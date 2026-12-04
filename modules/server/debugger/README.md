@@ -135,7 +135,7 @@ Datastar.
 |---|---|---|---|---|
 | `<rego-editor>` | `rego-editor.js` | `language`: `rego`, `json` or `text`. `errors`: the id of the element with the parse errors. | The `textarea` binds the signal of its field, for example `editor`. | `textEditor` |
 | `<scroll-into-view>` | `scroll-into-view.js` | None. The element is hidden. | None. | `scrollIntoView` |
-| `<theme-switch>` | `theme-switch.js` | None. The host writes its buttons. | The local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. | `Themes` |
+| `<theme-switch>` | `theme-switch.js` | None. The host writes its buttons. | The action `@choose(choice)`, and the local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. | `Themes` |
 
 To use a component on a page of your application, do these steps:
 

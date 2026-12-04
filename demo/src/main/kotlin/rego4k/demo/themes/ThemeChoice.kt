@@ -36,7 +36,7 @@ fun FlowContent.themeChoice() {
                 id = "theme-${theme.value}"
                 title = if (theme == Theme.SYSTEM) "Follow the colour scheme of the system" else "Use the ${theme.value} theme"
                 attributes["aria-pressed"] = (theme == Theme.SYSTEM).toString()
-                attributes["data-on:click"] = "\$\$choice = '${theme.value}'"
+                attributes["data-on:click"] = "@choose('${theme.value}')"
                 attributes["data-attr:aria-pressed"] = "String(\$\$choice === '${theme.value}')"
                 +theme.label
             }

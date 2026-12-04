@@ -3,8 +3,9 @@
 // `prefers-color-scheme`. `localStorage` keeps the choice with the key `rego4k-theme`. Before the first paint, the small
 // script `first-paint.js` in the `head` sets `data-theme` from the same key.
 //
-// The server writes the buttons of the component. They use its local signals with Datastar attributes:
-// - `$$choice`: the choice. A button sets it, for example `data-on:click="$$choice = 'dark'"`.
+// The server writes the buttons of the component. They use its action and its local signals with Datastar attributes:
+// - `@choose(choice)`: choose a theme, for example `data-on:click="@choose('dark')"`.
+// - `$$choice`: the choice, for example `data-attr:aria-pressed="String($$choice === 'dark')"`.
 // - `$$dark`: true when the page has the dark theme, for example `data-attr:aria-pressed="String($$dark)"`.
 
 import { rocket } from "./datastar.js";
@@ -35,16 +36,16 @@ function store(choice) {
 
 rocket("theme-switch", {
     mode: "light",
-    setup({ $$, effect, cleanup }) {
+    setup({ $$, action, cleanup }) {
         $$.choice = stored();
         // The theme of the page. Another script can set it too, for example a test, and the buttons follow it.
-        $$.theme = root.dataset.theme;
-        const watch = new MutationObserver(() => { $$.theme = root.dataset.theme; });
+        const show = () => { $$.dark = root.dataset.theme === "dark"; };
+        show();
+        const watch = new MutationObserver(show);
         watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
         cleanup(() => watch.disconnect());
-        $$.dark = () => $$.theme === "dark";
-        effect(() => {
-            const choice = $$.choice;
+        action("choose", (_, choice) => {
+            $$.choice = choice;
             store(choice);
             root.dataset.theme = choice === "system" ? systemTheme() : choice;
         });

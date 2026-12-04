@@ -12,14 +12,14 @@ import java.util.Base64
  * 1. [FIRST_PAINT], a small script in the `head` (see [firstPaint]). It sets the theme before the first paint: the
  *    choice in `localStorage` with the key `rego4k-theme`, or else the theme of `prefers-color-scheme`.
  * 2. The web component `<theme-switch>` ([Script.THEME_SWITCH], a Rocket component). It keeps the choice of the reader,
- *    `light`, `dark` or `system`, in its local signal `$$choice`. It sets the theme and stores the choice. Its local
- *    signal `$$dark` is true when the page is dark. The host writes its buttons, with Datastar attributes that use the
- *    two signals:
+ *    `light`, `dark` or `system`, in its local signal `$$choice`. Its action `@choose(choice)` sets the theme and stores
+ *    the choice. Its local signal `$$dark` is true when the page is dark. The host writes its buttons, with Datastar
+ *    attributes that use the action and the signals:
  *
  * ```
  * webComponent(Themes.THEME_SWITCH) {
  *     button {
- *         attributes["data-on:click"] = "\$\$choice = 'dark'"
+ *         attributes["data-on:click"] = "@choose('dark')"
  *         attributes["data-attr:aria-pressed"] = "String(\$\$choice === 'dark')"
  *         +"Dark"
  *     }

@@ -63,6 +63,9 @@ dependencies {
     implementation(libs.commonmark.ext.gfm.tables)
     implementation(libs.commonmark.ext.heading.anchor)
     implementation(libs.kotlinx.html)
+    // The site serves the Datastar client and the web component `<theme-switch>` of the debugger (`Script`), and
+    // writes the script of the theme before the first paint (`Themes.FIRST_PAINT`).
+    implementation(project(":server-debugger"))
 
     // The browser of the tests of the pages (`BrowserTest`).
     testImplementation(testFixtures(project(":server-debugger")))
