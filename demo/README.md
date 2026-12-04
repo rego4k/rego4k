@@ -232,6 +232,14 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
 - **Crawlers:** `GET /robots.txt` disallows the debugger, tree shaking, the pages of the decisions and the REST API
   (`Robots`). Each visit there evaluates a policy and gives a page that nobody needs in a search. These pages also have
   `<meta name="robots" content="noindex">`. The list of the policies and the page of each policy stay open.
+- **Security headers:** each response has `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin` (`SecurityHeaders`). The policy lets the pages load only the
+  files of the demo, the stylesheet and the fonts of Fontshare, and no other site can show the demo in a frame
+  (`frame-ancestors 'none'`). Datastar makes a function from each `data-*` attribute, so scripts need
+  `'unsafe-eval'`. http4k 6.61 has no filter for these headers, so the demo has a small one.
+- **No CORS and no check of the origin:** the demo sends no CORS headers, and it does not reject requests from other
+  origins. A client can send any `Origin`, and the REST API is for scripts too, so a check of the origin gives no
+  protection.
 - **Limits of the editors:** the debugger takes at most 100 files, and 64 KiB in one file, the input or the query
   (`EditorLimits`). Above them, the page tells why, and the debugger does nothing.
 

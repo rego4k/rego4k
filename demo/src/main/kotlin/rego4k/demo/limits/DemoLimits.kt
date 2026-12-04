@@ -12,6 +12,7 @@ import rego4k.caches.RegoCache
 import rego4k.debugger.signals.EditorLimits
 import rego4k.demo.filters.ClientAddress
 import rego4k.demo.filters.ClientRateLimit
+import rego4k.demo.filters.SecurityHeaders
 import rego4k.server.filters.RequestSizeLimit
 import java.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -54,12 +55,14 @@ object DemoLimits {
 
     /**
      * The filters of the limits of each request, in this order:
-     * 1. [ClientRateLimit] for each address that [clients] gives: 429 above [REQUESTS] in [PERIOD].
-     * 2. [RequestSizeLimit]: 413 above [MAX_BODY].
-     * 3. http4k's `ResilienceFilters.Bulkheading`: at most [CONCURRENT] requests at the same time. A request that waits
+     * 1. [SecurityHeaders], so that each response has the headers, also a rejection.
+     * 2. [ClientRateLimit] for each address that [clients] gives: 429 above [REQUESTS] in [PERIOD].
+     * 3. [RequestSizeLimit]: 413 above [MAX_BODY].
+     * 4. http4k's `ResilienceFilters.Bulkheading`: at most [CONCURRENT] requests at the same time. A request that waits
      *    more than [WAIT] gets 503 with `Retry-After`.
      */
-    fun filter(clients: ClientAddress): Filter = ClientRateLimit(clients, REQUESTS, PERIOD)
+    fun filter(clients: ClientAddress): Filter = SecurityHeaders
+        .then(ClientRateLimit(clients, REQUESTS, PERIOD))
         .then(RequestSizeLimit(MAX_BODY))
         .then(ResilienceFilters.Bulkheading(Bulkhead.of("demo", BulkheadConfig.custom().maxConcurrentCalls(CONCURRENT).maxWaitDuration(WAIT).build())) {
             Response(SERVICE_UNAVAILABLE).header("Retry-After", "1").body("The demo is busy. Try again in 1 s.")
