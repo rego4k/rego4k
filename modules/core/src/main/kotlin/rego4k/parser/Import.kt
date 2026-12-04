@@ -37,7 +37,8 @@ import rego4k.optins.Rego4kVolatile
             identifier.parse(at)?.takeIf { it.payload != "contains" } ?: throw error(at.offset, "unexpected ${tokenAt(at.offset)}: expected var")
         }
         val end = alias?.nextInput ?: path.nextInput
-        val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset), location(input.offset))
+        val aliasLocation = alias?.let { location(aliasStart.offset, it.nextInput.offset) }
+        val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset), location(input.offset, input.offset + "import".length), aliasLocation)
         checkImport(decl, start.nextInput.offset, alias?.let { aliasStart.offset })
         if (decl.dottedPath in LOGIC_IMPORTS) logicOps = true
         if (decl.enablesNotBodies) notBodies = true

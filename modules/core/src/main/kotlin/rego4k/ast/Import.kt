@@ -23,6 +23,8 @@ data class Import(
     val span: Span? = null,
     /** The location of the keyword `import`. */
     val location: Location? = null,
+    /** The location of the alias after `as`, or null if the import has no alias. */
+    val aliasLocation: Location? = null,
 ) {
     /**
      * The name that the module uses for the import (`Import.Name` in OPA): the alias, or else the last key of the path.

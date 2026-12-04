@@ -24,6 +24,8 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.text
 import rego4k.ast.terms.typeName
+import rego4k.ast.terms.relocated
+import rego4k.ast.terms.at
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.terms.infixTerm
 import rego4k.ast.sources.Span
@@ -48,7 +50,8 @@ import rego4k.optins.Rego4kVolatile
         val (_, _, ref, parens) = start.payload
         val value = headValue { valueNote(ref.text(), it, function = !parens.isNullOrEmpty(), default = true) }.parse(start.nextInput)
         val out = value ?: start
-        val loc = location(input.offset)
+        val loc = location(input.offset, out.nextInput.offset)
+        val headStart = inOrder(keyword("default"), space).parse(input)!!.nextInput.offset
         val args = parens?.let(::functionArgsOrNull)
         val (assign, v) = value?.payload ?: (false to Scalar(Bool.TRUE).takeIf { ref.path.size != 1 || args != null })
         if (v == null) throw error(input.offset, "illegal default rule (must have a value)")
@@ -58,7 +61,7 @@ import rego4k.optins.Rego4kVolatile
             if (arg !is Var) throw error(input.offset, "illegal default rule (arguments cannot contain ${arg.typeName})")
             if (!names.add(arg.name)) throw error(input.offset, "illegal default rule (arguments cannot be repeated ${arg.name})")
         }
-        val head = Head(ref, args, key = null, value = v, assign = assign)
+        val head = Head(ref, args, key = null, value = v, assign = assign, location = location(headStart, out.nextInput.offset))
         Output(Rule.Default(head, location = loc, span = Span(input.offset, out.nextInput.offset)), out.nextInput)
     }
 }
@@ -140,7 +143,7 @@ private fun notConstant(t: Term): Term? = when (t) {
         }
         val value = (if (contains == null) headValue { valueNote(ref.payload.text(), it, function = args != null, default = false) }.parse(cur) else null)
             ?.also { cur = it.nextInput }?.payload
-        val head = Head(ref.payload, args, key = contains, value = value?.second, assign = value?.first ?: false)
+        val head = Head(ref.payload, args, key = contains, value = value?.second, assign = value?.first ?: false, location = location(input.offset, cur.offset))
         val kind = if (args != null) "function" else "rule"
 
         val body = ruleBody(afterTerm = value != null || contains != null).parse(cur)?.also { cur = it.nextInput }?.payload
@@ -154,24 +157,33 @@ private fun notConstant(t: Term): Term? = when (t) {
                 if (speculative { expr.parse(input) }?.nextInput?.offset != cur.offset) return@Parser fail(cur, "rule")
                 if (parens.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
             }
-            val rule = Rule.Defined(head, emptyList(), location = loc, span = Span(input.offset, cur.offset))
+            val rule = Rule.Defined(head, emptyList(), location = location(input.offset, cur.offset), span = Span(input.offset, cur.offset))
             return@Parser Output(listOf(RuleStatement(rule, regoV1Errors(head, kind, loc, body = null))), cur)
         }
 
         val elses = mutableListOf<Else>()
+        // As in OPA, each `else` branch and each more body has new wildcards in the arguments, before the parser reads it.
+        val elseArgs = mutableListOf<List<Term>?>()
         while (true) {
             val at = space.parse(cur)!!.nextInput
             if (atKeywordRefStart(keyword("else"), at) == null) break // `else.foo := 1` is a rule, as in OPA.
             if (head.ref.path.any { hasVars(it) }) throw error(at.offset, "else keyword cannot be used on rules with variables in head")
             if (contains != null) throw error(at.offset, "else keyword cannot be used on multi-value rules")
+            elseArgs += head.args?.let(::newWildcards)
             val e = elseClause.parse(at) ?: return@Parser null
             elses += e.payload
             cur = e.nextInput
         }
+        // As in OPA, the text of a rule and of an `else` branch goes to the end of the last `else` branch.
+        val end = cur.offset
         // Each `else` branch is a rule with the same head and its own value (true if it has none) and body.
-        val elseRule = elses.foldRight(null as Rule.Defined?) { branch, next ->
-            val (assign, v) = branch.value ?: (false to Scalar(Bool.TRUE))
-            Rule.Defined(head.copy(value = v, assign = assign), branch.body?.body.orEmpty(), elseRule = next, location = branch.location)
+        val elseRule = elses.indices.reversed().fold(null as Rule.Defined?) { next, i ->
+            val branch = elses[i]
+            val (assign, v) = branch.value ?: (head.assign to Scalar(Bool.TRUE))
+            val location = location(offset(branch.location), end)
+            // As in OPA, each node of a body without braces has the location of the branch.
+            val body = branch.body?.let { if (it.braces) it.body else it.body.map { e -> relocated(e, location) } }.orEmpty()
+            Rule.Defined(head.copy(args = elseArgs[i], value = v, assign = assign, location = branch.head), body, elseRule = next, location = location)
         }
         val chained = mutableListOf<RuleStatement>()
         while (true) {
@@ -179,11 +191,13 @@ private fun notConstant(t: Term): Term? = when (t) {
             val more = braceBody.parse(at) ?: break
             if (elseRule != null) throw error(at.offset, "expected else keyword")
             // The span of the first rule holds the source text of all the bodies. As in OPA, a more body has the `if` of the first body.
-            val location = location(at.offset)
-            chained += RuleStatement(Rule.Defined(head, more.payload, location = location), regoV1Errors(head, kind, location, body.copy(body = more.payload)))
+            // As in OPA, the head of a more body has the location of the body, except the ref of the head.
+            val location = location(at.offset, more.nextInput.offset)
+            val moreHead = head.copy(args = head.args?.let(::newWildcards)?.map { relocated(it, location) }, key = head.key?.let { relocated(it, location) }, value = head.value?.let { relocated(it, location) }, location = location)
+            chained += RuleStatement(Rule.Defined(moreHead, more.payload, location = location), regoV1Errors(head, kind, location, body.copy(body = more.payload)))
             cur = more.nextInput
         }
-        val first = Rule.Defined(head, body.body, elseRule = elseRule, location = loc, span = Span(input.offset, cur.offset))
+        val first = Rule.Defined(head, body.body, elseRule = elseRule, location = location(input.offset, end), span = Span(input.offset, cur.offset))
         val errors = regoV1Errors(head, kind, loc, body) + elses.flatMap { regoV1Errors(head, kind, it.location, it.body) }
         Output(listOf(RuleStatement(first, errors)) + chained, cur)
     }
@@ -198,11 +212,15 @@ private fun regoV1Errors(head: Head, kind: String, location: Location, body: Rul
     RegoException.parse(location, "`if` keyword is required before $kind body").takeIf { body != null && !body.withIf },
 )
 
+/** [args] with a new wildcard in place of each argument that is a wildcard, as OPA's `genwildcard` makes it. */
+private fun Grammar.newWildcards(args: List<Term>): List<Term> =
+    args.map { if (it is Var && it.name.startsWith("\$_")) newWildcard().at(it.location) else it }
+
 /** True if [t] has a var. */
 private fun hasVars(t: Term): Boolean = HashSet<String>().also { collectVars(t, it, true) }.isNotEmpty()
 
-/** The [body] of a rule, and whether `if` comes before it ([withIf]). */
-private data class RuleBody(val body: Body, val withIf: Boolean)
+/** The [body] of a rule, whether `if` comes before it ([withIf]), and whether braces hold it ([braces]). */
+private data class RuleBody(val body: Body, val withIf: Boolean, val braces: Boolean = true)
 
 /**
  * `if { ... }`, `if expression` or `{ ... }`. As in OPA, after a term ([afterTerm] is true: the value or the key of
@@ -210,7 +228,7 @@ private data class RuleBody(val body: Body, val withIf: Boolean)
  */
 private fun Grammar.ruleBody(afterTerm: Boolean): Parser<RuleBody> = Parser { input ->
     val at = space.parse(input)!!.nextInput
-    (if (afterTerm) atKeywordRefStart(keyword("if"), at) else keyword("if").parse(at))?.let { kw -> return@Parser inOrder(space, ifBody).map { (_, body) -> RuleBody(body, withIf = true) }.parse(kw.nextInput) }
+    (if (afterTerm) atKeywordRefStart(keyword("if"), at) else keyword("if").parse(at))?.let { kw -> return@Parser inOrder(space, ifBody).map { (_, body) -> body }.parse(kw.nextInput) }
     braceBody.map { RuleBody(it, withIf = false) }.parse(at)
 }
 
@@ -218,17 +236,21 @@ private fun Grammar.ruleBody(afterTerm: Boolean): Parser<RuleBody> = Parser { in
  * The body after `if`. As in OPA, it is one expression, unless the expression is a set literal that starts with `{`.
  * Then the braces hold a body. Thus `if { a | b }` is a set comprehension, and `if { a }` is a body.
  */
-private val Grammar.ifBody: Parser<Body> by parser {
+private val Grammar.ifBody: Parser<RuleBody> by parser {
     Parser { input ->
         val braces = input.value.startsWith("{", input.offset)
         // OPA tries the braces as a set first. If they do not hold a set, the errors of the try are not errors of the body.
         val one = if (!braces) expr.parse(input) else speculative { expr.parse(input)?.takeUnless { (it.payload.kind as? TermExpr)?.term is SetTerm } }
-        one?.let { Output(listOf(it.payload), it.nextInput) } ?: braceBody.parse(input)
+        one?.let { Output(RuleBody(listOf(it.payload), withIf = true, braces = false), it.nextInput) }
+            ?: braceBody.map { RuleBody(it, withIf = true) }.parse(input)
     }
 }
 
-/** An `else` branch: an optional value (`:=` or `=`) and an optional body. [location] is the location of the `else` keyword, as in OPA. */
-private class Else(val value: Pair<Boolean, Term>?, val body: RuleBody?, val location: Location)
+/**
+ * An `else` branch: an optional value (`:=` or `=`) and an optional body. [location] is the location of the `else`
+ * keyword, as in OPA. [head] is the location of the head of the branch: `else`, and the value if the branch has one.
+ */
+private class Else(val value: Pair<Boolean, Term>?, val body: RuleBody?, val location: Location, val head: Location)
 
 /** An `else` branch, which starts with the `else` keyword. As in OPA, it has a value, a body or both. */
 private val Grammar.elseClause: Parser<Else> by parser {
@@ -244,6 +266,7 @@ private val Grammar.elseClause: Parser<Else> by parser {
             val found = if (at.offset >= src.length) "eof" else src.substring(at.offset).takeWhile { !it.isWhitespace() }
             throw error(at.offset, "unexpected $found token: expected else value term or rule body")
         }
-        Output(Else(value?.payload, body?.payload, loc), cur)
+        val headEnd = value?.nextInput?.offset ?: (input.offset + "else".length)
+        Output(Else(value?.payload, body?.payload, loc, location(input.offset, headEnd)), cur)
     }
 }

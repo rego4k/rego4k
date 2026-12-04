@@ -157,6 +157,19 @@ parse missing.rego
 parse
 parse -f xml authz/authz.rego
 
+# parse --json-include: the locations of the nodes, and the comments
+parse -f json locations/locations.rego
+parse -f json --json-include locations locations/locations.rego
+parse -f json --json-include locations locations/crlf.rego
+parse -f json --json-include locations syntax/syntax.rego
+parse -f json --json-include -comments locations/locations.rego
+parse -f json --json-include=locations,-comments locations/locations.rego
+parse -f json --json-include locations --json-include comments locations/locations.rego
+parse -f json --json-include unknown,xlocations locations/locations.rego
+parse -f json --json-include locations parse-error/bad.rego
+parse --json-include locations locations/locations.rego
+parse --json-include -comments locations/locations.rego
+
 # build
 build -b authz
 build -b authz -o out.tar.gz

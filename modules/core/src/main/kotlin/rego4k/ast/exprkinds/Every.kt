@@ -4,6 +4,7 @@ import rego4k.ast.traversals.equalNodes
 import java.util.Objects
 import rego4k.ast.*
 import rego4k.ast.terms.*
+import rego4k.ast.sources.Location
 import rego4k.parser.body
 
 /**
@@ -20,7 +21,14 @@ import rego4k.parser.body
  * # Every(key = i, value = user, domain = input.users, body = [TermExpr(gte(user.age, 18))]): with the index (or object key)
  * ```
  */
-data class Every(val key: Term?, val value: Term, val domain: Term, val body: Body) : ExprKind {
+data class Every(
+    val key: Term?,
+    val value: Term,
+    val domain: Term,
+    val body: Body,
+    /** The location of the keyword `every`, as OPA's parser gives it. It does not take part in `equals`. */
+    val location: Location? = null,
+) : ExprKind {
     private val hash = Objects.hash(key, value, domain, body) // The parts computed their hashes when they were made, so this needs no recursion.
 
     override fun equals(other: Any?) = other is Every && equalNodes(this, other)

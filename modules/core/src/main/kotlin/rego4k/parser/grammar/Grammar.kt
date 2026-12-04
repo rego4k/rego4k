@@ -138,7 +138,7 @@ import rego4k.optins.Rego4kVolatile
      */
     fun commentList(): List<Comment> = comments.map { (start, end) ->
         val text = src.substring(start + 1, end)
-        Comment(location(start), if (text == "\r") "" else text.take(maxOf(text.trimEnd('\r').length, 1)))
+        Comment(location(start, end), if (text == "\r") "" else text.take(maxOf(text.trimEnd('\r').length, 1)))
     }
 
     /** `import future.keywords.and|or|not` or `import rego.v2` sets this value. It enables the grammar of `and` and `or`. */
@@ -413,7 +413,8 @@ import rego4k.optins.Rego4kVolatile
     private fun errorLocation(offset: Int): Location = when {
         offset >= src.length -> location(src.length).let { it.copy(col = it.col - 1) }
         source[offset] == '\n' -> location(offset + 1).copy(col = 0)
-        else -> location(offset)
+        // As in OPA, the text of the location is the text of the token.
+        else -> location(offset, tokenEnd(src, offset))
     }
 
     /** True if Go's `unicode.IsSpace` is true for the byte [b]. OPA reads each byte of the source as a rune here. */

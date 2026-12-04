@@ -64,9 +64,9 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
     override fun format(name: RegoFileName, module: RegoFile): String = opaErrors { Formatter.format(module.source, name.value) }
 
     /** OPA's AST JSON of the module. A module that enables `not { }` writes each `not` as a `not` node. */
-    override fun parse(name: RegoFileName, module: RegoFile): Value = opaErrors {
+    override fun parse(name: RegoFileName, module: RegoFile, locations: Boolean): Value = opaErrors {
         val parsed = rego.parser.parseModule(module.source, name.value)
-        AstJson(notNodes = parsed.imports.any { it.enablesNotBodies }).module(parsed)
+        AstJson(notNodes = parsed.imports.any { it.enablesNotBodies }, locations = locations).module(parsed)
     }
 
     /**

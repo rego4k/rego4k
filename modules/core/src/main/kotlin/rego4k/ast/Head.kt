@@ -1,6 +1,7 @@
 package rego4k.ast
 
 import rego4k.ast.terms.*
+import rego4k.ast.sources.Location
 
 /**
  * The part of a rule before `if`. It tells what the rule defines and the value that the rule gives.
@@ -28,4 +29,10 @@ data class Head(
     val value: Term? = null,
     /** Whether the rule gives the value with `:=` and not with `=`. */
     val assign: Boolean = false,
+    /**
+     * The location of the head, as OPA's parser gives it. Its text starts at the name and ends after the value, the key
+     * or the arguments, for example `p contains x`. The head of an `else` branch starts at `else`. The head of a more body
+     * (`p if { a } { b }`) has the location of the body.
+     */
+    val location: Location? = null,
 )

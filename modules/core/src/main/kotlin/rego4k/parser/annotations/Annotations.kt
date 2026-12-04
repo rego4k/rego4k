@@ -17,7 +17,16 @@ import rego4k.optins.Rego4kVolatile
     /** True if the comment starts a `# METADATA` block: it is in column 1, and its text starts with `METADATA`. */
     val Comment.isMetadata: Boolean get() = location.col == 1 && text.trim().startsWith("METADATA")
 
-    /** A `# METADATA` block: the [location] of its first comment, and the parsed YAML of the block. */
+    /**
+     * The text of a block, as OPA makes it for the location of the block: `# METADATA`, then `# ` and the text of each
+     * comment of the YAML without its first space, with a newline between the lines.
+     */
+    private fun text(block: List<Comment>) = "# METADATA\n" + block.drop(1).joinToString("\n") { "# " + it.text.removePrefix(" ") }
+
+    /**
+     * A `# METADATA` block: the [location] of its first comment, with the [text] of the block, and the parsed YAML of
+     * the block.
+     */
     class Block(val location: Location, val annotations: Obj)
 
     /**
@@ -35,7 +44,7 @@ import rego4k.optins.Rego4kVolatile
             val block = mutableListOf(comments[i])
             i++
             while (i < comments.size && comments[i].continues(comments[i - 1])) block += comments[i++]
-            blocks += Block(block[0].location, parse(block, context))
+            blocks += Block(block[0].location.copy(text = text(block)), parse(block, context))
         }
         return blocks
     }

@@ -120,7 +120,7 @@ private fun numberErrors(s: String, offset: Int): List<String> {
 }
 
 /** The end of the token of OPA's scanner that starts at [start] of [s]. */
-private fun tokenEnd(s: String, start: Int): Int {
+@Rego4kVolatile fun tokenEnd(s: String, start: Int): Int {
     val c = s[start]
     val next = s.getOrNull(start + 1)
     fun after(i: Int) = minOf(i + 1, s.length)

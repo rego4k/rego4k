@@ -1,5 +1,6 @@
 package rego4k.parser.terms
 
+import java.nio.CharBuffer
 import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
@@ -13,6 +14,7 @@ import rego4k.ast.terms.Call
 import rego4k.parser.expr
 import rego4k.parser.grammar.scannerErrors
 import rego4k.ast.terms.TemplateString
+import rego4k.ast.sources.Location
 import rego4k.ast.terms.Term
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.parser
@@ -35,6 +37,13 @@ import rego4k.optins.Rego4kVolatile
         // The error of a part is at the start of its token: the `$` of the first part, or the `}` before a later part.
         var partStart = o + 1
         var partToken = o
+        // As in OPA, the location of a text part starts at the `$` or after the `}`, and ends after the `{` or the quote.
+        val textLocations = mutableListOf<Location>()
+        // A part that starts with a newline is in column 0 of the next row, as OPA's scanner gives it.
+        fun textLocation(end: Int) {
+            val start = if (partToken == o) o else partToken + 1
+            textLocations += if (s[start] == '\n') location(start + 1).copy(col = 0, text = CharBuffer.wrap(s, start, end)) else location(start, end)
+        }
         var escapes = false
         var controls = false
         fun endPart(end: Int) {
@@ -54,11 +63,11 @@ import rego4k.optins.Rego4kVolatile
                 c == '\n' && !raw -> throw error(partToken, "non-terminated string")
                 c == '{' -> {
                     endPart(i)
-                    if (text.isNotEmpty()) { parts += text.toString(); text.clear() }
+                    if (text.isNotEmpty()) { parts += text.toString(); text.clear(); textLocation(i + 1) }
                     val inner = templateExpression(Input(s, i + 1))
                     val e = inner.payload
                     val term = (e.kind as? TermExpr)?.term?.takeIf { e.with.isEmpty() }
-                    parts += term ?: e.copy(location = location(i))
+                    parts += term ?: e
                     i = inner.nextInput.offset
                     partStart = i - 1
                     partToken = i - 1
@@ -68,8 +77,8 @@ import rego4k.optins.Rego4kVolatile
                 else -> { text.append(c); i++ }
             }
         }
-        if (text.isNotEmpty()) parts += text.toString()
-        Output(TemplateString(parts), input.copy(offset = i))
+        if (text.isNotEmpty()) { parts += text.toString(); textLocation(i) }
+        Output(TemplateString(parts, textLocations = textLocations), input.copy(offset = i))
     }
 }
 

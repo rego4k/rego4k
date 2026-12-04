@@ -18,7 +18,15 @@ import rego4k.ast.Expr
  * Each item of [parts] is a literal String, a Term or an [rego4k.ast.Expr].
  * An [rego4k.ast.Expr] item is a placeholder with `with` modifiers.
  */
-data class TemplateString(val parts: List<Any /* String | Term | Expr */>, override val location: Location? = null) : Term {
+data class TemplateString(
+    val parts: List<Any /* String | Term | Expr */>,
+    override val location: Location? = null,
+    /**
+     * The location of each text part, in the order of the text parts, as OPA's parser gives it. A location starts at the
+     * `$` or after the `}` before the part, and ends after the `{` or the quote after the part. It does not take part in `equals`.
+     */
+    val textLocations: List<Location> = emptyList(),
+) : Term {
     private val hash = parts.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
 
     override fun equals(other: Any?) = other is TemplateString && equalNodes(this, other)

@@ -36,7 +36,7 @@ See [`rego4k-cli-full`](../full/README.md) for the jar and its start script. An 
 | `eval <query>` | `-d`, `-b`, `-i`, `-I` (`--stdin-input`), `--stdin`, `-f` (`json`, `values`, `bindings`, `pretty`, `raw`, `discard`), `--strict-builtin-errors`, `--explain` (`off`, `full`, `notes`, `fails`, `debug`), `--fail`, `--fail-defined` |
 | `check <path>...` | `-b`, `-f` (`pretty`, `json`) |
 | `fmt [path...]` | `-w`, `-l`, `-d` (`--diff`), `--fail` |
-| `parse <path>` | `-f` (`pretty`, `json`) |
+| `parse <path>` | `-f` (`pretty`, `json`), `--json-include` (`locations`, `comments`, and `-` before an option to exclude it) |
 | `test <path>...` | `-v`, `-b`, `-r` (`--run`), `-z`, `--strict-builtin-errors`, `--fail-on-empty` |
 | `build <path>...` | `-b`, `-o`, `-r` (`--revision`) |
 
@@ -56,7 +56,7 @@ rego4k does not have stops, and does not get another result. The flags are:
 - `check`: `--capabilities`, `--compatible`, `--ignore`, `-m`, `-s`, `-S` (`--strict`), `--v0-compatible` and `--v0-v1`.
   rego4k's compiler has no strict mode.
 - `fmt`: `--capabilities`, `--check-result`, `--compatible`, `--drop-v0-imports`, `--v0-compatible` and `--v0-v1`.
-- `parse`: `--compatible`, `--json-include` and `--v0-compatible`.
+- `parse`: `--compatible` and `--v0-compatible`.
 - `test`: `--bench`, `--benchmem`, `--capabilities`, `--compatible`, `--count`, `-c` (`--coverage`), `--coverage-runs`,
   `--explain`, `-f` (`--format`), `--ignore`, `-m`, `-p`, `-s`, `--sort`, `-t`, `--threshold`, `--timeout`,
   `--v0-compatible`, `--var-values` and `-w`. `-b` with more than one path is also an error: rego4k reads one bundle.
@@ -71,12 +71,13 @@ are unknown commands, with the exit code 1.
 
 `ComparisonWithOpaTest` runs each line of `commands.txt` with `opa` and with the commands in a new JVM (`OpaCli.kt`),
 each in its own copy of `files/`, and compares the exit codes, the output, the errors and the files that the command wrote. It reads a bundle
-that `build` wrote as its files. It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`. The 205 lines run in
+that `build` wrote as its files. It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`. The 216 lines run in
 about 15 s, with 4 commands at a time.
 
 The lines cover each command with its main flags, each output format of `eval`, the exit codes, the errors of a parse,
-a compile, a type check, a builtin, a conflict and a missing file, and the errors of the command line. 199 lines give
-the same output. The other 6 lines are known differences. The test checks that they still differ:
+a compile, a type check, a builtin, a conflict and a missing file, the errors of the command line, and the locations
+and the comments of `parse --json-include`. 210 lines give the same output. The other 6 lines are known differences.
+The test checks that they still differ:
 - `eval --explain debug`: rego4k's trace has no event for a unification of two scalars, for example
   `Unify "alice" = "alice"`.
 - `version`, `eval --partial`, `check --strict`, `build -O 1` and `test --format=json`: rego4k does not have these

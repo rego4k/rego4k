@@ -1,5 +1,6 @@
 package rego4k.parser.terms
 
+import java.nio.CharBuffer
 import parser4k.Output
 import parser4k.Parser
 import parser4k.char
@@ -40,16 +41,20 @@ import rego4k.optins.Rego4kVolatile
         var cur = p.nextInput
         if ((t is Scalar || t is TemplateString) && src.getOrNull(cur.offset)?.let { it in ".[(" } == true)
             recordError(input.offset, "illegal ref (head cannot be ${t.typeName})")
+        // As in OPA, the text of a ref or a call starts at the last token of the primary term, for example at the `]` of
+        // `[1][0]`. Its row and its column are the start of the primary term.
+        val textStart = if (src.getOrNull(cur.offset - 1)?.let { it in ")]}" } == true) cur.offset - 1 else input.offset
+        fun refLocation(end: Int) = location(input.offset).copy(text = CharBuffer.wrap(src, textStart, end))
         while (true) {
             val s = suffix.parse(cur) ?: if (src.getOrNull(cur.offset)?.let { it in ".[(" } == true) return@Parser null else break
             t = when (val sx = s.payload) {
-                is Suffix.Path -> (if (t is Ref) t.append(sx.term) else Ref(t, listOf(sx.term))).at(location(input.offset, s.nextInput.offset))
+                is Suffix.Path -> (if (t is Ref) t.append(sx.term) else Ref(t, listOf(sx.term))).at(refLocation(s.nextInput.offset))
                 is Suffix.Args -> {
                     // As in OPA, any term with a path can be an operator (`input[0](1)`), but args cannot come after a call.
                     if (t is Call) break
-                    val op = t as? Ref ?: Ref(t, emptyList())
-                    if (op == Ref(Var("set"), emptyList()) && sx.args.isEmpty()) SetTerm(emptyList(), location(input.offset, s.nextInput.offset))
-                    else Call(op, sx.args, location(input.offset, s.nextInput.offset))
+                    val op = t as? Ref ?: Ref(t, emptyList(), t.location)
+                    if (op == Ref(Var("set"), emptyList()) && sx.args.isEmpty()) SetTerm(emptyList(), refLocation(s.nextInput.offset))
+                    else Call(op, sx.args, refLocation(s.nextInput.offset))
                 }
             }
             cur = s.nextInput
@@ -67,7 +72,7 @@ import rego4k.optins.Rego4kVolatile
         val t = postfixTerm.parse(input) ?: return@Parser null
         val ref = when (val p = t.payload) {
             is Ref -> p
-            is Var -> Ref(p, emptyList())
+            is Var -> Ref(p, emptyList(), p.location)
             else -> return@Parser fail(input, "reference")
         }
         if (ref.head == Var("contains")) fail(input, "reference") else Output(ref, t.nextInput)

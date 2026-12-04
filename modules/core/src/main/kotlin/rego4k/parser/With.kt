@@ -27,7 +27,8 @@ import rego4k.optins.Rego4kVolatile
         val asAt = space.parse(target.nextInput)!!.nextInput
         val afterAs = keyword("as").parse(asAt) ?: return@Parser null.also { note(asAt.offset, "expected as keyword") }
         val value = inOrder(space, infixTerm).parse(afterAs.nextInput) ?: return@Parser null
-        Output(With(target.payload, value.payload.second), value.nextInput)
+        val keyword = space.parse(input)!!.nextInput.offset
+        Output(With(target.payload, value.payload.second, location(keyword, value.nextInput.offset)), value.nextInput)
     }
 }
 

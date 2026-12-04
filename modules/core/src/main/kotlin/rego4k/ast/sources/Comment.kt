@@ -1,7 +1,8 @@
 package rego4k.ast.sources
 
 /**
- * A comment of the source text: the [location] of its `#`, and its [text] after the `#`.
+ * A comment of the source text: the [location] of its `#`, and its [text] after the `#`. The text of the location is
+ * the whole comment, from the `#` to the end of the row, as in OPA.
  * As in OPA, the text does not include the carriage returns at its end.
  *
  * ```rego

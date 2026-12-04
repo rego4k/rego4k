@@ -1,6 +1,11 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.Body
+import rego4k.ast.Expr
+import rego4k.ast.With
+import rego4k.ast.exprkinds.*
+import rego4k.optins.Rego4kVolatile
 
 import rego4k.values.RegoText
 import rego4k.values.Str
@@ -46,6 +51,48 @@ fun Term.at(location: Location?): Term = when (this) {
     is SetCompr -> copy(location = location)
     is ObjectCompr -> copy(location = location)
     is TemplateString -> copy(location = location)
+}
+
+/**
+ * [node], a term or an expression, with [location] on each node in it: each term, expression, `with`, `some` and
+ * `every`. OPA's parser does this (`setLocRecursive`) for the body of an `else` branch without braces, and for the head
+ * of a more body (`p if { a } { b }`).
+ */
+@Rego4kVolatile fun <N : Any> relocated(node: N, location: Location): N {
+    val relocate = DeepRecursiveFunction<Any, Any> { x ->
+        suspend fun DeepRecursiveScope<Any, Any>.t(t: Term) = callRecursive(t) as Term
+        suspend fun DeepRecursiveScope<Any, Any>.e(e: Expr) = callRecursive(e) as Expr
+        suspend fun DeepRecursiveScope<Any, Any>.b(b: Body) = b.map { e(it) }
+        when (x) {
+            is Var -> x.copy(location = location)
+            is Scalar -> x.copy(location = location)
+            is Ref -> Ref(t(x.head), x.path.map { t(it) }, location)
+            is Call -> Call(t(x.op) as Ref, x.args.map { t(it) }, location)
+            is ArrayTerm -> ArrayTerm(x.items.map { t(it) }, location)
+            is SetTerm -> SetTerm(x.items.map { t(it) }, location)
+            is ObjectTerm -> ObjectTerm(x.entries.map { (k, v) -> t(k) to t(v) }, location)
+            is ArrayCompr -> ArrayCompr(t(x.head), b(x.body), location)
+            is SetCompr -> SetCompr(t(x.head), b(x.body), location)
+            is ObjectCompr -> ObjectCompr(t(x.key), t(x.value), b(x.body), location)
+            is TemplateString -> TemplateString(x.parts.map { if (it is String) it else callRecursive(it) }, location, x.textLocations.map { location })
+            is Expr -> {
+                val kind = when (val k = x.kind) {
+                    is TermExpr -> TermExpr(t(k.term))
+                    is SomeDecl -> SomeDecl(k.vars.map { t(it) as Var }, location)
+                    is SomeIn -> SomeIn(k.key?.let { t(it) }, t(k.value), t(k.collection), location, location, location)
+                    is Every -> Every(k.key?.let { t(it) }, t(k.value), t(k.domain), b(k.body), location)
+                    is Not -> Not(e(k.expr))
+                    is Block -> Block(b(k.body))
+                    is Logic.And -> Logic.And(e(k.left), e(k.right))
+                    is Logic.Or -> Logic.Or(e(k.left), e(k.right))
+                }
+                x.copy(kind = kind, with = x.with.map { With(t(it.target) as Ref, t(it.value), location) }, location = location)
+            }
+            else -> error("not a term or an expression: $x")
+        }
+    }
+    @Suppress("UNCHECKED_CAST")
+    return relocate(node) as N
 }
 
 /**

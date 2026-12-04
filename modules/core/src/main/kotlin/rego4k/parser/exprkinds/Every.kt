@@ -38,6 +38,6 @@ import rego4k.optins.Rego4kVolatile
         val open = inOrder(token("{"), space).parse(after)?.nextInput ?: return@Parser expected("missing body")
         if (token("}").parse(open) != null) throw error(open.offset, "found empty body")
         val rest = inOrder(bodyBefore("}"), space, token("}")).parse(open) ?: return@Parser null
-        Output(Every(key, value, domain, rest.payload.first), rest.nextInput)
+        Output(Every(key, value, domain, rest.payload.first, location(input.offset, input.offset + "every".length)), rest.nextInput)
     }
 }

@@ -1,5 +1,6 @@
 package rego4k.parser.terms
 
+import java.nio.CharBuffer
 import parser4k.Output
 import parser4k.Parser
 import parser4k.char
@@ -7,6 +8,7 @@ import parser4k.inOrder
 import parser4k.oneOf
 import parser4k.with
 import rego4k.ast.terms.Term
+import rego4k.ast.terms.at
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
@@ -56,11 +58,12 @@ private val Grammar.keyValueMembership: Parser<Term> by parser {
         val more = speculative({ !inMissing }) {
             value.parse(key.nextInput)?.let { v ->
                 val afterIn = inKeyword.parse(v.nextInput) ?: return@speculative null.also { inMissing = true }
-                comparison.parse(afterIn.nextInput)?.let { xs -> Output(v.payload.val4 to xs.payload, xs.nextInput) }
+                val inAt = space.parse(v.nextInput)!!.nextInput.offset
+                comparison.parse(afterIn.nextInput)?.let { xs -> Output(Triple(v.payload.val4, xs.payload, location(inAt, inAt + "in".length)), xs.nextInput) }
             }
         } ?: return@Parser key
         val args = listOf(key.payload, more.payload.first, more.payload.second)
-        Output(call("internal.member_3", args, location(input.offset, more.nextInput.offset)), more.nextInput)
+        Output(call("internal.member_3", args, location(input.offset, more.nextInput.offset), more.payload.third), more.nextInput)
     }
 }
 @Rego4kVolatile val Grammar.comparison: Parser<Term> by parser {
@@ -81,7 +84,8 @@ private val Grammar.parens: Parser<Term> by parser {
     val open = inOrder(char('('), space, infixTerm, space)
     Parser { input ->
         val inner = open.parse(input) ?: return@Parser null
-        token(")").parse(inner.nextInput)?.let { Output(inner.payload.val3, it.nextInput) }
+        // As in OPA, the term keeps its row and its column, and its text includes the parentheses.
+        token(")").parse(inner.nextInput)?.let { Output(inner.payload.val3.let { t -> t.at(t.location?.copy(text = CharBuffer.wrap(src, input.offset, it.nextInput.offset))) }, it.nextInput) }
             ?: failWith(inner.nextInput.offset, "non-terminated expression")
     }
 }

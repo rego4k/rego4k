@@ -37,7 +37,11 @@ import rego4k.optins.Rego4kVolatile
             ?: orExpr.parse(input) ?: return@Parser null
         // As in OPA, `some x` without `in` cannot have `with` modifiers.
         val w = if (e.payload.kind is SomeDecl) Output(emptyList(), e.nextInput) else withs.parse(e.nextInput)!!
-        Output(withWiths(e.payload, w.payload).copy(location = location(input.offset, w.nextInput.offset)), w.nextInput)
+        val location = location(input.offset, w.nextInput.offset)
+        val out = withWiths(e.payload, w.payload).copy(location = location)
+        // As in OPA, the operand of a `not` without braces has the location of the whole expression.
+        val not = out.kind as? Not
+        Output(if (not != null && not.expr.kind !is Block) out.copy(kind = Not(not.expr.copy(location = location))) else out, w.nextInput)
     }
 }
 

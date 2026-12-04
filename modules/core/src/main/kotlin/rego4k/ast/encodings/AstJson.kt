@@ -5,6 +5,7 @@ import rego4k.ast.terms.*
 import rego4k.ast.exprkinds.*
 import rego4k.values.*
 import rego4k.ast.sources.Comment
+import rego4k.ast.sources.Location
 import rego4k.ast.traversals.compareTerms
 import java.util.Base64
 import rego4k.optins.Rego4kVolatile
@@ -13,12 +14,29 @@ import rego4k.optins.Rego4kVolatile
  * Writes a parsed module, or a node of it, as OPA AST JSON, as `opa parse --format json` does.
  * If [notNodes] is true, each `not` becomes a `not` node, as in a module that enables `not { }`
  * (see [Import.enablesNotBodies]). If not, it becomes a negated expression. A `not` with a body is always a `not` node.
+ * If [locations] is true, each node has its `location`, with its text in base64, as `opa parse --json-include locations`
+ * writes it. As in OPA, a `not`, an `and` and an `or` node have no location.
  * [varName] gives the name of each var, for example OPA's name of a var that the compiler made. By default, it gives
  * OPA's name of a wildcard of the parser: `$0`.
  */
-@Rego4kVolatile class AstJson(private val notNodes: Boolean, private val varName: (String) -> String = { name -> WILDCARD.replace(name) { "$" + it.groupValues[1] } }) {
+@Rego4kVolatile class AstJson(
+    private val notNodes: Boolean,
+    private val locations: Boolean = false,
+    private val varName: (String) -> String = { name -> WILDCARD.replace(name) { "$" + it.groupValues[1] } },
+) {
     private fun t(type: String, value: Value? = null): Obj =
         Obj(listOfNotNull(Str("type") to Str(type), value?.let { Str("value") to it }))
+
+    /** [node] with the member `location`, if [locations] is true and the node has a location. */
+    private fun Obj.at(location: Location?): Obj = if (locations && location != null) with(Str("location"), location(location)) else this
+
+    /** A location, as OPA writes it: the file, the row, the column and the bytes of the text in base64, if it has a text. */
+    private fun location(l: Location): Obj = Obj(listOfNotNull(
+        Str("file") to Str(l.file),
+        Str("row") to Num(l.row),
+        Str("col") to Num(l.col),
+        l.text.takeIf { it.isNotEmpty() }?.let { Str("text") to Str(Base64.getEncoder().encodeToString(it.toString().toByteArray(Charsets.UTF_8))) },
+    ))
 
     /** The term [x]. A scalar term can hold a collection, which the compiler made of constant terms. */
     fun term(x: Term): Value = when (x) {
@@ -32,7 +50,24 @@ import rego4k.optins.Rego4kVolatile
         is SetCompr -> t("setcomprehension", Obj.of("term" to term(x.head), "body" to body(x.body)))
         is ObjectCompr -> t("objectcomprehension", Obj.of("key" to term(x.key), "value" to term(x.value), "body" to body(x.body)))
         is Call -> t("call", Arr(listOf(term(x.op)) + x.args.map { term(it) }))
-        is TemplateString -> t("templatestring", Arr(x.parts.map { if (it is Term) term(it) else Str(it.toString()) }))
+        is TemplateString -> t("templatestring", templateString(x))
+    }.let { (it as? Obj)?.at(x.location) ?: it }
+
+    /**
+     * The value of a template string: its parts and whether it is a raw template (`multi_line`). A text part is a string
+     * term. As in OPA, a placeholder with a scalar is the scalar, and each other placeholder is an expression.
+     */
+    private fun templateString(x: TemplateString): Obj {
+        val texts = x.textLocations.iterator()
+        val parts = x.parts.map { part ->
+            when (part) {
+                is Scalar -> term(part)
+                is Term -> expr(Expr(TermExpr(part), location = part.location), 0)
+                is Expr -> expr(part, 0)
+                else -> t("string", Str(part.toString())).at(if (texts.hasNext()) texts.next() else null)
+            }
+        }
+        return Obj.of("parts" to Arr(parts), "multi_line" to Bool(x.location?.text?.startsWith("$`") == true))
     }
 
     /** The value [v] as a term, for example `{"type": "array", "value": [...]}`. */
@@ -53,9 +88,9 @@ import rego4k.optins.Rego4kVolatile
         if (negated != null && !notNodes && negated.expr.kind !is Block) return (expr(negated.expr.copy(with = e.with), i) as Obj).with(Str("negated"), Bool.TRUE)
         val terms: Value = when (val k = e.kind) {
             is TermExpr -> (k.term as? Call)?.let { c -> Arr(listOf(term(c.op)) + c.args.map { term(it) }) } ?: term(k.term)
-            is SomeDecl -> Obj.of("symbols" to Arr(k.vars.map { term(it) }))
-            is SomeIn -> Obj.of("symbols" to Arr(listOf(someIn(listOfNotNull(k.key, k.value, k.collection)))))
-            is Every -> Obj.of("key" to (k.key?.let { term(it) } ?: Null), "value" to term(k.value), "domain" to term(k.domain), "body" to body(k.body))
+            is SomeDecl -> Obj.of("symbols" to Arr(k.vars.map { term(it) })).at(k.location)
+            is SomeIn -> Obj.of("symbols" to Arr(listOf(someIn(k)))).at(k.location)
+            is Every -> Obj.of("key" to (k.key?.let { term(it) } ?: Null), "value" to term(k.value), "domain" to term(k.domain), "body" to body(k.body)).at(k.location)
             is Block -> t("block", body(k.body))
             is Not -> notNode(k.expr)
             is Logic -> Obj(listOfNotNull(
@@ -68,16 +103,20 @@ import rego4k.optins.Rego4kVolatile
         }
         val out = mutableListOf<Pair<Value, Value>>(Str("index") to Num(i), Str("terms") to terms)
         if (e.generated) out += Str("generated") to Bool.TRUE
-        if (e.with.isNotEmpty()) out += Str("with") to Arr(e.with.map { Obj.of("target" to term(it.target), "value" to term(it.value)) })
-        return Obj(out)
+        if (e.with.isNotEmpty()) out += Str("with") to Arr(e.with.map { Obj.of("target" to term(it.target), "value" to term(it.value)).at(it.location) })
+        return Obj(out).at(e.location)
     }
 
     /**
      * The symbol of `some ... in ...`, as OPA's parser makes it: a call of `internal.member_2` with the value and the
-     * collection, or of `internal.member_3` with the key too.
+     * collection, or of `internal.member_3` with the key too. Each part of the operator has the location of `in`.
      */
-    private fun someIn(args: List<Term>): Value =
-        t("call", Arr(listOf(t("ref", Arr(listOf(t("var", Str("internal")), t("string", Str("member_${args.size}")))))) + args.map { term(it) }))
+    private fun someIn(k: SomeIn): Value {
+        val args = listOfNotNull(k.key, k.value, k.collection)
+        fun part(type: String, value: String) = t(type, Str(value)).at(k.inLocation)
+        val op = t("ref", Arr(listOf(part("var", "internal"), part("string", "member_${args.size}")))).at(k.inLocation)
+        return t("call", Arr(listOf(op) + args.map { term(it) })).at(k.membershipLocation)
+    }
 
     /** OPA's `not` node. For a block after `not`, the node has the expressions of the block, and an explicit body. */
     private fun notNode(e: Expr): Obj = Obj.of("type" to Str("not"), "body" to operand(e), "explicit_body" to Bool(e.kind is Block))
@@ -88,8 +127,8 @@ import rego4k.optins.Rego4kVolatile
     /** The OPA AST JSON of the body [b]: an array with the JSON of each expression and its index. */
     fun body(b: Body): Value = Arr(b.mapIndexed { i, e -> expr(e, i) })
 
-    /** The OPA AST JSON of the rule [r]. */
-    fun rule(r: Rule): Value {
+    /** The OPA AST JSON of the rule [r]. [r] is an `else` branch if [isElse] is true. */
+    fun rule(r: Rule, isElse: Boolean = false): Value {
         val h = r.head
         // OPA's head has a name if its ref has one part, or two parts and a value, as in `p[x] := y`.
         val named = h.ref.path.isEmpty() || h.ref.path.size == 1 && h.value != null && h.args == null
@@ -103,33 +142,61 @@ import rego4k.optins.Rego4kVolatile
         val key = h.key ?: h.ref.path.singleOrNull()?.takeIf { h.args == null && (defined.isEmpty() || it !is Scalar) }
         key?.let { head += Str("key") to term(it) }
         // A rule of a set (`p contains x`) has a key and no value. Another rule without a value has the value `true`.
-        (h.value ?: Scalar(Bool.TRUE).takeIf { h.key == null })?.let { head += Str("value") to term(it) }
+        // As in OPA, this `true` has the location of the head in `p[x] if` and in a more body (a rule without a span).
+        val generatedValueAt = h.location.takeIf { h.ref.path.size == 1 && h.args == null && defined.isNotEmpty() && !isElse || r.span == null && !isElse }
+        val value = h.value ?: Scalar(Bool.TRUE, generatedValueAt).takeIf { h.key == null }
+        value?.let { head += Str("value") to term(it) }
         if (h.assign) head += Str("assign") to Bool.TRUE
-        // A rule without a body has the body `true`, which OPA marks as generated.
-        val body = defined
-        val generated = Obj.of("generated" to Bool.TRUE, "index" to Num.ZERO, "terms" to t("boolean", Bool.TRUE))
-        val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head), Str("body") to if (body.isEmpty()) Arr(listOf(generated)) else body(body))
+        // A rule without a body has the body `true`, which OPA marks as generated. Its location depends on the rule, as
+        // in OPA: the rule for a default rule and an `else` branch, the name for `p contains x`, and else the value.
+        val generatedAt = when {
+            r is Rule.Default || isElse -> r.location
+            h.key != null -> h.ref.head.location
+            else -> h.value?.location
+        }
+        val generated = Obj.of("generated" to Bool.TRUE, "index" to Num.ZERO, "terms" to t("boolean", Bool.TRUE).at(generatedAt)).at(generatedAt)
+        val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head).at(h.location), Str("body") to if (defined.isEmpty()) Arr(listOf(generated)) else body(defined))
         when (r) {
             is Rule.Default -> out += Str("default") to Bool.TRUE
-            is Rule.Defined -> r.elseRule?.let { out += Str("else") to rule(it) }
+            is Rule.Defined -> r.elseRule?.let { out += Str("else") to rule(it, isElse = true) }
         }
-        if (r.annotations.isNotEmpty()) out += Str("annotations") to Arr(r.annotations.map { it.value })
-        return Obj(out)
+        if (r.annotations.isNotEmpty()) out += Str("annotations") to Arr(r.annotations.map(::annotation))
+        return Obj(out).at(r.location)
     }
 
+    /** The annotations of a `# METADATA` block, with the location of the block. */
+    private fun annotation(a: rego4k.ast.annotations.Annotation): Value = (a.value as? Obj)?.at(a.location) ?: a.value
+
+    /**
+     * The OPA AST JSON of the module [m]. As in OPA, `annotations` holds the annotations of the package and of each rule.
+     * The path of the package starts with `data`, which has the location of the first part of the path.
+     */
     fun module(m: Module): Value {
-        val pkgPath = listOf(t("var", Str("data"))) + listOf((m.pkg.head as Var).name).plus(m.pkg.path.map { ((it as Scalar).value as Str).value }).map { t("string", Str(it)) }
+        val first = m.pkg.head.location
+        val pkgPath = listOf(t("var", Str("data")).at(first), t("string", Str((m.pkg.head as Var).name)).at(first)) +
+            m.pkg.path.map { t("string", (it as Scalar).value as Str).at(it.location) }
+        val annotations = m.annotations + m.rules.flatMap { it.annotations }
         return Obj(listOfNotNull(
-            Str("package") to Obj.of("path" to Arr(pkgPath)),
-            m.imports.takeIf { it.isNotEmpty() }?.let { Str("imports") to Arr(it.map { i -> Obj(listOfNotNull(Str("path") to term(i.path), i.alias?.let { a -> Str("alias") to Str(a) })) }) },
-            m.rules.takeIf { it.isNotEmpty() }?.let { Str("rules") to Arr(it.map(::rule)) },
+            Str("package") to Obj.of("path" to Arr(pkgPath)).at(m.packageLocation),
+            m.imports.takeIf { it.isNotEmpty() }?.let { Str("imports") to Arr(it.map(::import)) },
+            annotations.takeIf { it.isNotEmpty() }?.let { Str("annotations") to Arr(it.map(::annotation)) },
+            m.rules.takeIf { it.isNotEmpty() }?.let { Str("rules") to Arr(it.map { r -> rule(r) }) },
             m.comments.takeIf { it.isNotEmpty() }?.let { Str("comments") to Arr(it.map(::comment)) },
         ))
     }
 
-    /** A comment, as OPA writes it: the location, and the bytes of the text after the `#` in base64. */
+    /** An import, with the location of the keyword `import` and of the alias. */
+    private fun import(i: Import): Value {
+        val out = Obj(listOfNotNull(Str("path") to term(i.path), i.alias?.let { a -> Str("alias") to Str(a) })).at(i.location)
+        return if (locations && i.aliasLocation != null) out.with(Str("alias_location"), location(i.aliasLocation)) else out
+    }
+
+    /**
+     * A comment, as OPA writes it: the location, and the bytes of the text after the `#` in base64. OPA always writes the
+     * location of a comment. Its text, from the `#` to the end of the row, is there only if [locations] is true.
+     */
     private fun comment(c: Comment) = Obj.of(
-        "Location" to Obj.of("col" to Num(c.location.col), "file" to Str(c.location.file), "row" to Num(c.location.row)),
+        "Location" to if (locations) location(c.location) else location(c.location.copy(text = "")),
         "Text" to Str(Base64.getEncoder().encodeToString(c.text.toByteArray(Charsets.UTF_8))),
     )
 

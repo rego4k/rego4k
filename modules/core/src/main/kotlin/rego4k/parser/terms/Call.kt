@@ -1,5 +1,6 @@
 package rego4k.parser.terms
 
+import java.nio.CharBuffer
 import parser4k.Output
 import parser4k.Parser
 import parser4k.char
@@ -22,8 +23,9 @@ import rego4k.optins.Rego4kVolatile
 // Operators. Each operator becomes a [Call] of the builtin with the operator's name: `a + b` is `plus(a, b)`.
 // The precedence levels are in Term.kt. Calls with arguments, `f(x)`, are suffixes (Ref.kt).
 
-/** A call of the operator or function [op]. */
-@Rego4kVolatile fun call(op: String, args: List<Term>, location: Location?) = Call(Ref(Var(op), emptyList()), args, location)
+/** A call of the operator or function [op]. The ref of the operator has the location [operator] of its token, as in OPA. */
+@Rego4kVolatile fun call(op: String, args: List<Term>, location: Location?, operator: Location? = null) =
+    Call(Ref(Var(op, operator), emptyList(), operator), args, location)
 
 /** One precedence level of binary operators, where the first operand is an [operand] too. */
 @Rego4kVolatile fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> =
@@ -58,7 +60,9 @@ import rego4k.optins.Rego4kVolatile
                 break@next
             }
             cur = right.nextInput
-            left = call(name, listOf(left, right.payload.second), location(input.offset, cur.offset))
+            // As in OPA, the call has the row and the column of its first operand, which can be in parentheses.
+            val callLocation = (left.location ?: location(input.offset)).copy(text = CharBuffer.wrap(src, input.offset, cur.offset))
+            left = call(name, listOf(left, right.payload.second), callLocation, location(at.offset, afterOp.offset))
             continue@next
         }
         break
@@ -88,7 +92,9 @@ import rego4k.optins.Rego4kVolatile
                 return@Parser fail(minus.nextInput, "number")
             }
             postfixTerm.parse(minus.nextInput)?.let { out ->
-                Output(call("minus", listOf(Scalar(Num.ZERO), out.payload), location(input.offset, out.nextInput.offset)), out.nextInput)
+                // As in OPA, the zero has the location of the `-`, and the operator has no location.
+                val minusLocation = location(input.offset, input.offset + 1)
+                Output(call("minus", listOf(Scalar(Num.ZERO, minusLocation), out.payload), location(input.offset, out.nextInput.offset)), out.nextInput)
             }
         },
     )

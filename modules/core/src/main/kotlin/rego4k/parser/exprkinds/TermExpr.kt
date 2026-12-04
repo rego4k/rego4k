@@ -28,6 +28,7 @@ import rego4k.optins.Rego4kVolatile
         }
         val right = inOrder(space, infixTerm).parse(at.copy(offset = o + if (op == "assign") 2 else 1))
             ?: return@Parser fail(at, "term")
-        Output(call(op, listOf(left.payload, right.payload.second), location(input.offset, right.nextInput.offset)), right.nextInput)
+        val operator = location(o, o + if (op == "assign") 2 else 1)
+        Output(call(op, listOf(left.payload, right.payload.second), location(input.offset, right.nextInput.offset), operator), right.nextInput)
     }
 }

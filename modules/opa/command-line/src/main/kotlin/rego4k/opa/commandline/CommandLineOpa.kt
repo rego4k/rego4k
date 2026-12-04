@@ -64,9 +64,9 @@ class CommandLineOpa(private val binary: String) : Opa {
     override fun format(name: RegoFileName, module: RegoFile): String =
         inDirectory(Bundle(modules = mapOf(name to module))) { dir -> run(dir.bundle, listOf("fmt", name.value)) }
 
-    /** Runs `opa parse --format json` on the module. */
-    override fun parse(name: RegoFileName, module: RegoFile): Value =
-        inDirectory(Bundle(modules = mapOf(name to module))) { dir -> JsonReader.parse(run(dir.bundle, listOf("parse", "--format", "json", name.value))) }
+    /** Runs `opa parse --format json` on the module, with `--json-include locations` if [locations] is true. */
+    override fun parse(name: RegoFileName, module: RegoFile, locations: Boolean): Value =
+        inDirectory(Bundle(modules = mapOf(name to module))) { dir -> JsonReader.parse(run(dir.bundle, listOf("parse", "--format", "json") + (if (locations) listOf("--json-include", "locations") else emptyList()) + name.value)) }
 
     /** Runs `opa build -b . -o ../out.tar.gz`. */
     override fun build(bundle: Bundle): Bundle = inDirectory(bundle) { dir ->

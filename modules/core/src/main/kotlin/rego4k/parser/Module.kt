@@ -68,13 +68,16 @@ import rego4k.optins.Rego4kVolatile
     val nodes = statements.map { (it as? RuleStatement)?.rule ?: it }
     // A rule of a more body has no span and no annotations. The block above the statement belongs to the first rule.
     val annotations: Map<Any, List<Annotations.Block>> = context?.let { statementBlocks(listOf(packageSpan!!) + nodes.filter { it !is Rule || it.span != null }, it) } ?: emptyMap()
+    // As in OPA, the first comment of a block has the location of the block, with the text of the whole block.
+    val blockStarts = annotations.values.flatten().associate { it.location.row to it.location }
     return Module(
         pkg = ref,
         imports = nodes.filterIsInstance<Import>(),
         rules = nodes.filterIsInstance<Rule>().map { r -> annotations[r]?.let { withAnnotations(r, it.map { b -> annotation(b, "rule") }) } ?: r },
         annotations = annotations[packageSpan!!].orEmpty().map { annotation(it, "package") },
         packageSpan = packageSpan,
-        comments = commentList(),
+        packageLocation = location(start.offset, start.offset + "package".length),
+        comments = commentList().map { c -> blockStarts[c.location.row]?.let { c.copy(location = it) } ?: c },
     )
 }
 

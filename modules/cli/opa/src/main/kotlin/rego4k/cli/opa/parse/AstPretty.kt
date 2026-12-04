@@ -2,6 +2,7 @@ package rego4k.cli.opa.parse
 
 import rego4k.values.Arr
 import rego4k.values.Bool
+import rego4k.values.Null
 import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -63,7 +64,7 @@ object AstPretty {
                     is Obj -> when {
                         "symbols" in terms -> node("somedecl") { terms.array("symbols").orEmpty().forEach(::term) }
                         "domain" in terms -> node("every") {
-                            terms["key"]?.let(::term)
+                            terms["key"]?.takeIf { it !is Null }?.let(::term)
                             term(terms["value"]!!)
                             term(terms["domain"]!!)
                             body(terms.array("body").orEmpty())
@@ -72,8 +73,8 @@ object AstPretty {
                             expr(terms["lhs"] as Obj)
                             expr(terms["rhs"] as Obj)
                         }
-                        "type" in terms -> term(terms)
-                        else -> node("not") { body(terms.array("body").orEmpty()) }
+                        terms["type"] == Str("not") -> node("not") { body(terms.array("body").orEmpty()) }
+                        else -> term(terms)
                     }
                     else -> {}
                 }

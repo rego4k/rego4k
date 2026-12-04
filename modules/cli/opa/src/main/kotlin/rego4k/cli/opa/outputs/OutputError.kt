@@ -1,5 +1,6 @@
 package rego4k.cli.opa.outputs
 
+import java.util.Base64
 import rego4k.ast.sources.Location
 import rego4k.errors.ParserErrorDetail
 import rego4k.errors.RegoException
@@ -20,12 +21,15 @@ class OutputError private constructor(
     private val detail: ParserErrorDetail?,
     val text: String,
 ) {
-    /** The members of the error in OPA's JSON, in the order of the fields of `OutputError`. */
-    fun json(): JsonStruct = JsonStruct(
+    /**
+     * The members of the error in OPA's JSON, in the order of the fields of `OutputError`. If [locationText] is true, the
+     * location has its text in base64, as with `opa parse --json-include locations`.
+     */
+    fun json(locationText: Boolean = false): JsonStruct = JsonStruct(
         listOfNotNull(
             "message" to Str(message),
             code.takeIf { it.isNotEmpty() }?.let { "code" to Str(it) },
-            location?.let { "location" to JsonStruct(listOf("file" to Str(it.file), "row" to Num(it.row), "col" to Num(it.col))) },
+            location?.let { "location" to JsonStruct(listOfNotNull("file" to Str(it.file), "row" to Num(it.row), "col" to Num(it.col), it.text.takeIf { t -> locationText && t.isNotEmpty() }?.let { t -> "text" to Str(Base64.getEncoder().encodeToString(t.toString().toByteArray(Charsets.UTF_8))) })) },
             detail?.let { "details" to JsonStruct(listOf("line" to Str(it.line), "idx" to Num(it.idx))) },
         ),
     )
@@ -46,7 +50,7 @@ class OutputError private constructor(
         fun text(errors: List<OutputError>): String =
             if (errors.size == 1) "1 error occurred: ${errors.single().text}" else "${errors.size} errors occurred:\n" + errors.joinToString("\n") { it.text }
 
-        /** The JSON of [errors], as OPA writes it: an object with the member `errors`. */
-        fun json(errors: List<OutputError>): JsonStruct = JsonStruct(listOf("errors" to errors.map { it.json() }))
+        /** The JSON of [errors], as OPA writes it: an object with the member `errors`. For [locationText], see [OutputError.json]. */
+        fun json(errors: List<OutputError>, locationText: Boolean = false): JsonStruct = JsonStruct(listOf("errors" to errors.map { it.json(locationText) }))
     }
 }
