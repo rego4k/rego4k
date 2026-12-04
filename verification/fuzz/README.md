@@ -232,6 +232,8 @@ compares with a constant, the type checker of rego4k does not agree with OPA's (
 - An `eval_internal_error` of OPA is a fault of OPA, not of the policy (`engines/OpaFailure.kt`). For example, a lazy
   `with` value gets to a builtin, or the query compiler keeps `print` in the domain of `every`. rego4k does not copy
   these faults, so the fuzzer counts such a case as unsupported.
+- If a call of `print` in the domain of `every` in a query has more than one argument, the same fault gives the
+  `rego_type_error` "print: arity mismatch". The fuzzer counts such a case as unsupported too.
 
 ## Output
 
