@@ -33,7 +33,7 @@ See [`rego4k-cli-full`](../full/README.md) for the jar and its start script. An 
 
 | Command | The flags that rego4k supports |
 |---|---|
-| `eval <query>` | `-d`, `-b`, `-i`, `-I` (`--stdin-input`), `--stdin`, `-f` (`json`, `values`, `bindings`, `pretty`, `raw`, `discard`), `--strict-builtin-errors`, `--explain` (`off`, `full`, `notes`, `fails`, `debug`), `--fail`, `--fail-defined` |
+| `eval <query>` | `-d`, `-b`, `-i`, `-I` (`--stdin-input`), `--stdin`, `-f` (`json`, `values`, `bindings`, `pretty`, `raw`, `discard`), `--strict-builtin-errors`, `--explain` (`off`, `full`, `notes`, `fails`, `debug`), `--fail`, `--fail-defined`, `-p` (`--partial`), `-u` (`--unknowns`), `--disable-inlining`, `--shallow-inlining`, `--nondeterminstic-builtins` |
 | `check <path>...` | `-b`, `-f` (`pretty`, `json`) |
 | `fmt [path...]` | `-w`, `-l`, `-d` (`--diff`), `--fail` |
 | `parse <path>` | `-f` (`pretty`, `json`), `--json-include` (`locations`, `comments`, and `-` before an option to exclude it) |
@@ -47,12 +47,13 @@ The other flags of these commands are flags of OPA that rego4k does not support.
 message `Error: not supported by rego4k: --<flag>` and the exit code 1. Thus a script that needs a capability that
 rego4k does not have stops, and does not get another result. The flags are:
 - `eval`: `--capabilities`, `--compatible`, `--count`, `--coverage`, `--coverage-runs`, `--disable-early-exit`,
-  `--disable-indexing`, `--disable-inlining`, `-e`, `--ignore`, `--import`, `--instrument`, `--metrics`,
-  `--nondeterminstic-builtins`, `-O`, `--optimize-store-for-read-speed`, `--package`, `-p` (`--partial`),
-  `--pretty-limit`, `--profile`, `--profile-limit`, `--profile-sort`, `-s`, `--shallow-inlining`,
-  `--show-builtin-errors`, `-S` (`--strict`), `-t`, `--timeout`, `-u`, `--v0-compatible` and `--var-values`.
+  `--disable-indexing`, `-e`, `--ignore`, `--import`, `--instrument`, `--metrics`, `-O`,
+  `--optimize-store-for-read-speed`, `--package`, `--pretty-limit`, `--profile`, `--profile-limit`, `--profile-sort`,
+  `-s`, `--show-builtin-errors`, `-S` (`--strict`), `-t`, `--timeout`, `--v0-compatible` and `--var-values`.
   `--explain` with `--format json` or `--format discard` is also an error, because rego4k cannot give the JSON of the
-  events of a trace.
+  events of a trace. With `--partial`, `--explain` is an error, because the partial evaluator has no trace. With
+  `--partial`, `--format pretty` and `--format source` are errors too, because rego4k cannot write the residual
+  queries and the support modules as Rego text. `--format json` gives OPA's JSON of them.
 - `check`: `--capabilities`, `--compatible`, `--ignore`, `-m`, `-s`, `-S` (`--strict`), `--v0-compatible` and `--v0-v1`.
   rego4k's compiler has no strict mode.
 - `fmt`: `--capabilities`, `--check-result`, `--compatible`, `--drop-v0-imports`, `--v0-compatible` and `--v0-v1`.

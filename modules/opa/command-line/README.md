@@ -30,7 +30,7 @@ Each call does these steps:
 | `Parsing.parse` | `opa parse --format json <file>` |
 | `BundleBuilding.build` | `opa build -b . -o ../out.tar.gz` |
 | `WasmBuilding.buildWasm` | `opa build -b -t wasm -e <entrypoint>... -o ../out.tar.gz .` |
-| `PartialEvaluation.partial` | `opa eval -b . --format json --partial -u <unknown>...` |
+| `PartialEvaluation.partial` | `opa eval -b . --format json --partial -u <unknown>...`, with `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins` for the options |
 | `Testing.test` | `opa test -b . --format json`. A failed test gives the exit code 2, and the output still has the results. |
 
 OPA names each module by its path in the bundle, for example `authz/policy.rego`, as rego4k does. Thus the locations

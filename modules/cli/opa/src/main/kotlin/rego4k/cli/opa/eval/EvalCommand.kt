@@ -1,6 +1,8 @@
 package rego4k.cli.opa.eval
 
 import rego4k.Rego
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Ref
 import rego4k.ast.sources.Location
 import rego4k.bundles.errors.BundleException
 import rego4k.cli.Command
@@ -18,6 +20,7 @@ import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.Tracer
 import rego4k.evaluator.tracers.explanations.Explanation
+import rego4k.partial.PartialOptions
 import rego4k.values.Value
 import java.nio.file.Files
 import java.nio.file.Path
@@ -30,6 +33,12 @@ import java.nio.file.Path
  * - 2: an error, for example a parse error or a compile error.
  *
  * `--explain` works only with the text formats, because rego4k cannot give the JSON of the events of a trace.
+ *
+ * With `--partial`, the command evaluates the query partially, with the documents of `-u` (by default `input`) unknown,
+ * and with the options `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins`. The output is the
+ * JSON of the residual queries and the support modules. rego4k cannot write them as Rego text, so `--format pretty`
+ * and `--format source` are errors with `--partial`. As in OPA, a partial evaluation is always undefined for `--fail`
+ * and `--fail-defined`.
  */
 class EvalCommand(private val rego: Rego) : Command {
     override val name = "eval"
@@ -46,13 +55,17 @@ class EvalCommand(private val rego: Rego) : Command {
             Flag("explain", null, FlagType.Choice(listOf("off") + Explanation.entries.map { it.text })),
             Flag("fail", null, FlagType.Bool),
             Flag("fail-defined", null, FlagType.Bool),
+            Flag("partial", 'p', FlagType.Bool),
+            Flag("unknowns", 'u', FlagType.Text),
+            Flag("disable-inlining", null, FlagType.Text),
+            Flag("shallow-inlining", null, FlagType.Bool),
+            Flag("nondeterminstic-builtins", null, FlagType.Bool),
         ),
         Flags.unsupported(
             "--capabilities", "--compatible", "--count", "--coverage", "--coverage-runs", "--disable-early-exit", "--disable-indexing",
-            "--disable-inlining", "-e, --entrypoint", "--ignore", "--import", "--instrument", "--metrics", "--nondeterminstic-builtins",
-            "-O, --optimize", "--optimize-store-for-read-speed", "--package", "-p, --partial", "--pretty-limit", "--profile", "--profile-limit",
-            "--profile-sort", "-s, --schema", "--shallow-inlining", "--show-builtin-errors", "-S, --strict", "-t, --target", "--timeout",
-            "-u, --unknowns", "--v0-compatible", "--var-values",
+            "-e, --entrypoint", "--ignore", "--import", "--instrument", "--metrics", "-O, --optimize", "--optimize-store-for-read-speed",
+            "--package", "--pretty-limit", "--profile", "--profile-limit", "--profile-sort", "-s, --schema", "--show-builtin-errors",
+            "-S, --strict", "-t, --target", "--timeout", "--v0-compatible", "--var-values",
         ),
     )
 
@@ -66,8 +79,14 @@ class EvalCommand(private val rego: Rego) : Command {
             line.bool("stdin-input") && line.text("input") != null -> throw UsageException("specify --stdin-input or --input but not both")
             line.bool("fail") && line.bool("fail-defined") -> throw UsageException("specify --fail or --fail-defined but not both")
         }
-        val format = EvalFormat.entries.find { it.text == line.text("format") } ?: if (line.text("format") == null) EvalFormat.JSON else throw UsageException("invalid output format for evaluation")
+        val partial = line.bool("partial")
+        val formatText = line.text("format") ?: EvalFormat.JSON.text
+        if (partial && formatText !in PARTIAL_FORMATS) throw UsageException("invalid output format for partial evaluation")
+        val format = EvalFormat.entries.find { it.text == formatText } ?: if (partial) throw UsageException("not supported by rego4k: --format $formatText with --partial") else throw UsageException("invalid output format for evaluation")
+        if (partial && format != EvalFormat.JSON) throw UsageException("not supported by rego4k: --format $formatText with --partial")
+        checkUnknowns(line.texts("unknowns"))
         val explain = Explanation.entries.find { it.text == line.text("explain") }
+        if (explain != null && partial) throw UsageException("not supported by rego4k: --explain with --partial")
         if (explain != null && (format == EvalFormat.JSON || format == EvalFormat.DISCARD)) throw UsageException("not supported by rego4k: --explain with --format ${format.text}")
         val query = if (stdin) console.input.readAllBytes().toString(Charsets.UTF_8) else line.arguments.single()
         val input = try {
@@ -76,7 +95,9 @@ class EvalCommand(private val rego: Rego) : Command {
             console.err.println(e.message)
             return 2
         }
-        val output = evaluate(PolicySources(line.texts("data"), line.texts("bundle")), query, input, line.bool("strict-builtin-errors"), explain, console)
+        val sources = PolicySources(line.texts("data"), line.texts("bundle"))
+        val output = if (partial) evaluatePartially(sources, query, input, line.texts("unknowns").ifEmpty { listOf("input") }, partialOptions(line))
+        else evaluate(sources, query, input, line.bool("strict-builtin-errors"), explain, console)
         format.print(output, console)
         val defined = output.results.isNotEmpty()
         return when {
@@ -100,14 +121,47 @@ class EvalCommand(private val rego: Rego) : Command {
                 EvalResult(values.zip(expressions) { value, e -> ExpressionValue(value, text(e.location), e.location ?: Location("", 1, 1)) }, bindings)
             }
             return EvalOutput(results, emptyList(), explain?.lines(trace).orEmpty())
-        } catch (e: RegoException) {
-            OutputError.of(e.errors)
-        } catch (e: LoadException) {
-            loadErrors(e)
-        } catch (e: BundleException) {
-            listOf(OutputError.of(e.message.orEmpty()))
+        } catch (e: Exception) {
+            errors(e)
         }
         return EvalOutput(emptyList(), errors, explain?.lines(trace).orEmpty())
+    }
+
+    /** The output of the partial evaluation of [query], with the [unknowns] and the [options]: the residual queries, or the errors. */
+    private fun evaluatePartially(sources: PolicySources, query: String, input: Value?, unknowns: List<String>, options: PartialOptions): EvalOutput = try {
+        val bundle = sources.load(rego)
+        val result = bundle.compile(rego).partial(query, input, bundle.data(rego), unknowns, options)
+        EvalOutput(emptyList(), emptyList(), emptyList(), result)
+    } catch (e: Exception) {
+        EvalOutput(emptyList(), errors(e), emptyList())
+    }
+
+    /** The errors of the output for [e]: an error of Rego, of a load or of a bundle. Another exception is thrown again. */
+    private fun errors(e: Exception): List<OutputError> = when (e) {
+        is RegoException -> OutputError.of(e.errors)
+        is LoadException -> loadErrors(e)
+        is BundleException -> listOf(OutputError.of(e.message.orEmpty()))
+        else -> throw e
+    }
+
+    /** The options of a partial evaluation in the flags of [line]. */
+    private fun partialOptions(line: CommandLine) =
+        PartialOptions(line.texts("disable-inlining"), line.bool("shallow-inlining"), line.bool("nondeterminstic-builtins"))
+
+    /**
+     * Examines the refs of `-u` as OPA does: `input` is correct, and the first other unknown must be a ref. OPA stops at
+     * the first ref, so it does not examine the unknowns after it.
+     */
+    private fun checkUnknowns(unknowns: List<String>) {
+        for (unknown in unknowns.filter { it != "input" }) {
+            val term = try {
+                (rego.parser.parseQuery(unknown).singleOrNull()?.kind as? TermExpr)?.term
+            } catch (e: RegoException) {
+                throw UsageException("failed to parse term: ${e.report}")
+            }
+            if (term is Ref) return
+            throw UsageException("illegal argument with --unknowns, specify string with one or more --unknowns")
+        }
     }
 
     /** The errors of a load, as `opa eval` gives them. */
@@ -136,4 +190,9 @@ class EvalCommand(private val rego: Rego) : Command {
     }
 
     private class InputException(message: String) : RuntimeException(message)
+
+    private companion object {
+        /** The formats that OPA permits with `--partial`. rego4k gives only `json` of them. */
+        val PARTIAL_FORMATS = setOf("json", "pretty", "source")
+    }
 }

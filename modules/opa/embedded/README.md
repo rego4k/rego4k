@@ -25,7 +25,7 @@ a bundle that does not change compiles only one time.
 | `Formatting.format` | `Formatter.format` of [`rego4k-formatter`](../../formatter/README.md) |
 | `Parsing.parse` | The parser of the `Rego`, and `AstJson` |
 | `BundleBuilding.build` | The modules, the data of the bundle in one `data.json`, and the manifest of `opa build` |
-| `PartialEvaluation.partial` | `Bundle.compile`, then `Rego.Policy.partial` with the data of the bundle, and `PartialResult.queriesJson` and `supportJson` |
+| `PartialEvaluation.partial` | `Bundle.compile`, then `Rego.Policy.partial` with the data of the bundle and the options, and `PartialResult.queriesJson` and `supportJson` |
 | `Testing.test` | `TestRunner(rego).run(bundle)` of [`rego4k-testing-core`](../../testing/core/README.md). The tests need `internal.test_case` for a test with test cases, which `Builtins.Pure.stdlib(regex)` has. |
 
 An error of Rego becomes an `OpaException` with the errors of the `RegoException`. An error of a bundle, for example a

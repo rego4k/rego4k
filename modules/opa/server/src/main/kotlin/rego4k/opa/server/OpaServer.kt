@@ -1,5 +1,8 @@
 package rego4k.opa.server
 
+import rego4k.partial.PartialOptions
+import rego4k.opa.OpaException
+import rego4k.values.Bool
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.POST
 import rego4k.bundles.Bundle
@@ -45,9 +48,15 @@ class OpaServer(private val http: HttpHandler, private val activation: BundleAct
         return DataResponse(response["result"], explanation(response))
     }
 
-    /** `POST /v1/compile`. */
-    override fun partial(bundle: Bundle, query: String, input: Value?, unknowns: List<String>): PartialResponse {
-        val response = activated(bundle) { post("/v1/compile", body("query" to Str(query), "input" to input, "unknowns" to Arr(unknowns.map(::Str)))) }
+    /**
+     * `POST /v1/compile`, with the [options] in the member `options` of the request. The Compile API has no shallow
+     * inlining, so the option [PartialOptions.shallowInlining] throws an [OpaException].
+     */
+    override fun partial(bundle: Bundle, query: String, input: Value?, unknowns: List<String>, options: PartialOptions): PartialResponse {
+        if (options.shallowInlining) throw OpaException("OPA's Compile API has no option for shallow inlining")
+        val compileOptions = Obj.of("disableInlining" to Arr(options.disableInlining.map(::Str)), "nondeterministicBuiltins" to Bool(options.nondeterministicBuiltins))
+        val request = body("query" to Str(query), "input" to input, "unknowns" to Arr(unknowns.map(::Str)), "options" to compileOptions)
+        val response = activated(bundle) { post("/v1/compile", request) }
         val result = response["result"] as Obj?
         return PartialResponse((result?.get("queries") as Arr?)?.items.orEmpty(), (result?.get("support") as Arr?)?.items.orEmpty())
     }

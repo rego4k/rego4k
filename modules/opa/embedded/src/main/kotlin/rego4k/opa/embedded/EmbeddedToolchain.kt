@@ -1,5 +1,6 @@
 package rego4k.opa.embedded
 
+import rego4k.partial.PartialOptions
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
@@ -95,8 +96,8 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
      * The partial evaluation of [query] on the policy and the data of [bundle], with `Rego.Policy.partial`. The queries
      * and the support modules are OPA's AST JSON.
      */
-    override fun partial(bundle: Bundle, query: String, input: Value?, unknowns: List<String>): PartialResponse = opaErrors {
-        val result = bundle.compile(rego).partial(query, input, bundle.data(rego), unknowns)
+    override fun partial(bundle: Bundle, query: String, input: Value?, unknowns: List<String>, options: PartialOptions): PartialResponse = opaErrors {
+        val result = bundle.compile(rego).partial(query, input, bundle.data(rego), unknowns, options)
         PartialResponse(result.queriesJson(), result.supportJson())
     }
 

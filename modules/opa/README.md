@@ -27,7 +27,7 @@ documents (the input, the data and the results) are rego4k `Value`s.
 | `Parsing` | `parse(name, module)`: OPA's AST JSON of a module | `opa parse --format json` | none |
 | `BundleBuilding` | `build(bundle)`: a Rego bundle | `opa build -b .` | none |
 | `WasmBuilding` | `buildWasm(bundle, entrypoints)`: a bundle with wasm modules | `opa build -b -t wasm -e ...` | none |
-| `PartialEvaluation` | `partial(bundle, query, input, unknowns)`: the queries and the support modules | `opa eval -b . --partial -u ...` | `POST /v1/compile` |
+| `PartialEvaluation` | `partial(bundle, query, input, unknowns, options)`: the queries and the support modules | `opa eval -b . --partial -u ...` | `POST /v1/compile` |
 | `Testing` | `test(bundle)`: the result of each test rule | `opa test -b . --format json` | none |
 
 The requests and the responses have the shapes of OPA's REST API:
@@ -37,6 +37,10 @@ The requests and the responses have the shapes of OPA's REST API:
 - `QueryResponse` is `QueryResponseV1`: `result` has the bindings of each solution, and `explanation` has the lines of
   OPA's text of the trace (`--format pretty`, or the parameter `pretty`).
 - `DataResponse` is `DataResponseV1`: `result` is the document, or null if it is undefined. It also has `explanation`.
+- `PartialOptions` has the options of a partial evaluation: `disableInlining` (`--disable-inlining`, or the option
+  `disableInlining` of the Compile API), `shallowInlining` (`--shallow-inlining`) and `nondeterministicBuiltins`
+  (`--nondeterminstic-builtins`, or the option `nondeterministicBuiltins`). The Compile API has no shallow inlining,
+  so `OpaServer` throws an `OpaException` for it.
 - `PartialResponse` is the `result` of `CompileResponseV1`: `queries` and `support`, as OPA's AST JSON. The JSON of
   `opa eval --partial` names the support modules `modules`.
 - `Testing` gives the `TestResult`s of [`rego4k-testing-core`](../testing/core/README.md), as `opa test --format json`

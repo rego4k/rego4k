@@ -1,5 +1,6 @@
 package rego4k.opa.capabilities
 
+import rego4k.partial.PartialOptions
 import rego4k.bundles.Bundle
 import rego4k.values.Value
 
@@ -11,9 +12,16 @@ import rego4k.values.Value
 interface PartialEvaluation {
     /**
      * The partial evaluation of [query] on [bundle] with [input], with the [unknowns] (refs such as `input.document`)
-     * as unknown values. If the bundle or the query has errors of Rego, the function throws an [rego4k.opa.OpaException].
+     * as unknown values, and with the [options] of the inlining and of the nondeterministic builtins. If the bundle or
+     * the query has errors of Rego, the function throws an [rego4k.opa.OpaException].
      */
-    fun partial(bundle: Bundle, query: String, input: Value? = null, unknowns: List<String> = listOf("input")): PartialResponse
+    fun partial(
+        bundle: Bundle,
+        query: String,
+        input: Value? = null,
+        unknowns: List<String> = listOf("input"),
+        options: PartialOptions = PartialOptions(),
+    ): PartialResponse
 }
 
 /**

@@ -86,6 +86,41 @@ eval '1 / 0'
 eval --strict-builtin-errors '1 / 0'
 eval --strict-builtin-errors -f pretty '1 / 0'
 
+# eval --partial: the residual queries and the support modules
+eval -d authz --partial data.authz.allow
+eval -d authz -p -i bob.json -u input.user data.authz.deny
+eval -d authz -p -u input.user -u input.role data.authz
+eval -d authz -p --disable-inlining data.authz.allow data.authz.deny
+eval -d authz -p --disable-inlining data.authz.allow --disable-inlining data.authz.roles 'data.authz.deny; data.authz.roles'
+eval -d authz -p --shallow-inlining data.authz.allow
+eval -p --shallow-inlining 'x := input.a; x > 1'
+# The evaluators number the vars that they make in other ways, for example __local2__1 and __local0__1. The names of
+# the support rules and the vars of their bodies show these numbers. OpaPartialEvaluationTest compares them with new names.
+!eval -d authz -p -u data.roles 'x := data.authz.roles' --stdin-input < bob.json
+!eval -d authz -p --shallow-inlining data.authz.deny
+eval -p 'time.now_ns() > input.x'
+eval -p --nondeterminstic-builtins 'time.now_ns() > 0'
+eval -p --nondeterminstic-builtins 'rand.intn("a", 1) < input.x'
+eval -p 'x := split(input.a, ":"); x[0] == "b"'
+eval -p 'input.x == 1; 1 == 2'
+eval -p --fail 'input.x == 1; 1 == 2'
+eval -p --fail 'input.x == 1'
+eval -p --fail-defined 'input.x == 1'
+eval -p -f discard 'input.x == 1'
+eval -p 'x := y'
+eval -p '1 +'
+eval -p --disable-inlining 'data.[' 1
+eval -d compile-error -p data
+# rego4k cannot write the residual queries as Rego text
+!eval -d authz -p -f pretty data.authz.allow
+!eval -d authz -p -f source data.authz.allow
+eval -p -f values 1
+eval -p -f raw 1
+eval -p -u 1 data.authz.allow
+eval -p -u 'input.[' data.authz.allow
+# rego4k's partial evaluator has no trace
+!eval -p --explain full 1
+
 # eval: errors of the command line
 eval
 eval 1 2
@@ -238,7 +273,6 @@ test
 
 # the commands of opa that rego4k does not have, and the flags of opa that rego4k does not support
 !version
-!eval --partial data.authz
 !check --strict authz
 !build -b authz -O 1 -e authz/allow -o out.tar.gz
 !test --format=json tests/all-pass
