@@ -122,7 +122,7 @@ class ShakeCommandTest {
 
     @Test
     fun `with --wasm, opa builds the wasm modules of the shaken bundle`() {
-        val opa = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
+        val opa = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa").absoluteFile
         assumeTrue(opa.canExecute(), "no opa binary")
         val output = dir.resolve("wasm.tar.gz")
         val run = run("shake", "--wasm", "--opa", opa.path, "-e", "authz/allow", "-o", output.toString(), bundle)
