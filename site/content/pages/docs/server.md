@@ -64,3 +64,29 @@ the host.
 modules. See [The command line](/docs/cli/).
 
 The README of [`server`](modules/server/README.md) lists the **external dependencies** of each module.
+
+## Why http4k and Datastar
+
+We chose [http4k](https://www.http4k.org) and [Datastar](https://data-star.dev) because they share the aims of rego4k:
+
+- as few **dependencies** as possible;
+- simple code;
+- a small surface for **CVEs**;
+- parts that you **extend** instead of fork.
+
+`http4k-core` depends only on the Kotlin standard library and two small libraries of Fork Handles (`result4k` and
+`values4k`). The same collection gives rego4k its parser, `parser4k`. Datastar is one script of **14 KB** when
+compressed.
+
+Each module of the server has typed **contract routes** and an **OpenAPI** description.
+
+The pages are **rendered on the server** with kotlinx.html, and Datastar patches them in the browser. The browser runs
+only Datastar's small script, so a new look is a change to Kotlin and CSS:
+
+- **`PageFrame`** puts a page inside your own layout and navigation.
+- **`DebuggerComponents`** has one function for each part of the page, with a typed model. Thus a subclass of
+  `DefaultComponents` can redraw one part and keep the rest.
+- The **colours and fonts** are CSS variables. The demo maps them to the design of rego4k.dev.
+
+`http.send` runs on an http4k **`HttpHandler`**. The unit tests for `http.send` give the policy a handler in memory,
+and production gives it an HTTP client.
