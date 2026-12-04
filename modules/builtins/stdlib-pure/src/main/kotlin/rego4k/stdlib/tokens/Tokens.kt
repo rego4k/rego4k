@@ -116,7 +116,11 @@ object Tokens {
         return MessageDigest.isEqual(Keys.hmac(alg, secret, (t.header + "." + t.payload).toByteArray()), sig)
     }
 
-    @Rego4kVolatile fun decodeVerify(jwt0: String, c: Obj, clock: Clock): Value {
+    /**
+     * `io.jwt.decode_verify` of the token [token] with the constraints [c]. As in OPA, the function examines the
+     * constraints before it examines the type of the token. Thus an error of the constraints comes first.
+     */
+    @Rego4kVolatile fun decodeVerify(token: Value, c: Obj, clock: Clock): Value {
         var keys: List<Keys.VerificationKey>? = null
         var secret = ByteArray(0)
         var cAlg = ""; var cIss = ""; var cAud = ""
@@ -139,7 +143,7 @@ object Tokens {
         if (nKeys < 1) throw BuiltinException("no key constraint")
         val now = time ?: unixNano(clock.now()).toDouble()
 
-        var jwt = jwt0
+        var jwt = (token as? Str)?.value ?: throw typeError(1, token, "string")
         var header: Obj
         val payload: Obj
         while (true) {
@@ -206,7 +210,7 @@ object Tokens {
         builtin("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)),
             "Verifies a JWT signature under parameterized constraints and decodes the claims if it is valid.\n" +
                 "Supports the following algorithms: HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, ES512, PS256, PS384, PS512, and EdDSA.",
-        ) { clock, args -> decodeVerify(args.str(0), args.obj(1), clock) },
+        ) { clock, args -> decodeVerify(args[0], args.obj(1), clock) },
     )
 
     /** The pure builtins, without the builtins that read the clock. They sign with `HS*`, `RS*` and `EdDSA`, and they fail with `ES*` and `PS*`. */

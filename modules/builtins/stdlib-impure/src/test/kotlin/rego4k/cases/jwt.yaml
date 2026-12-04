@@ -242,3 +242,16 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "io.jwt.encode_sign_raw: operand 1 must be string but got number"
+# OPA examines the constraints, operand 2, before the token, operand 1.
+- note: "jwt/decode_verify examines the constraints before the token"
+  query: "x := io.jwt.decode_verify(input.n, input.n)"
+  input: {"n": 1}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "io.jwt.decode_verify: operand 2 must be object but got number"
+- note: "jwt/decode_verify examines the names of the constraints before the token"
+  query: "x := io.jwt.decode_verify(input.n, {\"foo\": 1})"
+  input: {"n": 1}
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.decode_verify: unknown token validation constraint: foo"
