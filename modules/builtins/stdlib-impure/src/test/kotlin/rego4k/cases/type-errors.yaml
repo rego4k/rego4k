@@ -489,3 +489,26 @@ cases:
   query: "x := 1"
   want_error_code: rego_type_error
   want_error: "array.slice: invalid argument(s)"
+# A document that a `with` modifier replaces gets the union of its type and the type of the value. If the value has no
+# type yet, the document has any type.
+- note: "typeerrors/a with value without a type gives the replaced rule any type"
+  modules:
+  - |
+    package p
+
+    r2 contains [0]
+
+    f(k) if { time.format(r2[_]) with data.p.r2 as k }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/a with value with a type gives the replaced rule the union of the types"
+  modules:
+  - |
+    package p
+
+    r2 contains [0]
+
+    h if { k := {[1]}; time.format(r2[_]) with data.p.r2 as k }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "time.format: invalid argument(s)"

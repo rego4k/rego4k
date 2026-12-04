@@ -145,7 +145,8 @@ import rego4k.compiler.typecheck.environments.TypeEnv
 
     /**
      * The environment of an expression with `with` modifiers (`withEnv` in OPA). A replaced document gets the union of its
-     * type and the type of the value. The rules that a modifier on `data` can change ([dependents]) have any type.
+     * type and the type of the value. If the value has no type yet, for example a var that a later call binds, the
+     * document has any type. The rules that a modifier on `data` can change ([dependents]) have any type.
      * A replaced function keeps its type, so that [checkWith] can compare it with the value.
      */
     private suspend fun withEnv(env: TypeEnv, e: Expr): TypeEnv {
@@ -161,7 +162,7 @@ import rego4k.compiler.typecheck.environments.TypeEnv
             }
             if (replacesFunction) continue
             val ground = target.path.takeWhile { it is Scalar }
-            val t = if (ground.size == target.path.size && targetType != null) or(targetType, env.type(w.value)) ?: Type.ANY else Type.ANY
+            val t = if (ground.size == target.path.size && targetType != null) env.type(w.value)?.let { or(targetType, it) } ?: Type.ANY else Type.ANY
             targets += listOf(Str(target.headVar!!.name)) + ground.map { (it as Scalar).value } to t
         }
         if (targets.isEmpty()) return withEnv
