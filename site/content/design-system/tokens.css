@@ -62,7 +62,7 @@
   /* Layout: the minimum width of a column before a grid stacks */
   --column-min: 22rem;
   --card-min: 16rem;
-  --fact-min: 13rem;
+  --fact-min: 16rem;
   --swatch-min: 10rem;
   --label-width: 7rem;
   --form-max: 28rem;

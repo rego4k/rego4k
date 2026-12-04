@@ -228,6 +228,8 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
             li { strong { +"2045 of 2193" }; p { +"explanations match "; code { +"opa eval --explain full" }; +" exactly. "; a("/divergences/#the-trace-and-the-explanations") { +"Each difference is listed and explained" }; +"." } }
             li { strong { +"4× faster" }; p { +"than native OPA on the benchmark's policies: 3.4 to 3.6 µs against 13.6 to 15.7 µs per evaluation." } }
+            // The numbers of the soak run of 2026-12-04 (verification/soak/state/report.md of that run).
+            li { strong { +"48 hours" }; p { +"of fuzzing and mutation testing on an Apple M2 Max: 33 million generated cases compared with OPA, and PIT on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "; a("/verification/") { +"How we test rego4k" }; +"." } }
             li { strong { +"210 of 216" }; p { +"commands give the same output and exit code with "; code { +"rego4k" }; +" as with "; code { +"opa" }; +": "; code { +"eval" }; +", "; code { +"check" }; +", "; code { +"fmt" }; +", "; code { +"parse" }; +", "; code { +"test" }; +" and "; code { +"build" }; +". The other 6 use flags that rego4k does not support yet." } }
         }
         p("facts-note") { +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) { +"demo.rego4k.dev" }; +"." }
