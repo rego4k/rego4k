@@ -25,6 +25,7 @@ html, body { height: 100%; }
 #shaking .status { flex: 0 0 auto; padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
 #shaking .status.error { color: var(--error); }
 #shaking main { flex: 1 1 auto; grid-template-columns: 200px minmax(0, 2fr) minmax(0, 1fr); }
+#shaking .explorer { max-height: 100%; box-sizing: border-box; }
 #shaking .file-title { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 #shaking .removed-file { color: var(--muted); padding: 12px; }
 #shaking .line.deleted .text, #shaking .line.deleted .text span { text-decoration: none; }
