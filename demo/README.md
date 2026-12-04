@@ -159,8 +159,8 @@ These are the rules:
   `examples/<example>.json`. The page keeps the hash of each file when it opens the bundle (see "Save the files" in
   the [debugger](../modules/server/debugger/README.md)). If the file on the disk does not have that hash now, another
   editor changed it, and the demo writes no file. The status line tells which file changed, and the page keeps the
-  edit. A JSON document in another format is the same file. Save does not delete a file that the user removed on
-  the page, and it cannot write a YAML data file.
+  edit. A JSON document in another format is the same file. Save also deletes the file of each file that the user
+  deleted or renamed on the page. It cannot write or delete a YAML data file.
 - **Atomic writes.** The demo writes a new file next to the file, then renames it. Thus a reader never reads a file
   that is half written.
 - **Reload.** After a save, the decision server reloads the bundle. If the bundle does not compile, the server keeps

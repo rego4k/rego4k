@@ -132,9 +132,10 @@ import rego4k.optins.Rego4kVolatile
     }
 
     /**
-     * Writes the files that the user changed in the bundle of the catalog (see [Signals.changed]), and edits again. Then
-     * the page has the new hashes of the files. If the catalog cannot write them, the page shows why, and it keeps the
-     * changes, so that the user can save them again or copy them.
+     * Writes the files that the user changed in the bundle of the catalog (see [Signals.changed]), deletes the files that
+     * the user deleted (see [Signals.deleted]), and edits again. Then the page has the new hashes of the files. If the
+     * catalog cannot change them, the page shows why, and it keeps the changes, so that the user can save them again or
+     * copy them.
      */
     fun save(signals: Signals): PageState {
         val saved = editing(signals.saved())
@@ -145,10 +146,12 @@ import rego4k.optins.Rego4kVolatile
         }
         if (refused != null || writable == null) return PageState(saved, refused, null)
         val changed = saved.changed
-        if (changed.isEmpty()) return PageState(saved, null, null, "No file changed.")
+        val deleted = saved.deleted
+        if (changed.isEmpty() && deleted.isEmpty()) return PageState(saved, null, null, "No file changed.")
         return try {
-            val message = writable.save(saved.bundle, changed.map { FileChange(it, saved.hashes[it.name]) })
-            PageState(saved.copy(hashes = saved.hashes + changed.associate { it.name to it.hash }), null, null, message)
+            val changes = deleted.map { FileChange.Delete(it, saved.hashes.getValue(it)) } + changed.map { FileChange.Write(it, saved.hashes[it.name]) }
+            val message = writable.save(saved.bundle, changes)
+            PageState(saved.copy(hashes = saved.hashes - deleted.toSet() + changed.associate { it.name to it.hash }), null, null, message)
         } catch (e: SaveException) {
             PageState(saved, e.message, null)
         }

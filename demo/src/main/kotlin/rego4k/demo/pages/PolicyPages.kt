@@ -115,7 +115,7 @@ class PolicyPages(private val directory: DemoDirectory, private val catalog: Dem
                 !EXAMPLE_NAME.matches(example) -> "The name '$example' is not 1 to 64 lower-case letters, digits and '-', with a letter or a digit first."
                 input.errors.isNotEmpty() -> input.errors.first()
                 else -> try {
-                    catalog.save(name, listOf(FileChange(SourceFile("${SourceFile.EXAMPLES}/$example${SourceFile.EXAMPLE_SUFFIX}", input.text), null)))
+                    catalog.save(name, listOf(FileChange.Write(SourceFile("${SourceFile.EXAMPLES}/$example${SourceFile.EXAMPLE_SUFFIX}", input.text), null)))
                 } catch (e: SaveException) {
                     e.message
                 }

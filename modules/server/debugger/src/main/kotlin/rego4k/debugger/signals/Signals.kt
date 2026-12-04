@@ -47,6 +47,9 @@ data class Signals(
     /** The files that the user changed or added since the page read or saved them (see [hashes]). */
     val changed: List<SourceFile> get() = files.filter { it.hash != hashes[it.name] }
 
+    /** The paths of the files that the page read or saved, and that the user deleted or renamed since (see [hashes]). */
+    val deleted: List<String> get() = hashes.keys.filter { name -> files.none { it.name == name } }
+
     /** The [focus] file: a file, or the query with the file name "", as in the locations of its steps. */
     val source: SourceFile get() = files.getOrNull(focus) ?: SourceFile("", query)
 

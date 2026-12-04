@@ -48,14 +48,18 @@ class CatalogTest {
 
         override fun save(name: String, changes: List<FileChange>): String {
             for (change in changes) {
-                val now = saved.firstOrNull { it.name == change.file.name }
-                if (now?.hash != change.read) throw SaveException("${change.file.name} changed since the page read it.")
+                val now = saved.firstOrNull { it.name == change.name }
+                if (now?.hash != change.read) throw SaveException("${change.name} changed since the page read it.")
             }
             for (change in changes) {
-                saved.removeIf { it.name == change.file.name }
-                saved += change.file
+                saved.removeIf { it.name == change.name }
+                if (change is FileChange.Write) saved += change.file
             }
-            return "Saved ${changes.joinToString(" and ") { it.file.name }}."
+            val (written, deleted) = changes.partition { it is FileChange.Write }
+            return listOfNotNull(
+                "Saved ${written.joinToString(" and ") { it.name }}.".takeIf { written.isNotEmpty() },
+                "Deleted ${deleted.joinToString(" and ") { it.name }}.".takeIf { deleted.isNotEmpty() },
+            ).joinToString(" ")
         }
     }
 
@@ -119,6 +123,18 @@ class CatalogTest {
         page.click("save")
         assertEquals("Saved module5.rego.", page.status())
         assertEquals("package app\n", saved.single { it.name == "module5.rego" }.text)
+    }
+
+    @Test
+    fun `Save deletes a file that the user removed, and then no file changed`() {
+        open("billing")
+        page.focus("policy_test.rego")
+        page.click("remove-file")
+        page.click("save")
+        assertEquals("Deleted billing/policy_test.rego.", page.status())
+        assertEquals(listOf("billing/policy.rego", "billing/data.json", "billing/examples/huge.input.json"), saved.map { it.name })
+        page.click("save")
+        assertEquals("No file changed.", page.status())
     }
 
     @Test

@@ -16,6 +16,7 @@ import rego4k.demo.directories.writeAtomically
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.debugger.sourceFiles
 import rego4k.signing.verifier.bundles.BundleName
+import kotlin.io.path.deleteIfExists
 
 /**
  * The bundles of the [directory] for the pages and the debugger of the demo, and the link to the decision server: each
@@ -27,7 +28,8 @@ import rego4k.signing.verifier.bundles.BundleName
  * `examples/<example>.input.json` on the page, as an example input of a bundle.
  *
  * [save] writes a file of the page to the file that the page read, or for a new file, below `rego/`. A new example
- * input `examples/<example>.input.json` goes to `examples/<example>.json`.
+ * input `examples/<example>.input.json` goes to `examples/<example>.json`. A deleted file of the page deletes the file
+ * that the page read.
  */
 class DemoCatalog(private val directory: DemoDirectory, private val bundles: HostedBundles) : WritableCatalog {
     override fun bundles(): List<CatalogBundle> = directory.bundles().mapNotNull { bundle ->
@@ -63,8 +65,9 @@ class DemoCatalog(private val directory: DemoDirectory, private val bundles: Hos
     }
 
     /**
-     * Writes the [changes] to the files of the bundle [name], and then reloads the bundle in the decision server. If a
-     * file changed on the disk since the page read it, or if a path is not inside the bundle, it writes no file.
+     * Writes and deletes the files of the [changes] in the bundle [name], and then reloads the bundle in the decision
+     * server. If a file changed on the disk since the page read it, or if a path is not inside the bundle, it changes no
+     * file.
      */
     @Synchronized
     override fun save(name: String, changes: List<FileChange>): String = try {
@@ -72,9 +75,9 @@ class DemoCatalog(private val directory: DemoDirectory, private val bundles: Hos
         val directory = directory.bundle(name) ?: throw SaveException("The demo has no bundle $name.")
         val bundle = directory.bundle()
         val now = files(directory, bundle)
-        val writes = changes.map { change ->
-            val path = path(bundle, change.file.name)
-            if (now.firstOrNull { it.name == change.file.name }?.hash != change.read) {
+        val paths = changes.map { change ->
+            val path = path(bundle, change.name)
+            if (now.firstOrNull { it.name == change.name }?.hash != change.read) {
                 throw SaveException(
                     if (change.read == null) "$path already exists. Give the file another name."
                     else "$path changed on the disk since the page read it. Open the bundle again to see the change, then make your change again.",
@@ -83,8 +86,17 @@ class DemoCatalog(private val directory: DemoDirectory, private val bundles: Hos
             if (path.endsWith(".yaml") || path.endsWith(".yml")) throw SaveException("The demo cannot save the YAML data file $path. Change it in another editor.")
             path to directory.path.inside(path)
         }
-        for ((change, write) in changes.zip(writes)) write.second.writeAtomically(change.file.text)
-        "Saved ${writes.joinToString(", ") { it.first }}." + (reload(directory)?.let { " The decision server keeps the last policy of the bundle: $it" } ?: "")
+        for ((change, path) in changes.zip(paths)) {
+            when (change) {
+                is FileChange.Write -> path.second.writeAtomically(change.file.text)
+                is FileChange.Delete -> path.second.deleteIfExists()
+            }
+        }
+        val (written, deleted) = changes.zip(paths.map { it.first }).partition { it.first is FileChange.Write }
+        listOfNotNull(
+            "Saved ${written.joinToString(", ") { it.second }}.".takeIf { written.isNotEmpty() },
+            "Deleted ${deleted.joinToString(", ") { it.second }}.".takeIf { deleted.isNotEmpty() },
+        ).joinToString(" ") +(reload(directory)?.let { " The decision server keeps the last policy of the bundle: $it" } ?: "")
     } catch (e: DirectoryException) {
         throw SaveException(e.message!!)
     }

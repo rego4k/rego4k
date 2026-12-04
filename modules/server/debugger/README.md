@@ -150,9 +150,9 @@ To give the debugger another catalog than the hosted bundles, give the parameter
 A `WritableCatalog` is a catalog that can write the files of its bundles, for example the files of a directory. While
 the page edits a bundle of such a catalog, the explorer has the button **Save** (Ctrl+S). The page keeps the
 `SourceFile.hash` of each file when it opens the bundle. Save gives the files whose hash is not the same now to
-`WritableCatalog.save`, each as a `FileChange` with the hash that the page read. The hash is of the text in the form of
-the page, so a JSON document that only has another format is not a change. Save does not delete a file that the user
-removed on the page.
+`WritableCatalog.save`, each as a `FileChange.Write` with the hash that the page read. The hash is of the text in the
+form of the page, so a JSON document that only has another format is not a change. For each file that the page read
+and that the user deleted or renamed, Save gives a `FileChange.Delete`.
 
 The catalog writes the files and gives the message for the status line, for example `Saved policy.rego.` If another
 editor changed a file since the page read it, the catalog writes no file and throws a `SaveException`. The status line

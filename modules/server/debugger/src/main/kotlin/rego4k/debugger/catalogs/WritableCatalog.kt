@@ -10,9 +10,10 @@ interface WritableCatalog : BundleCatalog {
     fun readOnly(name: String): String?
 
     /**
-     * Writes the [changes] to the bundle [name], and gives the message for the page, for example `Saved policy.rego.`
-     * If a file changed since the page read it (see [FileChange.read]), or if the catalog cannot write a file, this
-     * function writes no file and throws a [SaveException] with the message for the page.
+     * Writes the [changes] to the bundle [name]: it writes the file of each [FileChange.Write], and deletes the file of
+     * each [FileChange.Delete]. It gives the message for the page, for example `Saved policy.rego.` If a file changed
+     * since the page read it (see [FileChange.read]), or if the catalog cannot change a file, this function changes no
+     * file and throws a [SaveException] with the message for the page.
      */
     fun save(name: String, changes: List<FileChange>): String
 }

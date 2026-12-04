@@ -31,7 +31,7 @@ class DemoCatalogTest {
 
     private fun file(name: String) = catalog.files("payments")!!.single { it.name == name }
 
-    private fun change(name: String, text: String) = file(name).let { FileChange(it.copy(text = text), it.hash) }
+    private fun change(name: String, text: String) = file(name).let { FileChange.Write(it.copy(text = text), it.hash) }
 
     /** The limit of the bundle `payments` that the decision server gives now. */
     private fun limit() = demo(Request(POST, "/bundles/payments/v1/data/payments/limit").body("""{"input": {}}""")).bodyString()
@@ -53,14 +53,46 @@ class DemoCatalogTest {
             listOf(
                 change("payments/data.json", """{"limit": 200}"""),
                 change("examples/small.input.json", """{"amount": 6}"""),
-                FileChange(SourceFile("payments/fees.rego", "package payments\n\nfee := 1\n"), null),
-                FileChange(SourceFile("examples/large.input.json", """{"amount": 500}"""), null),
+                FileChange.Write(SourceFile("payments/fees.rego", "package payments\n\nfee := 1\n"), null),
+                FileChange.Write(SourceFile("examples/large.input.json", """{"amount": 500}"""), null),
             ),
         )
         assertEquals("Saved rego/payments/data.json, examples/small.json, rego/payments/fees.rego, examples/large.json.", message)
         assertEquals("""{"amount": 500}""", root.resolve("bundles/payments/examples/large.json").readText())
         assertEquals("package payments\n\nfee := 1\n", root.resolve("bundles/payments/rego/payments/fees.rego").readText())
         assertEquals("""{"result":200}""", limit())
+    }
+
+    @Test
+    fun `a save deletes the file of a deleted file of the page, and a rename moves a file`() {
+        root.payments()
+        val policy = file("payments/policy.rego")
+        val small = file("examples/small.input.json")
+        val message = catalog.save(
+            "payments",
+            listOf(
+                FileChange.Delete(small.name, small.hash),
+                FileChange.Delete(policy.name, policy.hash),
+                FileChange.Write(policy.copy(name = "rules/policy.rego"), null),
+            ),
+        )
+        assertEquals("Saved rego/rules/policy.rego. Deleted examples/small.json, rego/payments/policy.rego.", message)
+        assertEquals(listOf("rules/policy.rego", "payments/data.json"), catalog.files("payments")!!.map { it.name })
+        assertEquals(policy.text, root.resolve("bundles/payments/rego/rules/policy.rego").readText())
+        assertEquals("""{"result":100}""", limit())
+    }
+
+    @Test
+    fun `a save does not delete a file that changed on the disk, and it changes no other file`() {
+        root.payments()
+        val policy = file("payments/policy.rego")
+        root.write("bundles/payments/rego/payments/policy.rego" to "package payments\n\nallow := false\n")
+        val changed = assertThrows<SaveException> {
+            catalog.save("payments", listOf(FileChange.Delete(policy.name, policy.hash), FileChange.Write(policy.copy(name = "rules/policy.rego"), null)))
+        }
+        assertTrue(changed.message!!.startsWith("rego/payments/policy.rego changed on the disk since the page read it.")) { changed.message }
+        assertTrue(root.resolve("bundles/payments/rego/payments/policy.rego").exists())
+        assertTrue(!root.resolve("bundles/payments/rego/rules/policy.rego").exists())
     }
 
     @Test
@@ -80,7 +112,7 @@ class DemoCatalogTest {
         val changed = assertThrows<SaveException> { catalog.save("payments", changes) }
         assertTrue(changed.message!!.startsWith("rego/payments/data.json changed on the disk since the page read it.")) { changed.message }
         assertTrue(file("payments/policy.rego").text.contains("allow if"))
-        val exists = assertThrows<SaveException> { catalog.save("payments", listOf(FileChange(SourceFile("examples/small.input.json", "{}"), null))) }
+        val exists = assertThrows<SaveException> { catalog.save("payments", listOf(FileChange.Write(SourceFile("examples/small.input.json", "{}"), null))) }
         assertEquals("examples/small.json already exists. Give the file another name.", exists.message)
     }
 
@@ -89,7 +121,7 @@ class DemoCatalogTest {
         root.payments()
         val small = file("examples/small.input.json")
         root.write("bundles/payments/examples/small.json" to "{\n    \"amount\":   5\n}\n")
-        catalog.save("payments", listOf(FileChange(small.copy(text = """{"amount": 7}"""), small.hash)))
+        catalog.save("payments", listOf(FileChange.Write(small.copy(text = """{"amount": 7}"""), small.hash)))
         assertEquals("""{"amount": 7}""", root.resolve("bundles/payments/examples/small.json").readText())
     }
 
@@ -97,7 +129,7 @@ class DemoCatalogTest {
     fun `a path from the page that leaves the bundle, and a YAML data file, are refused`() {
         root.payments().write("bundles/payments/rego/payments/limits/data.yaml" to "daily: 500\n")
         for (name in listOf("../escape.rego", "payments/../../../escape.rego", "/tmp/escape.rego")) {
-            assertThrows<SaveException>(name) { catalog.save("payments", listOf(FileChange(SourceFile(name, "package x\n"), null))) }
+            assertThrows<SaveException>(name) { catalog.save("payments", listOf(FileChange.Write(SourceFile(name, "package x\n"), null))) }
         }
         assertTrue(!root.resolve("bundles/escape.rego").exists() && !root.resolve("escape.rego").exists())
         val yaml = assertThrows<SaveException> { catalog.save("payments", listOf(change("payments/limits/data.json", """{"daily": 1}"""))) }
@@ -109,7 +141,7 @@ class DemoCatalogTest {
         root.payments().writeArchive("bundles/legacy/bundle.tar.gz", "/legacy/policy.rego" to "package legacy\n\nallow := true\n")
         assertNull(catalog.readOnly("payments"))
         assertEquals("The bundle is bundle.tar.gz, and the demo cannot change it. Change its sources, and build it again.", catalog.readOnly("legacy"))
-        assertThrows<SaveException> { catalog.save("legacy", listOf(FileChange(SourceFile("legacy/policy.rego", "package legacy\n"), null))) }
+        assertThrows<SaveException> { catalog.save("legacy", listOf(FileChange.Write(SourceFile("legacy/policy.rego", "package legacy\n"), null))) }
         assertTrue(Demo().catalog.readOnly("default")!!.startsWith("The demo shows its built-in bundles, and they are read-only."))
     }
 
