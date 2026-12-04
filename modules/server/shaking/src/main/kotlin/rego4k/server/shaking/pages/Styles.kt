@@ -27,7 +27,8 @@ html, body { height: 100%; }
 #shaking main { flex: 1 1 auto; grid-template-columns: 200px minmax(0, 2fr) minmax(0, 1fr); }
 #shaking .file-title { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 #shaking .removed-file { color: var(--muted); padding: 12px; }
-#shaking .line.deleted .text, #shaking .line.deleted .text span, #shaking .files .removed { text-decoration: line-through var(--error) 2px; }
+#shaking .line.deleted .text, #shaking .line.deleted .text span { text-decoration: none; }
+#shaking .files .removed { text-decoration: line-through var(--error) 2px; }
 #shaking .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; }
 #shaking .counts td { padding: 2px 12px 2px 0; }
 #shaking .counts td.number { text-align: right; font-family: var(--mono); }

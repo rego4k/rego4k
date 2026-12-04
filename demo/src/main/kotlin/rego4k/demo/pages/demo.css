@@ -51,7 +51,7 @@ body {
   --current: var(--color-block-line);
   --current-text: var(--color-block-text);
   --added: var(--color-block-line);
-  --deleted: var(--color-block);
+  --deleted: color-mix(in srgb, var(--color-error) 45%, black);
   --breakpoint: var(--color-code-error);
   --error: var(--color-code-error);
   --tok-keyword: var(--color-code-keyword);
