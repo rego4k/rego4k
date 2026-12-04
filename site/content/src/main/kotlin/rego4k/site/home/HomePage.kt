@@ -123,7 +123,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             dl("ledger band-example") ledger@{
                 div("rego4k") {
                     this@ledger.dt { +"rego4k-core" }
-                    this@ledger.dd { span("count") { +"about 1070 lines" }; +"of Kotlin in parser4k and tuples4k, its only dependencies." }
+                    this@ledger.dd { span("count") { +"about 1070 lines" }; +"of Kotlin in "; a("https://github.com/fork-handles/forkhandles/tree/trunk/parser4k") { +"parser4k" }; +" and "; a("https://github.com/fork-handles/forkhandles/tree/trunk/tuples4k") { +"tuples4k" }; +", its only dependencies." }
                 }
                 div {
                     this@ledger.dt { +"opa 1.23.0" }

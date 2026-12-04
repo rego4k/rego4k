@@ -41,7 +41,7 @@ has CVEs of its own too, for example [CVE-2025-46569](https://nvd.nist.gov/vuln/
 and [CVE-2024-8260](https://nvd.nist.gov/vuln/detail/CVE-2024-8260) on Windows. rego4k keeps its dependencies to a
 minimum, so that it causes few alerts:
 - [`rego4k-core`](modules/core/README.md) depends only on [parser4k](https://github.com/fork-handles/forkhandles) (with its `tuples4k`) and the
-  Kotlin standard library. parser4k and tuples4k are small and simple: together about 1070 lines of Kotlin in 24
+  Kotlin standard library. [parser4k](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k) and [tuples4k](https://github.com/fork-handles/forkhandles/tree/trunk/tuples4k) are small and simple: together about 1070 lines of Kotlin in 24
   files (about 800 lines of code; most of tuples4k is generated tuple types), with no other dependencies. You can read
   all of it in an hour.
 - OPA's standard library ([`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-provided`](modules/builtins/stdlib-provided/README.md) and
