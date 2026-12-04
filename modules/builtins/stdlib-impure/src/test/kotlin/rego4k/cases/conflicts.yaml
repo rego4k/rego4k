@@ -313,3 +313,39 @@ cases:
   query: "data.p.f(1)"
   want_error_code: eval_conflict_error
   want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: function data.p.f produced conflicting values for the same inputs:\n  false at test-0.rego:3\n  true at test-0.rego:5"
+- note: "conflicts/some in a ref reads the rules at each key in turn"
+  modules:
+    - |
+      package p
+
+      r.a := true
+
+      r.a := false
+  query: "some v in data.p.r; to_number(\"a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"a\": invalid syntax"
+- note: "conflicts/some k, v in a ref reads the rules at each key in turn"
+  modules:
+    - |
+      package p
+
+      r.a := true
+
+      r.a := false
+  query: "some k, v in data.p.r; to_number(\"a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"a\": invalid syntax"
+- note: "conflicts/some in a ref gives the conflict without an error after it"
+  modules:
+    - |
+      package p
+
+      r.a := true
+
+      r.a := false
+  query: "some k, v in data.p.r"
+  strict_error: true
+  want_error_code: eval_conflict_error
+  want_error: "rule data.p.r.a produced conflicting values:\n  true at test-0.rego:3\n  false at test-0.rego:5"

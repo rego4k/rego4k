@@ -51,12 +51,34 @@ import rego4k.optins.Rego4kVolatile
  */
 @Rego4kVolatile suspend fun Evaluation.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
     is SomeDecl -> k()
-    is SomeIn -> evalTerm(kind.collection, ctx, env) { collection ->
-        forEachKeyValue(collection) { key, value -> unifyKeyValue(kind.key, kind.value, key, value, ctx, env, k) }
-    }
+    is SomeIn -> evalSomeIn(kind, ctx, env, k)
     is Every -> evalEvery(e, kind, ctx, env, k)
     is Not, is Block, is Logic -> evalCheck(kind, ctx, env, k)
     is TermExpr -> evalTermExpr(kind.term, ctx, env, k)
+}
+
+/**
+ * Evaluates `some k, v in coll` ([kind]). If `coll` is a ref or a var, OPA's compiler rewrites the expression to
+ * `v = coll[k]`, with a new var for a missing `k`. Thus a ref into `data` reads the rules at each key in turn, and the
+ * continuation runs for the value of one rule before the evaluator reads the next rule. This is visible if a complete
+ * rule has conflicting values: with strict builtin errors, a builtin error in the continuation comes before the conflict.
+ *
+ * ```rego
+ * some v in data.p.r    # As data.p.r[$_in0] = v: the continuation runs for data.p.r.a, then the evaluator reads data.p.r.b.
+ * some v in [1, 2]      # The evaluator evaluates the array, and unifies v with each item.
+ * ```
+ */
+private suspend fun Evaluation.evalSomeIn(kind: SomeIn, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    val collection = kind.collection
+    if (collection is Ref || collection is Var) {
+        val key = kind.key ?: generateSequence(0) { it + 1 }.map { Var("\$_in$it") }.first { !env.isBound(it.name) }
+        val ref = if (collection is Ref) Ref(collection.head, collection.path + key, collection.location)
+            else Ref(collection, listOf(key), collection.location)
+        return evalTerm(ref, ctx, env) { value -> unifyValue(kind.value, value, ctx, env, k) }
+    }
+    return evalTerm(collection, ctx, env) { value ->
+        forEachKeyValue(value) { key, item -> unifyKeyValue(kind.key, kind.value, key, item, ctx, env, k) }
+    }
 }
 
 /**
