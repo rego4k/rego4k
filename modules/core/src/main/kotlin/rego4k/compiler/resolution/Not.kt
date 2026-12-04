@@ -76,6 +76,8 @@ import rego4k.optins.Rego4kVolatile
             is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { callRecursive(it) })
             is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
             is ArrayCompr, is SetCompr, is ObjectCompr -> bind(t, e, before)
+            // `input` and `data` alone are refs in OPA.
+            is Var -> if (t.name == "input" || t.name == "data") bind(t, e, before) else t
             else -> t
         }
     }

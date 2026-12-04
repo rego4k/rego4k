@@ -111,3 +111,15 @@ cases:
   query: "not is_number({data.nope: 1, \"p\": data.p.r})"
   want_error_code: eval_conflict_error
   want_error: "rule data.p.r produced conflicting values"
+# OPA moves `input` alone out of a `not`, as a ref. If there is no input, the body fails.
+- note: "not/input alone moves out of the not in a query"
+  query: "not is_string(input)"
+  want_result: []
+- note: "not/input alone moves out of the not in a rule"
+  modules:
+  - |
+    package p
+
+    r if not is_string(input)
+  query: "x := data.p"
+  want_result: [{"x": {}}]
