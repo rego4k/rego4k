@@ -1,0 +1,84 @@
+# Builds a release again from its tag, and compares each file with the file on Maven Central. Start it by hand:
+# Actions > reproduce > Run workflow, and give the tag, for example `v0.0.1`. The job builds the deployment with the
+# version of the tag, without a signing key. Then it downloads each jar, sources jar, Javadoc jar, POM and Gradle module
+# file from https://repo1.maven.org, and compares the SHA-256 of the two files. If a file is different or missing, the
+# job fails and names the file. The signatures `.asc` are not compared, because a PGP signature holds the time of the
+# signature.
+#
+# The job reads only public files, so it needs only `contents: read`. Each action has a full commit SHA. The comment
+# gives the tag.
+name: reproduce
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of the release, for example v0.0.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must have the form v<major>.<minor>.<patch>, not $TAG."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # No cache: each task runs, so the job does not take an output of an earlier build.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+
+      - name: Build the deployment
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          ./gradlew --no-build-cache "-Pversion=${TAG#v}" :bom:nmcpZipAggregation
+          unzip -q modules/bom/build/nmcp/zip/aggregation.zip -d build/deployment
+
+      - name: Compare with Maven Central
+        working-directory: build/deployment
+        run: |
+          mkdir -p ../central
+          different=0
+          compared=0
+          while IFS= read -r file; do
+            path="${file#./}"
+            if ! curl -fsSL --retry 3 -o ../central/download "https://repo1.maven.org/maven2/$path"; then
+              echo "::error::$path is not on Maven Central."
+              different=1
+              continue
+            fi
+            built=$(sha256sum "$path" | cut -d ' ' -f 1)
+            central=$(sha256sum ../central/download | cut -d ' ' -f 1)
+            compared=$((compared + 1))
+            if [ "$built" = "$central" ]; then
+              echo "same       $built  $path"
+            else
+              echo "::error::$path is different. Built: $built. Maven Central: $central."
+              different=1
+            fi
+          done < <(find . -type f \( -name '*.jar' -o -name '*.pom' -o -name '*.module' \) | sort)
+          echo "### Compared $compared files with Maven Central" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$compared" -eq 0 ]; then
+            echo "::error::The deployment has no files."
+            exit 1
+          fi
+          exit "$different"
