@@ -139,6 +139,18 @@ class DemoTest {
         assertEquals("Format admission.rego is formatted already.", text("tool-summary"))
     }
 
+    @Test
+    fun `Explain and Partial in the debugger explain the decision, and evaluate it with the input unknown`() {
+        driver.get("/policies/default")
+        driver.findElement(By.id("open-debugger")).click()
+        driver.findElement(By.id("tool-explain")).click()
+        assertTrue(text("tool-summary").startsWith("Explain 1 solution, ")) { text("tool-summary") }
+        assertTrue(text("tool-text").lines().first().startsWith("query:1")) { text("tool-text") }
+        driver.findElement(By.id("tool-partial")).click()
+        assertTrue(text("tool-summary").startsWith("Partial ")) { text("tool-summary") }
+        assertTrue(text("tool-text").contains("\"partial\"")) { text("tool-text") }
+    }
+
     /** The texts of the elements that match the CSS [selector] and that show. */
     private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
 

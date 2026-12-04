@@ -266,6 +266,11 @@ replay ends the replay. The tools by default are `OPA_TOOLS` (package `rego4k.de
   and its error or the output of `print`.
 - **Parse** shows the AST of the module in the editor as OPA's AST JSON, as `opa parse --format json` writes it
   (`AstJson` and `AstJsonText` of core). For a data file, it tells to open a module.
+- **Explain** evaluates the query with the input and the data files, and shows the explanation of
+  `opa eval --explain full --format pretty` (`Explanation.FULL` of core): the location and the event of each step.
+- **Partial** evaluates the query partially with the input unknown, as `opa eval --partial --unknowns input` does
+  (`Rego.Policy.partial`). It shows the residual queries and the support modules as OPA's AST JSON, in the object
+  `partial` of `opa eval --format json`.
 
 A tool is a `DebuggerTool`: a name, a label, a title and a function from the `Rego` and the signals to the new signals
 and a `ToolOutput`. `Debugger(rego, tools = ...)` and `DebuggerModule.module(..., tools = ...)` take the list, so a

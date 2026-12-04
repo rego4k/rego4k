@@ -8,6 +8,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
+import rego4k.encodings.JsonReader
+import rego4k.values.Arr
+import rego4k.values.Obj
+import rego4k.values.Value
 import rego4k.ast.encodings.AstJson
 import rego4k.encodings.AstJsonText
 import rego4k.builtins.Builtins
@@ -111,6 +117,45 @@ class ToolsTest {
         page.focus("data.json")
         page.click("tool-format")
         assertEquals("Format Formatted the JSON documents. Open a Rego module in the editor to format it.", page.text("tool-summary"))
+    }
+
+    @Test
+    fun `Explain shows the explanation of the query, as opa eval --explain full writes it`() {
+        replace("query", "data.app.allow")
+        page.click("tool-explain")
+        assertEquals("Explain 1 solution, ${page.texts("#tool-text").single().lines().size} lines of the explanation.", page.text("tool-summary"))
+        val lines = page.text("tool-text").lines()
+        assertTrue(lines.first().startsWith("query:1") && "Enter data.app.allow = _" in lines.first()) { lines.first() }
+        assertTrue(lines.any { it.startsWith("policy.rego:") && "Eval" in it }) { lines.toString() }
+    }
+
+    @Test
+    fun `Explain with an empty query, an input that is not JSON, or a query that does not compile shows the error`() {
+        replace("query", "")
+        page.click("tool-explain")
+        assertEquals("Explain The query cannot be evaluated.", page.text("tool-summary"))
+        replace("query", "data.app.allow")
+        replace("input", "{\"user\": ")
+        page.click("tool-explain")
+        assertEquals("Explain The input or a data file is not JSON.", page.text("tool-summary"))
+    }
+
+    @Test
+    fun `Partial evaluates the query with the input unknown, and shows the residual queries as OPA's JSON`() {
+        replace("query", "data.app.allow == true")
+        page.click("tool-partial")
+        assertTrue(page.text("tool-summary").startsWith("Partial ")) { page.text("tool-summary") }
+        val json = JsonReader.parse(page.text("tool-text")) as Obj
+        val queries = ((json["partial"] as Obj)["queries"] as Arr)
+        assertEquals(rego.compile(mapOf(RegoFileName("policy.rego") to RegoFile(page.text("editor")))).partial("data.app.allow == true", data = Value.of(mapOf("admins" to listOf("admin")))).queriesJson(), queries.items)
+        assertTrue(page.text("tool-text").contains("\"input\"")) { page.text("tool-text") }
+    }
+
+    @Test
+    fun `Partial with an empty query shows the error`() {
+        replace("query", "")
+        page.click("tool-partial")
+        assertEquals("Partial The query cannot be evaluated partially.", page.text("tool-summary"))
     }
 
     @Test

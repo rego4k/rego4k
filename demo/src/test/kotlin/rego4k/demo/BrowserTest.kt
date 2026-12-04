@@ -134,6 +134,12 @@ class BrowserTest {
                 browser.click("tool-parse", "document.getElementById('tool-text') !== null")
                 browser.eval("document.getElementById('tools').scrollIntoView()")
             },
+            "explain" to { browser, base ->
+                browser.open(base, "/policies/default")
+                browser.open(base, browser.text("document.getElementById('open-debugger').getAttribute('href')"))
+                browser.click("tool-explain", "document.getElementById('tool-text') !== null")
+                browser.eval("document.getElementById('tools').scrollIntoView()")
+            },
             "shaking" to { browser, base -> browser.open(base, "/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision") },
             "openapi" to { browser, base -> browser.load("$base/openapi") },
         )
