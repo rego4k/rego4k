@@ -31,6 +31,8 @@ tasks.register<JavaExec>("site") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("rego4k.site.MainKt")
     args(site.get().asFile.absolutePath)
+    // `layout.dir` does not carry the task that builds the screenshots, so the task also depends on the files.
+    dependsOn(screenshotFiles)
     jvmArgumentProviders.add(DirectoryArgument("rego4k.site.screenshots", layout.dir(screenshotFiles.map { it.singleFile })))
     sources.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
     outputs.dir(site)
