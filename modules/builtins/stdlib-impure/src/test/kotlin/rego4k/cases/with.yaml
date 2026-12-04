@@ -350,6 +350,34 @@ cases:
 - note: "with/a lazy value reads the other parts of the value"
   query: "y := [x | x := input.a with input as {\"a\": input.b, \"b\": 1}]"
   want_result: [{"y": [1]}]
+# A read above the target of a lazy value does not evaluate the value in OPA. Thus its evaluation cannot be undefined or have an error.
+- note: "with/a read above an undefined lazy value does not see it"
+  modules:
+  - |
+    package p
+
+    r contains 1 if data.d[_]
+  data: {"d":{"c":2}}
+  query: "y := [x | x := data.p.r with data.d.a.b as data.nope]"
+  want_result: [{"y": [[1]]}]
+- note: "with/a read above a lazy value that uses the reading rule is not recursive"
+  modules:
+  - |
+    package p
+
+    r contains 1 if data.d[_]
+  data: {"d":{"c":2}}
+  query: "y := [x | x := data.p.r with data.d.a.b as data.p.r]"
+  want_result: [{"y": [[1]]}]
+- note: "with/a read above a lazy value that uses the reading rule, from a soak run"
+  modules:
+  - |
+    package p
+
+    r3 contains null if { object.get({{{null}: 1, "q": null}: {null: null, {false: "p", 3: null}: true}}, data.p.base["1"][1], data.d[i]) }
+  data: {"d":{"é":{"":false}},"p":{"base":{"xs":2,"1":[3,2.5]}}}
+  query: "data.p.base[\"1\"] != [1.0 | s = data.p.r3[e] with data.d.a as input with data.d.a.b as [data.p.r3] with data.d.a.b as data.p.r3; is_boolean(input[t]) with input.a as data.d with input.a as true with lower as \"`\"] with input.a.b as upper(\"q\")"
+  want_result: [{}]
 # A newer with below the target of a lazy value goes into the term of the value, as OPA does (mergeTermWithValues).
 - note: "with/a newer constant below a lazy value goes into its term"
   data: {"d":{"a":1}}

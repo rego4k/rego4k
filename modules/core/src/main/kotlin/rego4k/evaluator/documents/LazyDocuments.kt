@@ -91,19 +91,23 @@ private suspend fun Evaluation.walkLazyPattern(lazy: LazyOverride, t: Term, path
  * Reads [path] of [root] above the targets of the lazy values [met], in [ctx]. There, OPA finds a collection that
  * holds the term of a value. If the result of the query holds a ref or a comprehension of the term, OPA cannot write
  * the result as JSON. Its error is `illegal value: data.d` for a ref and `arraycomprehension requires evaluation` for
- * a comprehension. rego4k cannot hold a term in a value. Thus it evaluates each value (see [lazyValue]), and reads a
- * child of [ctx] whose documents hold these values. If a value is undefined, the read is undefined.
+ * a comprehension. rego4k cannot hold a term in a value. Thus it evaluates each value (see [partValue]), and reads a
+ * child of [ctx] whose documents hold these values. OPA does not evaluate a value here, so its evaluation cannot be
+ * undefined or have an error. Thus if a value is undefined or has an error, the read does not see that value.
+ * For example, a value can use the rule that does the read.
  *
  * ```rego
  * [x | x := input with input.a as data.d]         # rego4k: the value of data.d at "a". OPA: "illegal value: data.d"
  * [x | x := count(input) with input.a as data.d]  # [1], as in OPA
+ * r contains 1 if data.d[_]
+ * [x | x := r with data.d.a.b as r]               # [[1]], as in OPA: the read of data.d in r does not see r
  * ```
  */
 private suspend fun Evaluation.readAbove(met: List<LazyOverride>, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     var input = ctx.input
     var dataOverrides = ctx.dataOverrides
     for (lazy in met) {
-        val value = lazyValue(lazy, lazy.term, ctx) ?: return true
+        val value = partValue(lazy, lazy.term, ctx) ?: continue
         if (root == "input") input = setPath(input, lazy.path, value) else dataOverrides = dataOverrides + (lazy.path to value)
     }
     return readRootRef(root, path, ctx.child(input = input, dataOverrides = dataOverrides, lazyOverrides = ctx.lazyOverrides - met.toSet()), env, k)
