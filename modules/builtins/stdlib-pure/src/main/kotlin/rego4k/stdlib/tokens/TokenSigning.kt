@@ -20,7 +20,7 @@ import rego4k.optins.Rego4kVolatile
  * The builtins that sign a token: `io.jwt.encode_sign_raw` and `io.jwt.encode_sign`. [randomSignatures] tells if they
  * sign with the algorithms of [randomAlgorithms]. [builtin] makes a builtin of the kind that [randomSignatures] gives, with its description.
  *
- * `Builtins.stdlib.pure(regex)` has these builtins without the random signatures, as pure builtins. This function is public,
+ * `Builtins.Pure.stdlib(regex)` has these builtins without the random signatures, as pure builtins. This function is public,
  * because the module `rego4k-builtins-stdlib-impure` makes them with the random signatures, as impure builtins.
  */
 fun <B : Builtin> jwtSigningBuiltins(randomSignatures: Boolean, builtin: (String, FunctionType, String, (List<Value>) -> Value) -> B): List<B> = listOf(
@@ -63,7 +63,7 @@ private val randomAlgorithms = setOf("PS256", "PS384", "PS512", "ES256", "ES384"
     val signingInput = enc.encodeToString(headers.bytes()) + "." + enc.encodeToString(payload.bytes())
     val sig = try {
         val signingKey = key.signingKey(alg)
-        if (!randomSignatures && alg in randomAlgorithms) throw BuiltinException("JWS algorithm $alg signs with a random value: add Builtins.stdlib.impure")
+        if (!randomSignatures && alg in randomAlgorithms) throw BuiltinException("JWS algorithm $alg signs with a random value: add Builtins.Impure.stdlib")
         Keys.sign(alg, signingKey, signingInput.toByteArray())
     } catch (e: Keys.KeyError) {
         throw BuiltinException(e.message!!)

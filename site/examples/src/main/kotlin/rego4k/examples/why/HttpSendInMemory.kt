@@ -22,7 +22,7 @@ fun managerOfAlice(): Value? {
     val staffDirectory: HttpHandler = routes(
         "/staff/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"manager": "bob"}""") },
     )
-    val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(staffDirectory))
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(staffDirectory))
     // example end
     val policy = rego.compile(
         RegoFileName("staff.rego") to RegoFile("package staff\n\nmanager := http.send({\"method\": \"GET\", \"url\": \"https://directory/staff/alice\"}).body.manager\n"),

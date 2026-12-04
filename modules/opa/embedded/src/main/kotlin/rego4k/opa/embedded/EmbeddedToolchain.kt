@@ -31,7 +31,7 @@ import rego4k.values.Value
 
 /**
  * The [Toolchain] with rego4k in the process: [rego] compiles and evaluates the policies. Give [rego] the builtins of
- * OPA that the policies need, for example `Builtins.stdlib.pure(regex) + Builtins.yaml`. A YAML data file and a `# METADATA` block
+ * OPA that the policies need, for example `Builtins.Pure.stdlib(regex) + Builtins.yaml`. A YAML data file and a `# METADATA` block
  * need the `yaml.unmarshal` builtin.
  *
  * The documents of a response are JSON documents, as in OPA's API: a set becomes an array (see [json]). An error of

@@ -35,7 +35,7 @@ import rego4k.re2.Re2Engine
  */
 class CommandLineOpaTest {
     private val binary = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
 
     private val sources = Bundle.of(listOf(
         ".manifest" to """{"revision": "r1", "roots": ["authz", "lib", "roles"]}""",

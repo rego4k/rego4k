@@ -48,7 +48,7 @@ class ComponentsTest {
 
     @Test
     fun `custom components step through a policy`() {
-        val page = DebuggerPage(Debugger(Rego(Builtins.stdlib.pure(Re2Engine)), Plain()))
+        val page = DebuggerPage(Debugger(Rego(Builtins.Pure.stdlib(Re2Engine)), Plain()))
         page.write(POLICY, "x := data.app.allow")
         page.click("plain-start")
         assertEquals("Paused at step 1: Enter x = data.app.allow", page.text("plain-status"))

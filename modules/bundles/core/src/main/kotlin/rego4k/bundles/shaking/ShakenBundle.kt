@@ -7,7 +7,7 @@ import rego4k.bundles.Bundle
  * Give the engine only these builtins. Then a builtin that the entrypoints cannot call is not in the engine:
  *
  * ```
- * val all = Builtins.stdlib.pure(Re2Engine) + Builtins.yaml
+ * val all = Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml
  * val shaken = bundle.shake(Rego(all), "authz/allow")
  * val rego = Rego(all.only(shaken.builtins))
  * val allowed = shaken.bundle.compile(rego).eval("data.authz.allow", input, shaken.bundle.data(rego))

@@ -5,18 +5,17 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.RuleNode
-import rego4k.stdlib.stdlib
 import rego4k.tracers.TraceChecker
 import java.io.File
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /** Runs the OPA cases whose note matches `args[1]`. Prints the compiled rules and the results. */
 @Suppress("UNCHECKED_CAST")
 fun main(args: Array<String>) {
     val root = File(args[0])
     val pattern = Regex(args[1])
-    val engine = Rego(Builtins.stdlib.all(Re2Engine))
+    val engine = Rego(Builtins.stdlib(Re2Engine))
     root.walkTopDown().filter { it.name.endsWith(".yaml") }.sortedBy { it.path }.forEach { f ->
         val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
         for (c in doc["cases"] as List<Map<String, Any?>>) {

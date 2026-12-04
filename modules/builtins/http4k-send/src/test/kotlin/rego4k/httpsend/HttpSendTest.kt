@@ -20,7 +20,7 @@ class HttpSendTest {
     }
 
     private fun outcome(case: HttpSendCase): HttpSendOutcome {
-        val policy = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml + Builtins.httpSend(testApp()))
+        val policy = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml + Builtins.httpSend(testApp()))
             .compile(case.modules?.let { mapOf(RegoFileName("p.rego") to RegoFile(case.fill(it, HOST, OTHER))) } ?: emptyMap())
         val outcome = try {
             HttpSendOutcome(policy.query(case.fill(case.query, HOST, OTHER), strictBuiltinErrors = true).single().getValue("x"), null)

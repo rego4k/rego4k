@@ -28,8 +28,8 @@ import rego4k.lsp.diagnostics.diagnostics
 import rego4k.lsp.indexes.Index
 import rego4k.lsp.workspaces.ParsedFile
 import rego4k.lsp.workspaces.Workspace
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import java.net.URI
 import java.nio.file.Path
@@ -56,7 +56,7 @@ import rego4k.re2.Re2Engine
  * ```
  */
 class RegoLanguageServer(
-    val builtins: Builtins = Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure,
+    val builtins: Builtins = Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.Impure.stdlib,
     debounce: Duration = 200.milliseconds,
     private val onExit: () -> Unit = {},
 ) : LanguageServer, LanguageClientAware {

@@ -18,7 +18,7 @@ import rego4k.stdlib.regex.JavaRegexEngine
  * made an array literal of [N] numbers take 30 s.
  */
 class LargeCollectionsTest {
-    private val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine))
+    private val rego = Rego(Builtins.Pure.stdlib(JavaRegexEngine))
 
     /** A case: its name, and its module (or none), query, input and expected value of `x` for a size. */
     class Case(val name: String, val of: (size: Int) -> Sized) {

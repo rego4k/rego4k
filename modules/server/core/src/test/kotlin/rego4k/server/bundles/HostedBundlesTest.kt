@@ -31,7 +31,7 @@ class HostedBundlesTest {
     private fun bundles(dir: Path): HostedBundles {
         dir.resolve("billing").createDirectories().resolve("policy.rego").writeText("package billing\n\nlimit := 100\n")
         dir.resolve(".manifest").writeText("""{"revision": "r7"}""")
-        return HostedBundles(Rego(Builtins.stdlib.pure(Re2Engine)), { authz }, mapOf(billing to { Bundle.read(dir) }))
+        return HostedBundles(Rego(Builtins.Pure.stdlib(Re2Engine)), { authz }, mapOf(billing to { Bundle.read(dir) }))
     }
 
     private fun limit(bundles: HostedBundles) = bundles.policy(billing)!!.let { it.prepare("x := data.billing.limit").eval(data = it.data).single()["x"] }
@@ -90,6 +90,6 @@ class HostedBundlesTest {
 
     @Test
     fun `the default bundle has its own name`() {
-        assertThrows<IllegalArgumentException> { HostedBundles(Rego(Builtins.stdlib.pure(Re2Engine)), { authz }, mapOf(HostedBundles.DEFAULT to { authz })) }
+        assertThrows<IllegalArgumentException> { HostedBundles(Rego(Builtins.Pure.stdlib(Re2Engine)), { authz }, mapOf(HostedBundles.DEFAULT to { authz })) }
     }
 }

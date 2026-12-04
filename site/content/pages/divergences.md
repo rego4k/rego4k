@@ -22,8 +22,8 @@ semantics and its running time are different from RE2:
 ```rego divergences-regex
 ```
 
-`Builtins.stdlib.pure(regex)` needs a regex engine, so each application chooses one. For OPA's behaviour, use
-`Re2Engine` of [`rego4k-builtins-re2`](modules/builtins/re2/README.md): `Rego(Builtins.stdlib.pure(Re2Engine))`. See its
+`Builtins.Pure.stdlib(regex)` needs a regex engine, so each application chooses one. For OPA's behaviour, use
+`Re2Engine` of [`rego4k-builtins-re2`](modules/builtins/re2/README.md): `Rego(Builtins.Pure.stdlib(Re2Engine))`. See its
 [README](modules/builtins/re2/README.md).
 
 ## A rule and base data at the same path

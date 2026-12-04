@@ -45,7 +45,7 @@ shows the trace:
 ## Fix the time of a test
 
 A policy that reads the time gives a different result on another day. Give the engine a fixed clock, so that the test
-gives the same result on each day. `time.now_ns` is a provided builtin, so add `Builtins.stdlib.provided`.
+gives the same result on each day. `time.now_ns` is a provided builtin, so add `Builtins.Provided.stdlib`.
 
 ```rego guide-hours
 ```

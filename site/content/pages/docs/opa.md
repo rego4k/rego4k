@@ -32,5 +32,5 @@ README of [`opa`](modules/opa/README.md) has the table of the capabilities of ea
 the faults of OPA that rego4k does or does not copy. The known differences of the fuzz gate have their reasons there.
 [Gaps](/gaps/) lists the features of OPA that rego4k does not have, for example v0 Rego and delta bundles.
 
-The builtins that compile a regex use the engine that you give to `Builtins.stdlib.pure(regex)`. For the regex
+The builtins that compile a regex use the engine that you give to `Builtins.Pure.stdlib(regex)`. For the regex
 semantics of OPA (RE2), give `Re2Engine`. See [Builtins](/docs/builtins/).

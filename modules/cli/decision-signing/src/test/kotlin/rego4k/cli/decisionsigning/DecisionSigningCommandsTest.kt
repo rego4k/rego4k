@@ -9,8 +9,8 @@ import rego4k.builtins.Builtins
 import rego4k.cli.Cli
 import rego4k.cli.Console
 import rego4k.encodings.JsonReader
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.Arr
 import rego4k.values.Bool
@@ -35,7 +35,7 @@ class DecisionSigningCommandsTest {
 
     private val certificates = "../../signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates"
     private val bundle = "../../server/policies/src/test/kotlin/rego4k/server/bundle"
-    private val cli = Cli(decisionSigningCommands(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure)))
+    private val cli = Cli(decisionSigningCommands(Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.Impure.stdlib)))
 
     /** The exit code, the output and the errors of the command line [args]. */
     private class Run(val exitCode: Int, val out: String, val err: String)

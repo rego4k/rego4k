@@ -18,7 +18,7 @@ val dataFiltering: Path = Path.of("src/main/kotlin/rego4k/examples/why/example.r
 
 /** The residual queries and the support modules of `data.example.allow` for alice, with `input.document` unknown. */
 fun residualQueries(): Pair<List<Value>, List<Value>> {
-    val policy = Rego(Builtins.stdlib.pure(Re2Engine)).compile(RegoFileName("example.rego") to RegoFile(dataFiltering.readText()))
+    val policy = Rego(Builtins.Pure.stdlib(Re2Engine)).compile(RegoFileName("example.rego") to RegoFile(dataFiltering.readText()))
     // example partial-evaluation
     val result = policy.partial(
         "data.example.allow == true",

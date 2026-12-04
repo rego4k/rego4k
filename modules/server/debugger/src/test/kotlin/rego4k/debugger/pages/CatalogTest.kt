@@ -59,7 +59,7 @@ class CatalogTest {
         }
     }
 
-    private val debugger = Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()), catalog = catalog)
+    private val debugger = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()), catalog = catalog)
     private val page = DebuggerPage(debugger)
 
     @Test

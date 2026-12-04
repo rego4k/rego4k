@@ -30,7 +30,7 @@ import rego4k.re2.Re2Engine
 class SignedInputDecisionTest {
     private val timestamp = Instant.parse("2026-12-01T10:00:00Z")
     private val bundle = Bundle.of(listOf("authz/policy.rego" to "package authz\n\nallow if input.user == \"alice\"\n".toByteArray()))
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine), clock = InstantSource.fixed(timestamp))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine), clock = InstantSource.fixed(timestamp))
     private val alice = Obj.of("user" to Str("alice"))
     private val allow = Query.Entrypoint("authz/allow")
 

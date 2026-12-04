@@ -32,7 +32,7 @@ class BundleDirectoryTest {
         assertFalse(payments.isArchive)
         val bundle = payments.bundle()
         assertEquals(listOf("payments/policy.rego"), bundle.modules.keys.map { it.value })
-        assertEquals(Obj.of("payments" to Obj.of("limit" to Num(100), "limits" to Obj.of("daily" to Num(500)))), bundle.data(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)))
+        assertEquals(Obj.of("payments" to Obj.of("limit" to Num(100), "limits" to Obj.of("daily" to Num(500)))), bundle.data(Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)))
         assertEquals(listOf("payments"), bundle.manifest!!.roots.paths.map { it.joinToString("/") })
         assertEquals(mapOf("small" to """{"amount": 5}"""), payments.examples())
         assertTrue(bundle.exampleInputs.isEmpty())

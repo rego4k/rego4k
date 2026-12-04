@@ -26,7 +26,7 @@ object ShakingServers {
 
     /** The bundles: the default bundle has the [files], and the bundle `billing` has the policy of the example of the README. */
     fun bundles() = HostedBundles(
-        Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()),
+        Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()),
         { Bundle.of(files.map { (path, text) -> path to text.toByteArray() }) },
         mapOf(BundleName("billing") to { Bundle.of(listOf("billing/policy.rego" to "package billing\n\nallow if input.amount < 100\n\naudit if input.amount > 1000\n".toByteArray())) }),
     )

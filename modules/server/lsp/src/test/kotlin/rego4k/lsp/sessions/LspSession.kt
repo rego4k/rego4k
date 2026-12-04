@@ -37,7 +37,6 @@ import org.eclipse.lsp4j.WorkspaceFolder
 import org.eclipse.lsp4j.launch.LSPLauncher
 import rego4k.builtins.Builtins
 import rego4k.lsp.RegoLanguageServer
-import rego4k.stdlib.stdlib
 import org.eclipse.lsp4j.services.LanguageClient
 import org.eclipse.lsp4j.services.LanguageServer
 import java.nio.channels.Channels
@@ -50,7 +49,7 @@ import kotlin.concurrent.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * A [RegoLanguageServer] and an lsp4j client in one process, connected by two pipes. The test acts as an editor: it opens
@@ -86,7 +85,7 @@ class LspSession(folder: Path? = null, debounce: Duration = 10.milliseconds) : A
     private val server: LanguageServer
 
     init {
-        val languageServer = RegoLanguageServer(Builtins.stdlib.all(Re2Engine), debounce)
+        val languageServer = RegoLanguageServer(Builtins.stdlib(Re2Engine), debounce)
         val serverLauncher = LSPLauncher.createServerLauncher(languageServer, Channels.newInputStream(toServer.source()), Channels.newOutputStream(toClient.sink()))
         languageServer.connect(serverLauncher.remoteProxy)
         serverLauncher.startListening()

@@ -47,7 +47,7 @@ class OnPurposeTest {
         """.trimIndent()
         // The fourth call does not end in 60 s with java.util.regex, so the test does not run it.
         val calls = code(fragment).take(3)
-        val java = Rego(Builtins.stdlib.pure(JavaRegexEngine))
+        val java = Rego(Builtins.Pure.stdlib(JavaRegexEngine))
         assertEquals(listOf(Bool.TRUE, Bool.FALSE, Bool.TRUE), calls.map { java.evalTerm(it) })
         assertEquals(listOf(Bool.FALSE, Bool.TRUE, Bool.FALSE), calls.map { rego.evalTerm(it) })
     }

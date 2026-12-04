@@ -42,7 +42,7 @@ private val yamlBuiltins = Builtins.of(
  * (without it, such a block is a parse error), and `http.send` decodes YAML responses with it.
  *
  * ```
- * Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
+ * Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
  * ```
  */
 val Builtins.Companion.yaml: Builtins get() = yamlBuiltins

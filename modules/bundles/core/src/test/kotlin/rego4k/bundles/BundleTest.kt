@@ -30,7 +30,7 @@ import rego4k.yaml.yaml
 import rego4k.re2.Re2Engine
 
 class BundleTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
 
     /** The example bundles. Gradle runs the tests in the directory of the module. */
     private val examples = Path.of("src/test/kotlin/rego4k/bundles/examples")
@@ -41,7 +41,7 @@ class BundleTest {
     @Test
     fun `a bundle with the modules of a cached policy gets it, and its roots are checked`() {
         val cache = RegoCache()
-        val cached = Rego(Builtins.stdlib.pure(Re2Engine), cache = cache)
+        val cached = Rego(Builtins.Pure.stdlib(Re2Engine), cache = cache)
         val module = "p.rego" to "package p\n\nx := 1\n"
         val first = bundleOf(mapOf(module, ".manifest" to """{"roots": ["p"]}""")).compile(cached)
         val second = bundleOf(mapOf(module, "data.json" to "{}")).compile(cached)
@@ -54,7 +54,7 @@ class BundleTest {
     fun `a bundle with the modules of a cached policy does not parse them`() {
         var parses = 0
         val countingYaml = Builtin.Pure("yaml.unmarshal", 1) { args -> parses++; Obj.of("title" to args[0]) }
-        val cached = Rego(Builtins.stdlib.pure(Re2Engine) + countingYaml, cache = RegoCache())
+        val cached = Rego(Builtins.Pure.stdlib(Re2Engine) + countingYaml, cache = RegoCache())
         val bundle = bundleOf(mapOf("p.rego" to "# METADATA\n# title: x\npackage p\n", ".manifest" to """{"roots": ["p"]}"""))
         bundle.compile(cached)
         assertEquals(1, parses)
@@ -68,7 +68,7 @@ class BundleTest {
         val notUnderRoot = "a.rego" to "package q\n"
         val parseError = "b.rego" to "package p\n\nx := \n"
         val compileError = "b.rego" to "package p\n\nx := y\n"
-        for (rego in listOf(rego, Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()))) {
+        for (rego in listOf(rego, Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()))) {
             repeat(2) {
                 assertThrows<BundleException> { bundleOf(mapOf(manifest, notUnderRoot, parseError)).compile(rego) }
                 assertThrows<BundleException> { bundleOf(mapOf(manifest, notUnderRoot, compileError)).compile(rego) }

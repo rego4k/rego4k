@@ -10,7 +10,6 @@ import rego4k.errors.RegoException
 import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.comparison.Json
 import rego4k.fuzz.comparison.Outcome
-import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Str
 import java.util.concurrent.ExecutorService
@@ -18,7 +17,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * Evaluates a case in rego4k, with the full OPA library. The regex builtins use RE2 (`Re2Engine`), as OPA does,
@@ -32,7 +31,7 @@ import rego4k.full.all
  * [TIMEOUT_SECONDS], the engine leaves the thread and continues on a new thread. The outcome is `rego4k_timeout`.
  */
 class Rego4kEngine : Engine {
-    private val rego = Rego(Builtins.stdlib.all(Re2Engine))
+    private val rego = Rego(Builtins.stdlib(Re2Engine))
     private var executor = executor()
 
     private fun executor(): ExecutorService =

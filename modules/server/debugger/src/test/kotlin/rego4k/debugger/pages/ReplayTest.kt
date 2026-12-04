@@ -11,7 +11,7 @@ import rego4k.caches.RegoCache
 import rego4k.debugger.IMPURE
 import rego4k.debugger.server.Debugger
 import rego4k.httpsend.httpSend
-import rego4k.impure.impure
+import rego4k.impure.stdlib
 import rego4k.stdlib.stdlib
 import java.util.concurrent.atomic.AtomicInteger
 import rego4k.re2.Re2Engine
@@ -24,7 +24,7 @@ class ReplayTest {
     /** The number of requests of `http.send`. Each request gets a new count, so a second request gives another value. */
     private val requests = AtomicInteger()
     private val rego = Rego(
-        Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.impure + Builtins.httpSend { Response(OK).header("Content-Type", "application/json").body("""{"count": ${requests.incrementAndGet()}}""") },
+        Builtins.Pure.stdlib(Re2Engine) + Builtins.Impure.stdlib + Builtins.httpSend { Response(OK).header("Content-Type", "application/json").body("""{"count": ${requests.incrementAndGet()}}""") },
         cache = RegoCache(),
     )
     private val page = DebuggerPage(Debugger(rego))

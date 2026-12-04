@@ -21,7 +21,7 @@ import rego4k.re2.Re2Engine
 
 /** The colours of the editors: the tokens of Rego and JSON, and the marks of the errors. */
 class ColoursTest {
-    private val colours = Colours(Rego(Builtins.stdlib.pure(Re2Engine)))
+    private val colours = Colours(Rego(Builtins.Pure.stdlib(Re2Engine)))
 
     /** The class and the text of each span that has a class. */
     private fun tokens(text: EditorText): List<Pair<TokenClass, String>> = text.spans.mapNotNull { span -> span.token?.let { it to span.text } }

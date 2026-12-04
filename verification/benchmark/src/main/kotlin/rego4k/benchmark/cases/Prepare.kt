@@ -5,12 +5,11 @@ import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.*
 import rego4k.builtins.Builtins
-import rego4k.stdlib.stdlib
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * Makes a benchmark case from each OPA conformance case that expects a result. The benchmark case has the
@@ -26,7 +25,7 @@ fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val opa = File(args.toolsDir, "opa").absolutePath
     val casesDir = File(args.benchDir, "cases").apply { deleteRecursively(); mkdirs() }
-    val engine = Rego(Builtins.stdlib.all(Re2Engine))
+    val engine = Rego(Builtins.stdlib(Re2Engine))
 
     val suite = loadSuite(args.suiteDir)
     val skipped = HashMap<String, Int>()

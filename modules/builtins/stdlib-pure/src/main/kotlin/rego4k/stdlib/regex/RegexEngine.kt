@@ -1,7 +1,7 @@
 package rego4k.stdlib.regex
 
 /**
- * A regex engine for the builtins that compile a regex (`Builtins.stdlib.pure(regex)`). OPA uses Go's `regexp` package
+ * A regex engine for the builtins that compile a regex (`Builtins.Pure.stdlib(regex)`). OPA uses Go's `regexp` package
  * (RE2). An engine gives the syntax of the patterns, the matches and the running time. The builtins supply the rest
  * of Go's semantics on top of [CompiledRegex.find]: the empty matches of `FindAll`, `Split` and `ReplaceAll`, and the
  * expansion of `$1` and `${name}`.

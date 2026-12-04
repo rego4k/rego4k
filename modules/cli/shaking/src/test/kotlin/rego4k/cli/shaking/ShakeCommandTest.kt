@@ -34,7 +34,7 @@ class ShakeCommandTest {
     @TempDir
     lateinit var dir: Path
 
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
     private val cli = Cli(shakingCommands(rego))
     private val bundle by lazy { dir.resolve("bundle").toString() }
 

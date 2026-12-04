@@ -5,8 +5,8 @@
 ## `http.send` on an `HttpHandler`
 
 `Builtins.httpSend(handler)` gives an `http.send` builtin that sends each request of a policy to `handler`. It replaces
-the `http.send` of `Builtins.stdlib.impure` ([`rego4k-builtins-stdlib-impure`](../stdlib-impure/README.md)), which uses
-`java.net.http`. Add it after `Builtins.stdlib.impure`, because a later builtin replaces an earlier builtin with the same name.
+the `http.send` of `Builtins.Impure.stdlib` ([`rego4k-builtins-stdlib-impure`](../stdlib-impure/README.md)), which uses
+`java.net.http`. Add it after `Builtins.Impure.stdlib`, because a later builtin replaces an earlier builtin with the same name.
 
 In a test, give an in-memory handler. Then a policy that calls `http.send` runs in the same process, with no network:
 
@@ -16,7 +16,7 @@ import rego4k.httpsend.httpSend
 val users = routes("/users/{id}" bind GET to {
     Response(OK).header("Content-Type", "application/json").body("""{"admin": true}""")
 })
-val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(users))
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(users))
 ```
 
 In production, give an http4k client, with filters for authentication, time-outs and metrics:
@@ -24,7 +24,7 @@ In production, give an http4k client, with filters for authentication, time-outs
 ```kotlin
 val client = ClientFilters.BearerAuth(token)
     .then(JavaHttpClient(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()))
-val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml + Builtins.httpSend(client))
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml + Builtins.httpSend(client))
 ```
 
 `http.send` is impure: its result depends on the handler, not only on its arguments. Thus a query that calls it cannot
@@ -111,5 +111,5 @@ requests with http4k and not convert JSON with it, or the opposite.
 - [`rego4k-core`](../../core/README.md) (`api`).
 - [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`implementation`), for its ports of Go: `url.Parse`, `fmt`,
   `strconv` and `time.ParseDuration`. The module has no copy of a port of stdlib. An
-  application that adds `Builtins.stdlib.impure` already has it.
+  application that adds `Builtins.Impure.stdlib` already has it.
 - http4k-core (`org.http4k:http4k-core`, `api`), for `HttpHandler`.

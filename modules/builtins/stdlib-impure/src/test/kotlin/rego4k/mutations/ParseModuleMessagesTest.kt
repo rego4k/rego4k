@@ -71,7 +71,7 @@ class ParseModuleMessagesTest {
 
     /** The message of rego4k's `rego.parse_module` for each module, or `OK`. A deep nesting needs a large stack. */
     private fun rego4kOutcomes(modules: List<String>): List<String> {
-        val query = Rego(Builtins.stdlib.pure(Re2Engine)).compile(emptyMap()).prepare(QUERY)
+        val query = Rego(Builtins.Pure.stdlib(Re2Engine)).compile(emptyMap()).prepare(QUERY)
         val outcomes = ArrayList<String>()
         val thread = Thread(null, {
             modules.forEach { module ->

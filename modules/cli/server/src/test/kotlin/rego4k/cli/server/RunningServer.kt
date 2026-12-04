@@ -5,8 +5,8 @@ import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.cli.Cli
 import rego4k.cli.Console
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -64,7 +64,7 @@ class RunningServer(vararg args: String) : AutoCloseable {
 
     companion object {
         /** The command line with OPA's builtins and a cache, as `rego4k-cli-full` has them. */
-        val CLI = Cli(serverCommands(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, cache = RegoCache(maxBytes = 16L * 1024 * 1024))))
+        val CLI = Cli(serverCommands(Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.Impure.stdlib, cache = RegoCache(maxBytes = 16L * 1024 * 1024))))
 
         private val CLIENT: HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
     }

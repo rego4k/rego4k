@@ -38,7 +38,7 @@ the module is its path, as in `opa eval -d policies`. To compile one file, give 
 name and the text of each module: `rego.compile(RegoFileName("authz.rego") to RegoFile(source))`. `RegoFileName`
 and `RegoFile` are two types, so a call cannot exchange the name and the source of a module by mistake. For other
 builtins or parts, use `Rego(...)` with named arguments, for example
-`Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = clock)`.
+`Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = clock)`.
 
 If your policies are an OPA bundle, read the bundle. `Bundle` is in `rego4k-bundles-core`:
 

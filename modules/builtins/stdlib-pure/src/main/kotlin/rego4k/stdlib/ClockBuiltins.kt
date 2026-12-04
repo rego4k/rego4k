@@ -16,7 +16,7 @@ import rego4k.stdlib.tokens.Tokens
  * - `crypto.x509.parse_and_verify_certificates` and `crypto.x509.parse_and_verify_certificates_with_options`: the time of
  *   the query, if the options have no `CurrentTime`.
  *
- * `Builtins.stdlib.pure(regex)` has these builtins as pure builtins, with UTC and the fixed offsets only, and without the time of
+ * `Builtins.Pure.stdlib(regex)` has these builtins as pure builtins, with UTC and the fixed offsets only, and without the time of
  * the query. This function is public, because the module `rego4k-builtins-stdlib-provided` makes them as provided
  * builtins, with the time of the query and the time zone data.
  */

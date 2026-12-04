@@ -14,7 +14,6 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
 import rego4k.loadCases
-import rego4k.stdlib.stdlib
 import rego4k.toValue
 import rego4k.values.Arr
 import rego4k.values.Obj
@@ -26,7 +25,7 @@ import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * Compares the partial evaluation of rego4k with OPA's (`opa eval --partial --format json`). The test needs the opa
@@ -43,7 +42,7 @@ import rego4k.full.all
  */
 class OpaPartialEvaluationTest {
     private val opa = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
-    private val rego = Rego(Builtins.stdlib.all(Re2Engine))
+    private val rego = Rego(Builtins.stdlib(Re2Engine))
     private val known = File(DIFFERENCES).readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore(" ") }.toSet()
 
     /** A case of the comparison: the [modules] by their file names, the [query], the [input], the [data] and the [unknowns]. */

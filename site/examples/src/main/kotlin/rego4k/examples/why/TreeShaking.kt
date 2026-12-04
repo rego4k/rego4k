@@ -25,5 +25,5 @@ fun shakenRoles(): String {
             "authz/policy.rego" to homeBundle.resolve("authz/policy.rego").readBytes(),
         ),
     )
-    return bundle.shake(Rego(Builtins.stdlib.pure(Re2Engine)), "authz/allow").bundle.modules.getValue(RegoFileName("lib/roles.rego")).source
+    return bundle.shake(Rego(Builtins.Pure.stdlib(Re2Engine)), "authz/allow").bundle.modules.getValue(RegoFileName("lib/roles.rego")).source
 }

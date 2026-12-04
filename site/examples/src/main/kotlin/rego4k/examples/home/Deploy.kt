@@ -21,7 +21,7 @@ val shakenHomeBundle: Path = Path.of("src/main/kotlin/rego4k/examples/home/shake
 
 /** The bundle of the home page with only the rules and the data that the entrypoint `authz/allow` can reach. */
 fun deploy(): ShakenBundle {
-    val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
     val bundle = Bundle.read(homeBundle)
     // example shake
     val shaken = bundle.shake(rego, "authz/allow")

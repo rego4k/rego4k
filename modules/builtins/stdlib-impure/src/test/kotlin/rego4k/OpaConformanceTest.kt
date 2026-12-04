@@ -11,10 +11,9 @@ import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.TestInstance
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
-import rego4k.full.all
+import rego4k.full.stdlib
 import rego4k.re2.Re2Engine
 import rego4k.stdlib.regex.JavaRegexEngine
-import rego4k.stdlib.stdlib
 import rego4k.tracers.TraceChecker
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -45,17 +44,17 @@ class OpaConformanceTest {
 
     @TestFactory
     fun opa(): List<DynamicNode> {
-        val engine = Rego(Builtins.stdlib.all(Re2Engine))
+        val engine = Rego(Builtins.stdlib(Re2Engine))
         return suite("", engine) + container("", "rego4k-re2", File(REGO4K_CASES, "re2"), engine)
     }
 
     /** The OPA suite and the cases of rego4k with `JavaRegexEngine`, without the cases in `cases/re2/`. */
     @TestFactory
-    fun javaRegex(): List<DynamicNode> = suite("java-regex:", Rego(Builtins.stdlib.all(JavaRegexEngine)))
+    fun javaRegex(): List<DynamicNode> = suite("java-regex:", Rego(Builtins.stdlib(JavaRegexEngine)))
 
     /** The OPA suite and the cases of rego4k with a tracer. A tracer must not change a result (see [TraceChecker]). */
     @TestFactory
-    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib.all(Re2Engine)), traced = true)
+    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib(Re2Engine)), traced = true)
 
     /**
      * The OPA suite and the cases of rego4k with a small cache that evicts often. Each case runs two times, so the
@@ -63,7 +62,7 @@ class OpaConformanceTest {
      */
     @TestFactory
     fun cached(): List<DynamicNode> =
-        suite("cached:", Rego(Builtins.stdlib.all(Re2Engine), cache = RegoCache(maxEntries = 4)), runs = 2)
+        suite("cached:", Rego(Builtins.stdlib(Re2Engine), cache = RegoCache(maxEntries = 4)), runs = 2)
 
     /**
      * The OPA suite and the cases of rego4k with [engine]. The report puts [prefix] before the id of each case.

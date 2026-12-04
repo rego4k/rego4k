@@ -32,7 +32,7 @@ import rego4k.re2.Re2Engine
  */
 class HttpSendHandlerTest {
     private fun query(handler: HttpHandler, query: String, strict: Boolean = true) =
-        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(handler)).compile(emptyMap()).query(query, strictBuiltinErrors = strict).singleOrNull()?.get("x")
+        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(handler)).compile(emptyMap()).query(query, strictBuiltinErrors = strict).singleOrNull()?.get("x")
 
     private fun json(text: String) = JsonReader.parse(text)
 

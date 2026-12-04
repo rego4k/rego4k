@@ -23,7 +23,7 @@ import rego4k.re2.Re2Engine
  * the change of each golden file with `git diff`.
  */
 class TracerTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
 
     @TestFactory
     fun traces(): List<DynamicTest> = File(TRACES).listFiles { f -> f.extension == "rego" }!!.sorted().map { file ->

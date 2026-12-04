@@ -4,7 +4,7 @@ import org.junit.jupiter.api.TestFactory
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.engines.standard
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.testing.TestRunner
 import rego4k.testing.files.PolicyFiles
@@ -33,7 +33,7 @@ class PolicyTests {
     // example junit-clock
     @TestFactory
     fun hours() = RegoTests.junit(
-        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T10:00:00Z"))),
+        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-01-15T10:00:00Z"))),
         File("src/test/kotlin/rego4k/examples/junit/hours"),
     )
     // example end

@@ -29,7 +29,7 @@ class PackageDependenciesTest {
     }
 
     /**
-     * `engines` composes an engine from the builtins: `Rego.standard(regex)` is a `Rego` with `Builtins.stdlib.pure(regex)`. Thus it uses
+     * `engines` composes an engine from the builtins: `Rego.standard(regex)` is a `Rego` with `Builtins.Pure.stdlib(regex)`. Thus it uses
      * `Rego` and `RegoCache` of core, and the builtins. No builtin uses it.
      */
     @Test
@@ -48,7 +48,7 @@ class PackageDependenciesTest {
      *   with `go.fastjson.FastJson`, as jwx does.
      * - The categories: one package for each category of builtins in the OPA policy reference, for example `strings`.
      *   A category can use a different category. For example, `aggregates` uses `numbers` to add numbers.
-     * - `stdlib`: `Builtins.stdlib.pure(regex)`. It holds the builtins of all the categories. `clockBuiltins` holds the builtins of
+     * - `stdlib`: `Builtins.Pure.stdlib(regex)`. It holds the builtins of all the categories. `clockBuiltins` holds the builtins of
      *   the categories that read the clock.
      */
     @Test
@@ -70,7 +70,7 @@ class PackageDependenciesTest {
     }
 
     /**
-     * The module holds only pure builtins, so a query that calls only `Builtins.stdlib.pure(regex)` can be reproduced. A provided
+     * The module holds only pure builtins, so a query that calls only `Builtins.Pure.stdlib(regex)` can be reproduced. A provided
      * builtin belongs in `rego4k-builtins-stdlib-provided`, and an impure builtin belongs in `rego4k-builtins-stdlib-impure`.
      */
     @Test

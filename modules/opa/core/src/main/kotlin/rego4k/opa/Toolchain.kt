@@ -11,7 +11,7 @@ import rego4k.opa.capabilities.PartialEvaluation
  * The capabilities that rego4k shares with OPA: evaluation, checking, formatting, parsing, bundle building and partial
  * evaluation. Write against `Toolchain` to change between OPA and rego4k with no other change:
  * ```
- * val engine: Toolchain = if (useOpa) Opa.cli() else Toolchain.embedded(Rego(Builtins.stdlib.pure(Re2Engine)))
+ * val engine: Toolchain = if (useOpa) Opa.cli() else Toolchain.embedded(Rego(Builtins.Pure.stdlib(Re2Engine)))
  * ```
  * `Opa.cli()` is in `rego4k-opa-command-line`, and `Toolchain.embedded` is in `rego4k-opa-embedded`.
  */

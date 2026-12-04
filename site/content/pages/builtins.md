@@ -66,10 +66,10 @@ Each kind is in its own module, so the dependencies of an application show the k
 ```kotlin builtins-kinds
 ```
 
-`Builtins.stdlib.pure(regex)` has a pure version of each builtin that reads a provided value only for some arguments. For example,
+`Builtins.Pure.stdlib(regex)` has a pure version of each builtin that reads a provided value only for some arguments. For example,
 `time.date(0)` and `time.parse_ns("RFC3339", "2026-01-15T09:00:00+02:00")` work, because UTC and a fixed offset
 need no time zone data. But `time.date([0, "Europe/Paris"])` fails with the message
-`time zone "Europe/Paris" needs the time zone data: add Builtins.stdlib.provided`.
+`time zone "Europe/Paris" needs the time zone data: add Builtins.Provided.stdlib`.
 
 `Rego` takes the providers, so that a test can fix each provided value. The time zone data comes from the JVM. A
 `Rego` cannot replace it, because the rules of each zone come from the JVM:
@@ -95,7 +95,7 @@ must prove something about production. Thus rego4k copies the behaviour of Go an
 - Error messages are OPA's, because builtins show them and the conformance tests examine them.
 
 The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases, with the full
-library `Builtins.stdlib.all(Re2Engine)`. Without `Builtins.stdlib.provided` and `Builtins.stdlib.impure`, a pure
+library `Builtins.stdlib(Re2Engine)`. Without `Builtins.Provided.stdlib` and `Builtins.Impure.stdlib`, a pure
 builtin fails where OPA's result depends on the time, the time zone data or randomness (see
 [A builtin is pure, provided or impure](/builtins/#a-builtin-is-pure-provided-or-impure)).
 
@@ -191,8 +191,8 @@ the same option (`ProcessAnnotation`). The annotations have no other effect in r
 
 ## `http.send` can run on an http4k `HttpHandler`
 
-The `http.send` of `Builtins.stdlib.impure` uses `java.net.http`. [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) has a replacement that sends each request
-to an http4k `HttpHandler` that the application gives. Add it after `Builtins.stdlib.impure`, so that it replaces the
+The `http.send` of `Builtins.Impure.stdlib` uses `java.net.http`. [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) has a replacement that sends each request
+to an http4k `HttpHandler` that the application gives. Add it after `Builtins.Impure.stdlib`, so that it replaces the
 standard builtin. It is impure, so a pure `Rego` rejects it:
 
 ```kotlin http-send-handlers

@@ -26,7 +26,7 @@ class OpenApiApprovalTest {
 
     @Test
     fun description(approver: Approver) {
-        val description = Debugger(Rego(Builtins.stdlib.pure(Re2Engine)))(Request(GET, "/openapi.json")).bodyString()
+        val description = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine)))(Request(GET, "/openapi.json")).bodyString()
         approver.assertApproved(JsonWriter.pretty(JsonReader.parse(description), "", "  "))
     }
 }

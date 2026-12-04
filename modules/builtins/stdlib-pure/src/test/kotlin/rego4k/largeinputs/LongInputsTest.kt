@@ -42,7 +42,7 @@ import rego4k.stdlib.regex.JavaRegexEngine
  * 10000 levels deep overflowed the stack in the hash of the term.
  */
 class LongInputsTest {
-    private val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine))
+    private val rego = Rego(Builtins.Pure.stdlib(JavaRegexEngine))
 
     /** A case: its name, its size, and its module (or none), query and expected value of `x` for a size. */
     class Case(val name: String, val size: Int, val of: (size: Int) -> Sized) {

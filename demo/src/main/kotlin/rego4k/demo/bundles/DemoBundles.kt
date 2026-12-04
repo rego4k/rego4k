@@ -12,9 +12,8 @@ import rego4k.errors.RegoException
 import rego4k.httpsend.httpSend
 import rego4k.server.bundles.HostedBundles
 import rego4k.signing.verifier.bundles.BundleName
-import rego4k.stdlib.stdlib
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * The bundles of the demo: the built-in bundles, or the bundles of a directory of the user. The built-in bundles are in
@@ -38,7 +37,7 @@ object DemoBundles {
      * bundle cannot be read or compiled, this function throws a [DirectoryException] that names its directory.
      */
     fun hosted(directory: DemoDirectory): HostedBundles {
-        val rego = Rego(Builtins.stdlib.all(Re2Engine) + Builtins.httpSend(StaffDirectory), cache = RegoCache())
+        val rego = Rego(Builtins.stdlib(Re2Engine) + Builtins.httpSend(StaffDirectory), cache = RegoCache())
         val all = directory.bundles()
         val (defaults, others) = all.partition { BundleName(it.name) == HostedBundles.DEFAULT }
         val hosted = named(defaults) { HostedBundles(rego, { directory.bundle(HostedBundles.DEFAULT.value)?.bundle() ?: Bundle() }) }

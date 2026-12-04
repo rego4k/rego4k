@@ -13,7 +13,7 @@ import rego4k.values.*
  * (`regex.match(pattern, "")` with strict builtin errors).
  */
 class GoParserLimitsTest {
-    private val policy = Rego(Builtins.stdlib.pure(Re2Engine)).compile(emptyMap())
+    private val policy = Rego(Builtins.Pure.stdlib(Re2Engine)).compile(emptyMap())
 
     private fun match(pattern: String, text: String = ""): String = try {
         policy.query("x := regex.match(input.p, input.s)", Obj.of("p" to Str(pattern), "s" to Str(text)), strictBuiltinErrors = true)

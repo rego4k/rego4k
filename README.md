@@ -93,12 +93,12 @@ The builtins of OPA, in sets. Each set is a module, so an application gets only 
 
 | Module | Artifact | Contents |
 |---|---|---|
-| [`stdlib`](modules/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | All the builtins of OPA's library that rego4k has: `Builtins.stdlib.all(regex)`. It depends on the modules of the pure, provided, impure and `yaml.*` builtins. |
-| [`stdlib-pure`](modules/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.stdlib.pure(regex)`, with the regex engine that you give. No dependencies except core. |
-| [`stdlib-provided`](modules/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.stdlib.provided`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
-| [`stdlib-impure`](modules/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.stdlib.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
+| [`stdlib`](modules/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | All the builtins of OPA's library that rego4k has: `Builtins.stdlib(regex)`. It depends on the modules of the pure, provided, impure and `yaml.*` builtins. |
+| [`stdlib-pure`](modules/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.Pure.stdlib(regex)`, with the regex engine that you give. No dependencies except core. |
+| [`stdlib-provided`](modules/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.Provided.stdlib`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
+| [`stdlib-impure`](modules/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.Impure.stdlib`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
 | [`yaml`](modules/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
-| [`re2`](modules/builtins/re2/README.md) | `rego4k-builtins-re2` | `Re2Engine`: the regex engine of OPA (RE2, with re2j), for `Builtins.stdlib.pure(Re2Engine)`. The only module that uses re2j. |
+| [`re2`](modules/builtins/re2/README.md) | `rego4k-builtins-re2` | `Re2Engine`: the regex engine of OPA (RE2, with re2j), for `Builtins.Pure.stdlib(Re2Engine)`. The only module that uses re2j. |
 | [`http4k-send`](modules/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
 
 ### [`modules/bundles`](modules/bundles/README.md)

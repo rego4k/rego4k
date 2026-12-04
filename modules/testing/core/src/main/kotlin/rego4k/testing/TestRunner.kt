@@ -14,10 +14,10 @@ import rego4k.values.Value
  *
  * `TestRunner(rego)` gives [RegoTestRunner]. The [rego] compiles the modules and evaluates the tests with its builtins.
  * The tests need the builtins that the modules call, and `internal.test_case` for a test with a ref head (both are in
- * `Builtins.stdlib.pure(regex)`).
+ * `Builtins.Pure.stdlib(regex)`).
  *
  * ```
- * val runner = TestRunner(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided))
+ * val runner = TestRunner(Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib))
  * val results = runner.run(PolicyFiles.read(Path.of("policies")))
  * print(PrettyReport.text(results))
  * ```

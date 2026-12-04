@@ -15,7 +15,7 @@ import rego4k.values.*
 import rego4k.re2.Re2Engine
 
 class WasmModulesTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
 
     private val files = mapOf(
         "authz/policy.rego" to "package authz\n\nallow if input.user == \"alice\"\n\ndeny if input.user == \"bob\"\n",

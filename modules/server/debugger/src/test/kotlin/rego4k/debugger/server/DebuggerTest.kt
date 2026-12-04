@@ -32,7 +32,7 @@ import rego4k.re2.Re2Engine
  * a response, and the same signals give the same response, also from another instance of the server.
  */
 class DebuggerTest {
-    private val debugger = Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()))
+    private val debugger = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()))
 
     @Test
     fun `a start pauses at the first step, and records the provided values`() {
@@ -50,7 +50,7 @@ class DebuggerTest {
         val request = Request(POST, "/api/commands/continue").body(writeSignals(started))
         val first = debugger(request).bodyString()
         assertEquals(first, debugger(request).bodyString())
-        assertEquals(first, Debugger(Rego(Builtins.stdlib.pure(Re2Engine))).invoke(request).bodyString())
+        assertEquals(first, Debugger(Rego(Builtins.Pure.stdlib(Re2Engine))).invoke(request).bodyString())
         assertTrue(first.contains("Paused at step")) { first }
     }
 

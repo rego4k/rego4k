@@ -6,8 +6,8 @@ import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.Arr
 import rego4k.values.Obj
@@ -40,7 +40,7 @@ class BuiltinDescriptionsTest {
     fun `each builtin has the description of OPA`(): List<DynamicTest> {
         assumeTrue(opa.canExecute(), "no opa binary")
         val expected = opaDescriptions()
-        return listOf(Builtins.stdlib.pure(Re2Engine), Builtins.stdlib.provided, Builtins.stdlib.impure, Builtins.yaml).flatMap { builtins ->
+        return listOf(Builtins.Pure.stdlib(Re2Engine), Builtins.Provided.stdlib, Builtins.Impure.stdlib, Builtins.yaml).flatMap { builtins ->
             builtins.types.keys.map { name -> DynamicTest.dynamicTest(name) { assertEquals(expected[name], builtins[name]!!.description) } }
         }
     }

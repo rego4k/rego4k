@@ -24,7 +24,7 @@ import rego4k.yaml.yaml
 import rego4k.re2.Re2Engine
 
 class ShakeTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
 
     private val authz = """
         package authz
@@ -205,7 +205,7 @@ class ShakeTest {
     @Test
     fun `with MetadataBlocks COMMENTS, a METADATA block is a comment, and it does not move to the rule below it`() {
         val policy = "package authz\n\nunused if {\n\tinput.x\n# METADATA\n# title: Allow\n}\n\nallow := rego.metadata.rule()\n"
-        val comments = Rego(Builtins.stdlib.pure(Re2Engine), parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))
+        val comments = Rego(Builtins.Pure.stdlib(Re2Engine), parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))
         val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(comments, "authz/allow").bundle
         assertEquals(RegoFile("package authz\n\nallow := rego.metadata.rule()\n"), shaken.modules[RegoFileName("authz/policy.rego")])
         assertEquals(Obj.EMPTY, shaken.compile(comments).eval("data.authz.allow"))

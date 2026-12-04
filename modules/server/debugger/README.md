@@ -24,7 +24,7 @@ because that is the value that the line reads. Click **Step back** to go back on
 Shift+F11 steps out and F8 continues. Each key also has a button.
 
 To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`.
-The standalone server has the builtins of OPA: `Builtins.stdlib.all(regex)`.
+The standalone server has the builtins of OPA: `Builtins.stdlib(regex)`.
 
 ## Put it in your application
 
@@ -32,7 +32,7 @@ The debugger is an http4k `HttpHandler`. Give it a `Rego` with a `RegoCache`. Ma
 starts, and use it for all requests. Each step compiles the modules again, and the cache makes that free.
 
 ```kotlin
-val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 256))
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 256))
 Debugger(rego).asServer(SunHttp(8181)).start()
 ```
 

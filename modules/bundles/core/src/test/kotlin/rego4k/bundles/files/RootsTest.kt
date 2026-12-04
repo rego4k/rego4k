@@ -13,7 +13,7 @@ import rego4k.stdlib.stdlib
 import rego4k.re2.Re2Engine
 
 class RootsTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
 
     private fun bundle(vararg files: Pair<String, String>) = bundleOf(mapOf(".manifest" to """{"roots": ["authz", "lib/roles"]}""") + files)
 

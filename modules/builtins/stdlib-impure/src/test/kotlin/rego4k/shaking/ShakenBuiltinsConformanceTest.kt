@@ -9,12 +9,11 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.shaking.shake
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
-import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
 import java.io.File
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * Examines the builtins of a shaken bundle (`ShakenBundle.builtins`) with the cases of OPA's conformance suite.
@@ -31,7 +30,7 @@ import rego4k.full.all
  * builtins give different results, for example with `time.now_ns`.
  */
 class ShakenBuiltinsConformanceTest {
-    private val all = Builtins.stdlib.all(Re2Engine)
+    private val all = Builtins.stdlib(Re2Engine)
     private val rego = Rego(all)
     private val yaml = Rego(Builtins.yaml).compileModules(emptyList())
 

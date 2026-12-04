@@ -7,12 +7,11 @@ import rego4k.builtins.Builtins
 import rego4k.demo.bundles.StaffDirectory
 import rego4k.demo.files.DemoFiles
 import rego4k.httpsend.httpSend
-import rego4k.stdlib.stdlib
 import rego4k.testing.TestRunner
 import rego4k.testing.files.PolicyFiles
 import rego4k.testing.junit.RegoTests
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * The Rego tests of the demo bundles (`*_test.rego`), as JUnit tests: a container for each bundle, then a container for
@@ -20,7 +19,7 @@ import rego4k.full.all
  * replace `http.send` with `with`, so they do not ask the [StaffDirectory].
  */
 class DemoBundlesTest {
-    private val rego = Rego(Builtins.stdlib.all(Re2Engine) + Builtins.httpSend(StaffDirectory))
+    private val rego = Rego(Builtins.stdlib(Re2Engine) + Builtins.httpSend(StaffDirectory))
 
     @TestFactory
     fun `the rego tests of the bundles`() = listOf("default", "expenses", "orders").map { name ->

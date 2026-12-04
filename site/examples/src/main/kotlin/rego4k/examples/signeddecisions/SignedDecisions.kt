@@ -4,7 +4,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.examples.docs.signing.certificates
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.signing.signer.DecisionSigner
 import rego4k.signing.signer.SigningKey
@@ -24,7 +24,7 @@ import kotlin.io.path.readText
 import rego4k.re2.Re2Engine
 
 /** The engine of the signed decisions: the test certificates are valid from 2026 to 2036, so the clock is in 2026. */
-val signingRego: Rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")))
+val signingRego: Rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")))
 
 /** The bundle of the signed decisions: `authz/allow` is true after 8 in London. */
 val signingBundle: Bundle = Bundle.of(

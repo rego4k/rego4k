@@ -11,7 +11,7 @@ import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 
-val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
 ```
 
 Other parts of rego4k use `yaml.unmarshal` if the engine has it:

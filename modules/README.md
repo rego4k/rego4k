@@ -80,13 +80,13 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 
 [`builtins/stdlib`](builtins/stdlib/README.md): all the builtins of OPA's library that rego4k has.
 ```text
-rego4k.full                 `Builtins.stdlib.all(regex)`: the pure, provided, impure and `yaml.*` builtins
+rego4k.full                 `Builtins.stdlib(regex)`: the pure, provided, impure and `yaml.*` builtins
 ```
 
 [`builtins/stdlib-pure`](builtins/stdlib-pure/README.md): the pure builtins of OPA's library.
 ```text
-rego4k.engines              `Rego.standard(regex)`: a new engine with `Builtins.stdlib.pure(regex)`
-rego4k.stdlib               `Builtins.stdlib`, with `Builtins.stdlib.pure(regex)`, and `clockBuiltins`
+rego4k.engines              `Rego.standard(regex)`: a new engine with `Builtins.Pure.stdlib(regex)`
+rego4k.stdlib               `Builtins.Pure.stdlib(regex)`: the pure builtins with a regex engine, and `clockBuiltins`
 ├── comparisons             `==`, `!=`, `<`, `<=`, `>` and `>=`, in the order of Rego values
 ├── numbers                 Arithmetic, rounding, ranges and OPA's limit on a number from a string
 ├── aggregates              `count`, `sum`, `product`, `max`, `min`, `sort` and the `in` operator
@@ -148,7 +148,7 @@ rego4k.stdlib               `Builtins.stdlib`, with `Builtins.stdlib.pure(regex)
 
 [`builtins/stdlib-provided`](builtins/stdlib-provided/README.md): the provided builtins of OPA's library.
 ```text
-rego4k.provided             `Builtins.stdlib.provided`: the provided builtins, in the order of the OPA policy reference
+rego4k.provided             `Builtins.Provided.stdlib`: the provided builtins, in the order of the OPA policy reference
 ├── time                    The builtins that read the clock, with the time of the query and the time zone data
 ├── opa                     `opa.runtime`, which gives the runtime value of `Rego`
 └── go.zoneinfo             The time zone data: the zones of the JVM, `Local` and Go's zone abbreviations
@@ -156,7 +156,7 @@ rego4k.provided             `Builtins.stdlib.provided`: the provided builtins, i
 
 [`builtins/stdlib-impure`](builtins/stdlib-impure/README.md): the impure builtins of OPA's library.
 ```text
-rego4k.impure               `Builtins.stdlib.impure`: the impure builtins, in the order of the OPA policy reference
+rego4k.impure               `Builtins.Impure.stdlib`: the impure builtins, in the order of the OPA policy reference
 ├── numbers                 `rand.intn`
 ├── tokens                  `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`
 ├── http                    `http.send`, with `java.net.http`

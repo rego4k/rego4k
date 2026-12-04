@@ -18,7 +18,7 @@ import rego4k.re2.Re2Engine
 fun commandLine(): Cli {
     // example docs-cli-own
     val hello = Builtin.Pure("greetings.hello", 1) { args -> Str("hello ${args.str(0)}") }
-    val cli = Cli(opaCommands(Rego(Builtins.stdlib.pure(Re2Engine) + hello)))
+    val cli = Cli(opaCommands(Rego(Builtins.Pure.stdlib(Re2Engine) + hello)))
     // fun main(args: Array<String>) { exitProcess(cli.run(args.toList(), Console.standard())) }
     // example end
     return cli

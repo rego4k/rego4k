@@ -18,7 +18,7 @@ import rego4k.re2.Re2Engine
  * the browser, and a step keeps them as the user left them.
  */
 class PanelsTest {
-    private val page = DebuggerPage(Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache())))
+    private val page = DebuggerPage(Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache())))
 
     @Test
     fun `the first view edits the example, with the panel of the files open and no panels of a replay`() {

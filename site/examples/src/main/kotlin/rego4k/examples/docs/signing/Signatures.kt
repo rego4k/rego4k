@@ -35,7 +35,7 @@ val certificates: Path = Path.of("../../modules/signing/verifier/src/test/kotlin
 /** The decision of the policies of the guides for [input], signed with the leaf key of the test certificates. */
 fun signedDecision(input: Value, clock: InstantSource): SignedDecision {
     // example docs-signing-sign
-    val rego = Rego(Builtins.stdlib.pure(Re2Engine), clock = clock)
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine), clock = clock)
     val bundle = Bundle.read(policies)
     val key = SigningKey(
         "decisions-2026",
@@ -53,7 +53,7 @@ fun verifiedDecision(envelope: String, input: Value, clock: InstantSource): Deci
     // example docs-signing-verify
     val verifier = DecisionVerifier(Trust.Authorities(certificates.resolve("root.pem").readText(), SignatureAlgorithm.ES256))
     val decision = verifier.verify(envelope)             // the certificate chain and the signature, or a DecisionException
-    val rego = Rego(Builtins.stdlib.pure(Re2Engine), clock = clock)
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine), clock = clock)
     val bundle = Bundle.read(policies)
     decision.reproduce(bundle, rego, input, bundle.data(rego))   // the same output at the time of the decision
     // example end

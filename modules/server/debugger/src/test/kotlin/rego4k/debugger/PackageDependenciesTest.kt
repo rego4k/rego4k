@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
  *   parses the test rules of a module, for their example inputs (`ast` and `ast.terms`).
  * - The events of the trace hold `values` and source locations (`ast.sources`). `encodings` reads and writes the JSON
  *   of the signals. `errors` holds the errors of the parser, the compiler and the evaluator.
- * - The `main` function uses `Builtins.stdlib.all(Re2Engine)` of `rego4k-builtins-stdlib` and `rego4k-builtins-re2`.
+ * - The `main` function uses `Builtins.stdlib(Re2Engine)` of `rego4k-builtins-stdlib` and `rego4k-builtins-re2`.
  * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
  *
  * Inside the module, the packages are layers, from the bottom up: `recordings` (the state of an evaluation from its

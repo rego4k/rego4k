@@ -11,7 +11,7 @@ import rego4k.re2.Re2Engine
 
 /** The tests of [Reachability.rulesOf], [changesLanguage] and [groundPath]. */
 class ReachabilityTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
 
     private val module = rego.parser.parseModule(
         """

@@ -1,7 +1,7 @@
 package rego4k.kinds
 
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -10,7 +10,7 @@ import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import java.io.File
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * The kind of each builtin of OPA's library, against the lists in the section "A builtin is pure, provided or impure"
@@ -27,7 +27,7 @@ class BuiltinKindsTest {
     /** The impure builtins of OPA's library. The page names each of them. */
     private val impure = setOf("rand.intn", "uuid.rfc4122", "io.jwt.encode_sign", "io.jwt.encode_sign_raw", "http.send", "net.lookup_ip_addr")
 
-    private val library = Builtins.stdlib.all(Re2Engine)
+    private val library = Builtins.stdlib(Re2Engine)
 
     /** The kind of each builtin, by name. */
     private val kinds: Map<String, String> = library.types.keys.associateWith { name ->
@@ -62,10 +62,10 @@ class BuiltinKindsTest {
 
     @Test
     fun `each module holds the builtins of one kind`() {
-        assertTrue(Builtins.stdlib.pure(Re2Engine).types.keys.all { Builtins.stdlib.pure(Re2Engine)[it] is Builtin.Pure })
-        assertEquals(provided, Builtins.stdlib.provided.types.keys)
-        assertTrue(provided.all { Builtins.stdlib.provided[it] is Builtin.Provided })
-        assertEquals(impure, Builtins.stdlib.impure.types.keys)
-        assertTrue(impure.all { Builtins.stdlib.impure[it] is Builtin.Impure })
+        assertTrue(Builtins.Pure.stdlib(Re2Engine).types.keys.all { Builtins.Pure.stdlib(Re2Engine)[it] is Builtin.Pure })
+        assertEquals(provided, Builtins.Provided.stdlib.types.keys)
+        assertTrue(provided.all { Builtins.Provided.stdlib[it] is Builtin.Provided })
+        assertEquals(impure, Builtins.Impure.stdlib.types.keys)
+        assertTrue(impure.all { Builtins.Impure.stdlib[it] is Builtin.Impure })
     }
 }

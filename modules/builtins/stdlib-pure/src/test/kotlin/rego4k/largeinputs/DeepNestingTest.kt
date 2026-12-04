@@ -18,7 +18,7 @@ import rego4k.stdlib.regex.JavaRegexEngine
  * thread with a stack of 512 KB. Before the fix, YAML with a depth of 3000 gave a `StackOverflowError`.
  */
 class DeepNestingTest {
-    private val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine) + Builtins.yaml)
+    private val rego = Rego(Builtins.Pure.stdlib(JavaRegexEngine) + Builtins.yaml)
 
     /** A case: the query, the input, and the expected value of `x`. */
     class Case(val name: String, val query: String, val input: Value, val expected: Value) {

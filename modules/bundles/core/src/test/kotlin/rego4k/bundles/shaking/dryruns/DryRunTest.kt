@@ -16,7 +16,7 @@ import rego4k.re2.Re2Engine
 
 /** The dry run of the example of "Tree shaking" in the README: a shared library, of which `authz/allow` uses one rule. */
 class DryRunTest {
-    private val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
 
     private val bundle = bundleOf(mapOf(
         ".manifest" to """{"revision": "r1"}""",

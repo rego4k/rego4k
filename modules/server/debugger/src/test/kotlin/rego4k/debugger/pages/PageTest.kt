@@ -17,7 +17,7 @@ import rego4k.re2.Re2Engine
 
 /** The page of the debugger in `DatastarWebDriver` (see [DebuggerPage]). Each test steps through a policy with the buttons. */
 class PageTest {
-    private val page = DebuggerPage(Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache())))
+    private val page = DebuggerPage(Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache())))
 
     @Test
     fun `the page edits the example, and a start pauses at the first step in the query`() {

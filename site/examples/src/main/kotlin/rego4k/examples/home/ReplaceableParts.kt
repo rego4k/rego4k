@@ -14,9 +14,9 @@ fun timedRego(log: (String) -> Unit): Rego {
         return block().also { log("$step: ${(System.nanoTime() - start) / 1000} µs") }
     }
     // example replaceable-parts
-    val parser = Parser(Builtins.stdlib.pure(Re2Engine))
+    val parser = Parser(Builtins.Pure.stdlib(Re2Engine))
     val rego = Rego(
-        builtins = Builtins.stdlib.pure(Re2Engine),
+        builtins = Builtins.Pure.stdlib(Re2Engine),
         parser = object : Parser by parser {   // a decorator of the default parser
             override fun parseModule(source: String, file: String) =
                 logTime("parse") { parser.parseModule(source, file) }

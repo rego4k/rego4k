@@ -7,8 +7,8 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.server.opa.OpaApi
 import rego4k.server.bundles.HostedBundles
 import rego4k.stdlib.stdlib
@@ -32,7 +32,7 @@ object TestServers {
     val authentication = Filter { next -> { request -> if (request.header("Authorization") == null) Response(UNAUTHORIZED) else next(request) } }
 
     /** A `Rego` with OPA's builtins, the [timestamp] and a cache. */
-    fun rego() = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache())
+    fun rego() = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.Impure.stdlib, clock = InstantSource.fixed(timestamp), cache = RegoCache())
 
     /** A bundles with the [bundle] as the default bundle. */
     fun bundles(bundle: () -> Bundle = { Bundle.read(this.bundle) }) = HostedBundles(rego(), bundle)

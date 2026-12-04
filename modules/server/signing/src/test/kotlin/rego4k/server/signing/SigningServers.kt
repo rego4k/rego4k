@@ -13,8 +13,8 @@ import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Trust
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.signer.SigningKey
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.impure.stdlib
+import rego4k.provided.stdlib
 import rego4k.server.DecisionServer
 import rego4k.server.opa.OpaApi
 import rego4k.server.bundles.HostedBundles
@@ -67,7 +67,7 @@ object SigningServers {
 
     /** A bundles with the [bundle] as the default bundle and the [others], with OPA's builtins and the [timestamp]. */
     fun bundles(others: Map<BundleName, () -> Bundle> = emptyMap()) = HostedBundles(
-        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache()),
+        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.Impure.stdlib, clock = InstantSource.fixed(timestamp), cache = RegoCache()),
         { Bundle.read(bundle) },
         others,
     )

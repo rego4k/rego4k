@@ -7,7 +7,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.builtins.Builtins
 import rego4k.builtins.contexts.ProvidedValues
 import rego4k.errors.RegoException
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Instant
@@ -21,7 +21,7 @@ import rego4k.re2.Re2Engine
 class QueryTimestampTest {
     private val timestamp = Instant.parse("2026-12-01T10:15:30.123456789Z")
 
-    private fun rego(timestamp: Instant) = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(timestamp), pure = true).compile(emptyMap())
+    private fun rego(timestamp: Instant) = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(timestamp), pure = true).compile(emptyMap())
 
     @Test
     fun `the same query with a fixed timestamp gives the same result each time`() {
@@ -34,7 +34,7 @@ class QueryTimestampTest {
     fun `all calls in one query give the same timestamp`() {
         var reads = 0L
         val ticks = InstantSource { Instant.ofEpochSecond(++reads) }
-        val policy = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = ticks).compile(emptyMap())
+        val policy = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = ticks).compile(emptyMap())
         assertEquals(Bool.TRUE, policy.eval("time.now_ns() == time.now_ns()"))
         assertEquals(Num(2_000_000_000L), policy.eval("time.now_ns()"))
     }
@@ -50,9 +50,9 @@ class QueryTimestampTest {
 
     @Test
     fun `without Builtins provided, a builtin that reads the timestamp fails`() {
-        val stdlib = Rego(Builtins.stdlib.pure(Re2Engine), pure = true).compile(emptyMap())
+        val stdlib = Rego(Builtins.Pure.stdlib(Re2Engine), pure = true).compile(emptyMap())
         val e = assertThrows<RegoException> { stdlib.query("x := time.now_ns()", strictBuiltinErrors = true) }
-        assertEquals("time.now_ns: the time of the query is a provided value: add Builtins.stdlib.provided", e.message)
+        assertEquals("time.now_ns: the time of the query is a provided value: add Builtins.Provided.stdlib", e.message)
     }
 
     /** The root certificate of `TestParseAndVerifyX509CertsWithOptions` in OPA. It is valid from 2021-07-01 to 2031-06-29. */

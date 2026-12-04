@@ -77,7 +77,7 @@ class OpenApiCompatibilityTest {
     }
 
     /** The YAML [text] as a value, with the builtin `yaml.unmarshal` of rego4k. */
-    private fun yaml(text: String): Obj = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml).compile(emptyMap()).eval("yaml.unmarshal(input)", Str(text)) as Obj
+    private fun yaml(text: String): Obj = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml).compile(emptyMap()).eval("yaml.unmarshal(input)", Str(text)) as Obj
 
     /** The facts of each operation of the OpenAPI description [doc], with the `$ref` of each parameter resolved. */
     private fun facts(doc: Obj): Map<Operation, Facts> {

@@ -9,7 +9,7 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * UTC, and the fixed offsets that the text of a timestamp gives, for example `+02:00`. These zones need no time zone
- * data. A named zone and a zone abbreviation fail with a message that tells the user to add `Builtins.stdlib.provided`.
+ * data. A named zone and a zone abbreviation fail with a message that tells the user to add `Builtins.Provided.stdlib`.
  */
 @Rego4kVolatile object FixedTimeZones : TimeZones {
     override fun load(name: String): ZoneId =
@@ -21,5 +21,5 @@ import rego4k.optins.Rego4kVolatile
     override fun abbreviation(time: ZonedDateTime): String? = null
 
     /** The error for the zone [name], for example `time zone "Europe/Paris"`. */
-    private fun needsData(what: String, name: String) = BuiltinException("$what ${GoStrconv.quote(name)} needs the time zone data: add Builtins.stdlib.provided")
+    private fun needsData(what: String, name: String) = BuiltinException("$what ${GoStrconv.quote(name)} needs the time zone data: add Builtins.Provided.stdlib")
 }

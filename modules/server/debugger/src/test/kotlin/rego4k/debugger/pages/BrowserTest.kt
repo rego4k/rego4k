@@ -33,7 +33,7 @@ class BrowserTest {
 
     @BeforeEach
     fun start(@TempDir storage: File) {
-        val debugger = Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()))
+        val debugger = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()))
         // The debugger at `/`, and below the path `/debugger/`, as an application mounts it.
         val mounted = { request: Request ->
             if (request.uri.path.startsWith("/debugger/")) debugger(request.uri(request.uri.path(request.uri.path.removePrefix("/debugger")))) else debugger(request)

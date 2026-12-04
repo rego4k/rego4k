@@ -40,13 +40,13 @@ import rego4k.optins.Rego4kVolatile
  *
  * `Rego(...)` gives the engine of rego4k (see [Companion.invoke]). The engine has only the [builtins] that you give it.
  * Operators such as `==` and `+` are builtins too. The pure builtins of the OPA standard library are one set of builtins
- * (`Builtins.stdlib.pure(regex)`, in the `rego4k-builtins-stdlib-pure` module). Its provided builtins are another set
- * (`Builtins.stdlib.provided`, in the `rego4k-builtins-stdlib-provided` module), and its impure builtins are a third set
- * (`Builtins.stdlib.impure`, in the `rego4k-builtins-stdlib-impure` module). Your own builtins are the same as the standard
+ * (`Builtins.Pure.stdlib(regex)`, in the `rego4k-builtins-stdlib-pure` module). Its provided builtins are another set
+ * (`Builtins.Provided.stdlib`, in the `rego4k-builtins-stdlib-provided` module), and its impure builtins are a third set
+ * (`Builtins.Impure.stdlib`, in the `rego4k-builtins-stdlib-impure` module). Your own builtins are the same as the standard
  * ones. You can use them together with the standard library or in its place.
  *
  * ```
- * val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
+ * val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
  * val policy = rego.compile(RegoFileName("policy.rego") to RegoFile(source))
  * val allowed = policy.allowed("data.example.allow", input = Value.of(mapOf("user" to "bob")))
  * ```
@@ -206,8 +206,8 @@ interface Rego {
          *   query depends only on the policy, the input, the data and the provided values that it read.
          *
          * ```
-         * val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
-         * val cached = Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
+         * val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
+         * val cached = Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
          * ```
          */
         operator fun invoke(

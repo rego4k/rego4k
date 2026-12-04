@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestFactory
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.io.File
@@ -44,7 +44,7 @@ class LocalZoneTest {
 
     /** The value of `x` in rego4k, with the local zone [tz]. */
     private fun regoValue(tz: String): Value? =
-        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, localZone = ZoneId.of(tz)).compile(emptyMap()).query(query, strictBuiltinErrors = true).single()["x"]
+        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, localZone = ZoneId.of(tz)).compile(emptyMap()).query(query, strictBuiltinErrors = true).single()["x"]
 
     @TestFactory
     fun `the zone abbreviations and Local come from the zone of the host`(): List<DynamicTest> {

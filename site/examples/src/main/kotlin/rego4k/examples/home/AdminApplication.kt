@@ -35,7 +35,7 @@ import rego4k.re2.Re2Engine
  * the bundle of the home page at `/admin/policies/opa`, and the debugger at `/admin/policies/debug`.
  */
 fun adminApplication(adminLogin: Filter, adminHome: HttpHandler): HttpHandler {
-    val rego = Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache())
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache())
     val bundles = HostedBundles(rego, { Bundle.read(homeBundle) })
     val myCatalog = object : BundleCatalog {
         override fun bundles() = listOf(CatalogBundle("authz", null, "6c1f"))

@@ -16,7 +16,6 @@ import rego4k.fuzz.generation.builtins.capabilities
 import rego4k.fuzz.generation.shrink
 import rego4k.fuzz.generation.transformations
 import rego4k.fuzz.suite.suiteCases
-import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
 import kotlin.system.exitProcess
@@ -25,7 +24,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * Compares rego4k with OPA on many cases (differential testing). See `verification/fuzz/README.md`.
@@ -60,7 +59,7 @@ fun fuzz(argv: Array<String>): Boolean {
             (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i, builtins, arguments) } }
         }
         "index" -> (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { listOf(indexed(seed, i)) } }
-        "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib.all(Re2Engine))).let { if (count == null) it else it.take(count) }
+        "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib(Re2Engine))).let { if (count == null) it else it.take(count) }
             .map { c -> { listOf(Item(c, null)) } }
         else -> throw IllegalArgumentException("unknown mode $mode")
     }

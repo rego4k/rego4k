@@ -7,7 +7,7 @@ import rego4k.cli.flags.UsageException
  * `rego4k-cli-opa` gives. The first argument names the command. The other arguments are its flags and its arguments.
  *
  * ```
- * val exitCode = Cli(opaCommands(Rego(Builtins.stdlib.pure(Re2Engine) + myBuiltins))).run(listOf("eval", "-d", "policies", "data.authz.allow"), console)
+ * val exitCode = Cli(opaCommands(Rego(Builtins.Pure.stdlib(Re2Engine) + myBuiltins))).run(listOf("eval", "-d", "policies", "data.authz.allow"), console)
  * ```
  */
 class Cli(private val commands: List<Command>) {

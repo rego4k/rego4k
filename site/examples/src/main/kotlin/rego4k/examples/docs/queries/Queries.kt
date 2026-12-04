@@ -11,7 +11,7 @@ import rego4k.builtins.contexts.ProvidedValues
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.explanations.Explanation
 import rego4k.examples.policies
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.Value
 import java.time.Instant
@@ -38,7 +38,7 @@ fun forms(): List<Any?> {
 fun resultAt(time: Instant): Triple<List<List<Value>>, ProvidedValues, Boolean> {
     val source = "package hours\n\nhour := time.clock([time.now_ns(), \"UTC\"])[0]\n"
     // example docs-queries-result
-    val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided)
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib)
     val hour = rego.compile(RegoFileName("hours.rego") to RegoFile(source)).prepare("data.hours.hour")
     val result = hour.result(timestamp = time)
     val values = result.expressions                 // [[9]]: the value of each expression, for each solution

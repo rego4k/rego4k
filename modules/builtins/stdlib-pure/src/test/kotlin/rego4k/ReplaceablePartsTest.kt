@@ -23,9 +23,9 @@ class ReplaceablePartsTest {
     private fun <T> logTime(name: String, block: () -> T): T = block().also { timed += name }
 
     private fun example(): Rego {
-        val parser = Parser(Builtins.stdlib.pure(JavaRegexEngine))
+        val parser = Parser(Builtins.Pure.stdlib(JavaRegexEngine))
         val rego = Rego(
-            builtins = Builtins.stdlib.pure(JavaRegexEngine),
+            builtins = Builtins.Pure.stdlib(JavaRegexEngine),
             parser = object : Parser by parser {   // a decorator of the default parser
                 override fun parseModule(source: String, file: String) = logTime("parse") { parser.parseModule(source, file) }
             },
@@ -51,7 +51,7 @@ class ReplaceablePartsTest {
                 context: BuiltinContext, strict: Boolean, tracer: Tracer?,
             ) = evaluator.query(policy, ruleIndexes, query, input, data, context, strict, tracer).also { queries += query }
         }
-        val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine), evaluator = counted)
+        val rego = Rego(Builtins.Pure.stdlib(JavaRegexEngine), evaluator = counted)
         val compiled = mutableListOf<RegoFileName>()
         val logged = object : Rego by rego {
             override fun compile(modules: Map<RegoFileName, RegoFile>) = rego.compile(modules).also { compiled += modules.keys }

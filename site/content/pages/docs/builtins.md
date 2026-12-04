@@ -8,10 +8,10 @@ the set on the right replaces the other.
 
 | Set | Module | What it holds |
 |---|---|---|
-| `Builtins.stdlib.all(regex)` | `rego4k-builtins-stdlib` | All the sets below, except `Builtins.httpSend(handler)`. |
-| `Builtins.stdlib.pure(regex)` | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library, without `yaml.*`, with the regex engine `regex`. |
-| `Builtins.stdlib.provided` | `rego4k-builtins-stdlib-provided` | `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and certificates, and `opa.runtime`. |
-| `Builtins.stdlib.impure` | `rego4k-builtins-stdlib-impure` | `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of a JWT. |
+| `Builtins.stdlib(regex)` | `rego4k-builtins-stdlib` | All the sets below, except `Builtins.httpSend(handler)`. |
+| `Builtins.Pure.stdlib(regex)` | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library, without `yaml.*`, with the regex engine `regex`. |
+| `Builtins.Provided.stdlib` | `rego4k-builtins-stdlib-provided` | `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and certificates, and `opa.runtime`. |
+| `Builtins.Impure.stdlib` | `rego4k-builtins-stdlib-impure` | `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of a JWT. |
 | `Builtins.yaml` | `rego4k-builtins-yaml` | The `yaml.*` builtins. The parser uses `yaml.unmarshal` for `# METADATA` blocks. |
 | `Builtins.httpSend(handler)` | `rego4k-builtins-http4k-send` | `http.send` on an http4k `HttpHandler`. |
 

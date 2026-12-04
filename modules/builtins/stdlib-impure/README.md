@@ -1,36 +1,36 @@
 # rego4k-builtins-stdlib-impure
 
-`rego4k-builtins-stdlib-impure` holds the impure builtins of OPA's standard library: `Builtins.stdlib.impure`.
+`rego4k-builtins-stdlib-impure` holds the impure builtins of OPA's standard library: `Builtins.Impure.stdlib`.
 
 ## Contents
 
 An impure builtin depends on something that the runtime cannot give again: randomness or the network. A query that
 calls it cannot be reproduced (see [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)).
-`Builtins.stdlib.impure` holds these builtins:
+`Builtins.Impure.stdlib` holds these builtins:
 - **The network:** `http.send`, with `java.net.http`, and `net.lookup_ip_addr`, with the DNS of the host.
 - **Randomness:** `rand.intn` and `uuid.rfc4122`. One query gives the same value for the same arguments.
 - **Random signatures:** `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`. These
   signatures use a random value, so two signatures of the same token differ.
 
-The JWT builtins replace the pure builtins with the same names in `Builtins.stdlib.pure(regex)`. Thus add
-`Builtins.stdlib.impure` after `Builtins.stdlib.pure(regex)`:
+The JWT builtins replace the pure builtins with the same names in `Builtins.Pure.stdlib(regex)`. Thus add
+`Builtins.Impure.stdlib` after `Builtins.Pure.stdlib(regex)`:
 
 ```kotlin
-import rego4k.full.all
-import rego4k.impure.impure
+import rego4k.full.stdlib
+import rego4k.impure.stdlib
 import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 
-val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.impure)   // the pure and the impure builtins
-val full = Rego(Builtins.stdlib.all(Re2Engine))                             // all the builtins of OPA's library
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Impure.stdlib)   // the pure and the impure builtins
+val full = Rego(Builtins.stdlib(Re2Engine))                             // all the builtins of OPA's library
 ```
 
 For `http.send` on an http4k `HttpHandler`, add `Builtins.httpSend(handler)` of [`rego4k-builtins-http4k-send`](../http4k-send/README.md)
-after `Builtins.stdlib.impure`.
+after `Builtins.Impure.stdlib`.
 
 ## Why it is a separate module
 
-An application that must give reproducible results uses only `Builtins.stdlib.pure(regex)` and `Builtins.stdlib.provided`. Without this module, it does not get
+An application that must give reproducible results uses only `Builtins.Pure.stdlib(regex)` and `Builtins.Provided.stdlib`. Without this module, it does not get
 the code of the impure builtins. Its dependencies show that it cannot call an impure builtin by mistake.
 
 The module holds only impure builtins. `PackageDependenciesTest` fails if the module uses `Builtin.Pure` or

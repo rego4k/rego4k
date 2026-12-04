@@ -1,7 +1,7 @@
 # rego4k-cli-full
 
 `rego4k-cli-full` is the command `rego4k`: the commands of each module in `modules/cli`, with OPA's builtins
-(`Builtins.stdlib.all(regex)`). Today these are the commands of
+(`Builtins.stdlib(regex)`). Today these are the commands of
 [`rego4k-cli-opa`](../opa/README.md), [`rego4k-cli-decision-signing`](../decision-signing/README.md),
 [`rego4k-cli-shaking`](../shaking/README.md) and [`rego4k-cli-server`](../server/README.md). The engine has a
 `RegoCache`, so that the server compiles a bundle that did not change only one time.

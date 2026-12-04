@@ -6,7 +6,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
-import rego4k.impure.impure
+import rego4k.impure.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.re2.Re2Engine
@@ -17,8 +17,8 @@ import rego4k.re2.Re2Engine
  * sign with them.
  */
 class PureSignaturesTest {
-    private val pure = Rego(Builtins.stdlib.pure(Re2Engine), pure = true).compile(emptyMap())
-    private val impure = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.impure).compile(emptyMap())
+    private val pure = Rego(Builtins.Pure.stdlib(Re2Engine), pure = true).compile(emptyMap())
+    private val impure = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Impure.stdlib).compile(emptyMap())
 
     private val ecKey = """{"kty": "EC", "crv": "P-256", "x": "hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw", "y": "mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8", "d": "HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao"}"""
     private val ecPublicKey = """{"kty": "EC", "crv": "P-256", "x": "hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw", "y": "mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8"}"""
@@ -38,7 +38,7 @@ class PureSignaturesTest {
             "io.jwt.encode_sign_raw" to """io.jwt.encode_sign_raw(`{"alg": "ES256"}`, `{}`, `$ecKey`)""",
         )) {
             val e = assertThrows<RegoException> { pure.query("x := $call", strictBuiltinErrors = true) }
-            assertEquals("$name: JWS algorithm ES256 signs with a random value: add Builtins.stdlib.impure", e.message)
+            assertEquals("$name: JWS algorithm ES256 signs with a random value: add Builtins.Impure.stdlib", e.message)
         }
     }
 

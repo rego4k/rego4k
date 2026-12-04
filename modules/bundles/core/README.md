@@ -20,7 +20,7 @@ To read a signed bundle, verify it with [`rego4k-bundles-signing`](../signing/RE
 
 ```kotlin
 val bundle = Bundle.read(Path.of("bundle.tar.gz"))          // a .tar.gz file or a directory
-val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
 val policy = bundle.compile(rego)
 val allowed = policy.allowed("data.authz.allow", input, bundle.data(rego))
 ```
@@ -44,7 +44,7 @@ to compile the shaken bundle, to read its data and to evaluate its entrypoints. 
 with `Builtins.only`. Then a policy cannot call a builtin that the entrypoints do not use, for example `http.send`.
 
 ```kotlin
-val all = Builtins.stdlib.pure(Re2Engine) + Builtins.yaml
+val all = Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml
 val shaken = bundle.shake(Rego(all), "authz/allow")
 val rego = Rego(all.only(shaken.builtins))
 val allowed = shaken.bundle.compile(rego).eval("data.authz.allow", input, shaken.bundle.data(rego))

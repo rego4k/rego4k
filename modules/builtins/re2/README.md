@@ -11,7 +11,7 @@ regex syntax, the regex semantics and the linear running time of OPA.
 import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 
-val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
 ```
 
 These builtins use the engine:
@@ -59,5 +59,5 @@ before re2j compiles a pattern.
 
 ## Dependencies
 
-- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`api`): the API of a regex engine, and `Builtins.stdlib.pure(regex)`.
+- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`api`): the API of a regex engine, and `Builtins.Pure.stdlib(regex)`.
 - re2j (`com.google.re2j:re2j`).

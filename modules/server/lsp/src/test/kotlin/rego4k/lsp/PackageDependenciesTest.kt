@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
  * - `rego4k` is the package of `Rego`, and `values` holds the strings of the AST and of the `# METADATA` blocks.
  * - `formats` uses the formatter of `rego4k-formatter`.
  * - The default builtins of `RegoLanguageServer` are the pure builtins with `Re2Engine` (`rego4k-builtins-re2`), and
- *   the provided and impure builtins. The `main` function uses `Builtins.stdlib.all(Re2Engine)` of `rego4k-builtins-stdlib`.
+ *   the provided and impure builtins. The `main` function uses `Builtins.stdlib(Re2Engine)` of `rego4k-builtins-stdlib`.
  * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
  *
  * Inside the module, the packages are layers, from the bottom up: `workspaces` (the files and their parses), `resolution`

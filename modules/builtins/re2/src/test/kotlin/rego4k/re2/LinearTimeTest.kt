@@ -16,7 +16,7 @@ import java.time.Duration
 class LinearTimeTest {
     @Test
     fun `a pattern that backtracks in java util regex finishes in less than 10 s`() {
-        val policy = Rego(Builtins.stdlib.pure(Re2Engine)).compile(emptyMap())
+        val policy = Rego(Builtins.Pure.stdlib(Re2Engine)).compile(emptyMap())
         val input = Obj.of("text" to Str("a".repeat(52) + "b"))
         assertTimeoutPreemptively(Duration.ofSeconds(10)) {
             assertEquals(Bool.FALSE, policy.eval("regex.match(`^(.*a){12}$`, input.text)", input))

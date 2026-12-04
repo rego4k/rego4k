@@ -13,14 +13,13 @@ import rego4k.fuzz.generation.builtins.capabilities
 import rego4k.fuzz.generation.shrink
 import rego4k.fuzz.indexed
 import rego4k.fuzz.suite.suiteCases
-import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
 import java.util.Properties
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import rego4k.re2.Re2Engine
-import rego4k.full.all
+import rego4k.full.stdlib
 
 /**
  * One round of fuzzing of the soak run. The run starts each round in a new JVM. Arguments: the opa binary, the
@@ -49,7 +48,7 @@ fun main(argv: Array<String>) {
             val arguments = Arguments.read(slow = false)
             (0 until programs).flatMap { generated(seed, it, builtins, arguments) } + (0 until programs / 5).map { indexed(seed, it) }
         }
-        "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib.all(Re2Engine))).map { Item(it, null) }
+        "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib(Re2Engine))).map { Item(it, null) }
         "known" -> {
             val arguments = Arguments.read(slow = false)
             File(flags.getValue("gate")).readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }.map { name ->

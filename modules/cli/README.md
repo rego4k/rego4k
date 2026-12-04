@@ -18,6 +18,6 @@ command line, with OPA's builtins.
 - Each area has its own dependencies. The commands of `opa` need the formatter and the test runner. The commands of
   signed decisions need the signer. The server command needs the decision server and http4k.
 - An application can make its own command line from the modules that it needs, with its own builtins:
-  `Cli(opaCommands(Rego(Builtins.stdlib.pure(regex) + myBuiltins)))`.
+  `Cli(opaCommands(Rego(Builtins.Pure.stdlib(regex) + myBuiltins)))`.
 - `cli/full` is only the list of the commands of all the modules, and the jar. A new area adds a module, and adds its
   commands to the list in `cli/full`.

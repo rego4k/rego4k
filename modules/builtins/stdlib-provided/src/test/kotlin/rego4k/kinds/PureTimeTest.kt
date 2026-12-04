@@ -11,7 +11,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.io.File
@@ -24,8 +24,8 @@ import rego4k.re2.Re2Engine
  */
 class PureTimeTest {
     private val opa = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
-    private val pure = Rego(Builtins.stdlib.pure(Re2Engine), pure = true).compile(emptyMap())
-    private val provided = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided).compile(emptyMap())
+    private val pure = Rego(Builtins.Pure.stdlib(Re2Engine), pure = true).compile(emptyMap())
+    private val provided = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib).compile(emptyMap())
 
     /** Calls of the pure builtins that do not need the time zone data. */
     private val calls = listOf(
@@ -72,7 +72,7 @@ class PureTimeTest {
         assumeTrue(opa.canExecute(), "no opa binary")
         assertNotEquals(opaValue("UTC", "x := $call"), opaValue("America/New_York", "x := $call"))
         assertEquals(opaValue("UTC", "x := $call"), provided.eval(call))
-        assertEquals("time.parse_ns: zone abbreviation \"EST\" needs the time zone data: add Builtins.stdlib.provided", pureError(call))
+        assertEquals("time.parse_ns: zone abbreviation \"EST\" needs the time zone data: add Builtins.Provided.stdlib", pureError(call))
     }
 
     private fun pureError(call: String): String? =
@@ -80,9 +80,9 @@ class PureTimeTest {
 
     @Test
     fun `a named zone needs the time zone data`() {
-        assertEquals("time.date: time zone \"Europe/Paris\" needs the time zone data: add Builtins.stdlib.provided", pureError("""time.date([0, "Europe/Paris"])"""))
-        assertEquals("time.format: time zone \"Local\" needs the time zone data: add Builtins.stdlib.provided", pureError("""time.format([0, "Local"])"""))
-        assertEquals("time.diff: time zone \"EST\" needs the time zone data: add Builtins.stdlib.provided", pureError("""time.diff(0, [0, "EST"])"""))
+        assertEquals("time.date: time zone \"Europe/Paris\" needs the time zone data: add Builtins.Provided.stdlib", pureError("""time.date([0, "Europe/Paris"])"""))
+        assertEquals("time.format: time zone \"Local\" needs the time zone data: add Builtins.Provided.stdlib", pureError("""time.format([0, "Local"])"""))
+        assertEquals("time.diff: time zone \"EST\" needs the time zone data: add Builtins.Provided.stdlib", pureError("""time.diff(0, [0, "EST"])"""))
         assertEquals(Arr(listOf(Num(1970), Num(1), Num(1))), provided.eval("""time.date([0, "Europe/Paris"])"""))
     }
 }

@@ -12,7 +12,7 @@ import rego4k.values.*
 import rego4k.stdlib.regex.JavaRegexEngine
 
 class RegoApiTest {
-    private val policy = Rego(Builtins.stdlib.pure(JavaRegexEngine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(
+    private val policy = Rego(Builtins.Pure.stdlib(JavaRegexEngine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(
         mapOf(
             RegoFileName("example.rego") to RegoFile(
                 """
@@ -43,14 +43,14 @@ class RegoApiTest {
     /** OPA gives one result for each solution, even if two solutions have the same bindings. The expected results come from OPA 1.23.0. */
     @Test
     fun `query gives one map for each solution, also for equal bindings`() {
-        val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine)).compile(emptyMap())
+        val rego = Rego(Builtins.Pure.stdlib(JavaRegexEngine)).compile(emptyMap())
         assertEquals(listOf(mapOf("y" to Null), mapOf("y" to Null)), rego.query("some y in [null, null]"))
         assertEquals(listOf(mapOf("x" to Num(1)), mapOf("x" to Num(1))), rego.query("x = input.c[_]", input = Obj.of("c" to Arr(listOf(Num(1), Num(1))))))
     }
 
     @Test
     fun `allowed is true only for exactly one solution whose single value is true`() {
-        val rules = Rego(Builtins.stdlib.pure(JavaRegexEngine)).compile(mapOf(RegoFileName("authz.rego") to RegoFile("""
+        val rules = Rego(Builtins.Pure.stdlib(JavaRegexEngine)).compile(mapOf(RegoFileName("authz.rego") to RegoFile("""
             package authz
             allow if input.user == "admin"
             deny := false
@@ -112,7 +112,7 @@ class RegoApiTest {
     @Test
     fun `an error of a call is at the start of the call, as in OPA`() {
         val source = "package p\nr := y if {\n  y := input.x\n    / 0\n}\ns := count(\n  input.x)\n"
-        val p = Rego(Builtins.stdlib.pure(JavaRegexEngine)).compile(mapOf(RegoFileName("p.rego") to RegoFile(source)))
+        val p = Rego(Builtins.Pure.stdlib(JavaRegexEngine)).compile(mapOf(RegoFileName("p.rego") to RegoFile(source)))
         val input = Obj.of("x" to Num(3))
         val div = assertThrows<RegoException> { p.query("x := data.p.r", input = input, strictBuiltinErrors = true) }
         assertEquals("p.rego:3: eval_builtin_error: div: divide by zero", div.fullMessage)

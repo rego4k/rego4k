@@ -20,7 +20,7 @@ import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
 import rego4k.engines.standard
 import rego4k.examples.policies
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.server.bundles.HostedBundles
 import rego4k.stdlib.stdlib
 import java.nio.file.Path
@@ -47,7 +47,7 @@ class ServerGuideTest {
         val certificates = Path.of("../../modules/signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates")
         val chain = certificates.resolve("leaf.pem").readText() + certificates.resolve("intermediate.pem").readText()
         // The test certificates are valid from 2026 to 2036.
-        val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")), cache = RegoCache())
+        val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")), cache = RegoCache())
         val authentication = authentication(mapOf("a secret token" to Token("https://login.example.com", "billing")))
         val server = decisionServer(authentication, HostedBundles(rego, { Bundle.read(policies) }), certificates.resolve("leaf.key"), chain)
         val request = Request(POST, "/v1/signed/data/authz/allow").body(viewerReads)

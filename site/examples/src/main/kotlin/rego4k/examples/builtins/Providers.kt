@@ -5,7 +5,7 @@ import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.builtins.contexts.ProvidedValues
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Value
@@ -28,7 +28,7 @@ fun fixedProviders(): Pair<ProvidedValues, Boolean> {
     val input = Obj.EMPTY
     // example builtins-providers
     val rego = Rego(
-        Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided,
+        Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,
         clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),   // the time of each query
         localZone = ZoneId.of("Europe/London"),                                 // the zone of "Local"
         runtime = Obj.of("env" to Obj.EMPTY),                                   // the value of opa.runtime
@@ -45,7 +45,7 @@ fun fixedProviders(): Pair<ProvidedValues, Boolean> {
  * whether the query gives the same solutions again at the recorded time.
  */
 fun reproducedResult(input: Value): Triple<ProvidedValues, Boolean, Boolean> {
-    val policy = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z"))).compile(providedModules())
+    val policy = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z"))).compile(providedModules())
     val data = Obj.EMPTY
     // example reproduced-result
     val result = policy.prepare("data.authz.token_valid").result(input, data)

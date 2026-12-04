@@ -7,31 +7,31 @@ import rego4k.types.FunctionType
  * The builtins that an engine can call, by name. The engine has no other builtins: operators such as `==` and `+`
  * are builtins too. If two builtins have the same name, the later builtin replaces the earlier builtin.
  *
- * Core has no builtins. Other modules supply them. `Builtins.stdlib` is OPA's standard library, in the module
- * `rego4k-builtins-stdlib-pure`. To use it, `import rego4k.stdlib.stdlib`. It has these sets of builtins:
- * - `Builtins.stdlib.pure(regex)` holds the pure builtins of OPA's standard library (see [Builtin.Pure]), without the
- *   `yaml.*` builtins. It is in the `rego4k-builtins-stdlib-pure` module. The builtins that compile a regex use the
- *   engine `regex`. `Re2Engine` of the `rego4k-builtins-re2` module gives OPA's regex behaviour. `JavaRegexEngine`
- *   differs from OPA in syntax, in semantics and in running time.
- * - `Builtins.stdlib.provided` holds the provided builtins of OPA's standard library (see [Builtin.Provided]), for
+ * Core has no builtins. Other modules supply OPA's standard library, as extensions of [Builtins.Companion] and of
+ * the kinds [Pure], [Provided] and [Impure]:
+ * - `Builtins.Pure.stdlib(regex)` holds the pure builtins of OPA's standard library (see [Builtin.Pure]), without the
+ *   `yaml.*` builtins. It is in the `rego4k-builtins-stdlib-pure` module. To use it, `import rego4k.stdlib.stdlib`.
+ *   The builtins that compile a regex use the engine `regex`. `Re2Engine` of the `rego4k-builtins-re2` module gives
+ *   OPA's regex behaviour. `JavaRegexEngine` differs from OPA in syntax, in semantics and in running time.
+ * - `Builtins.Provided.stdlib` holds the provided builtins of OPA's standard library (see [Builtin.Provided]), for
  *   example `time.now_ns` and the `time.*` builtins with the time zone data. It is in the
- *   `rego4k-builtins-stdlib-provided` module. To use it, `import rego4k.provided.provided`. Add it after the pure
+ *   `rego4k-builtins-stdlib-provided` module. To use it, `import rego4k.provided.stdlib`. Add it after the pure
  *   builtins, because it replaces some of them.
- * - `Builtins.stdlib.impure` holds the impure builtins of OPA's standard library (see [Builtin.Impure]), for example
+ * - `Builtins.Impure.stdlib` holds the impure builtins of OPA's standard library (see [Builtin.Impure]), for example
  *   `http.send` and `rand.intn`. It is in the `rego4k-builtins-stdlib-impure` module. To use it,
- *   `import rego4k.impure.impure`. Add it after the pure builtins, because it replaces some of them.
- * - `Builtins.stdlib.all(regex)` holds all the builtins of OPA's library that rego4k has. It is in the
- *   `rego4k-builtins-stdlib` module. To use it, `import rego4k.full.all`.
+ *   `import rego4k.impure.stdlib`. Add it after the pure builtins, because it replaces some of them.
+ * - `Builtins.stdlib(regex)` holds all the builtins of OPA's library that rego4k has: the pure, provided, impure and
+ *   `yaml.*` builtins. It is in the `rego4k-builtins-stdlib` module. To use it, `import rego4k.full.stdlib`.
  *
  * `Builtins.yaml` holds the `yaml.*` builtins. It is in the `rego4k-builtins-yaml` module, because it is the only module
  * that depends on snakeyaml. To use it, `import rego4k.yaml.yaml`. If an engine does not have `yaml.unmarshal`, the
  * parser cannot read a `# METADATA` block.
  *
  * ```
- * Builtins.stdlib.pure(Re2Engine)                                    // OPA's pure standard library
- * Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided         // and the provided builtins
- * Builtins.stdlib.all(Re2Engine)                                     // all of OPA's library
- * Builtins.stdlib.pure(Re2Engine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
+ * Builtins.Pure.stdlib(Re2Engine)                                    // OPA's pure standard library
+ * Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib         // and the provided builtins
+ * Builtins.stdlib(Re2Engine)                                         // all of OPA's library
+ * Builtins.Pure.stdlib(Re2Engine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
  * Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] })  // only your own
  * ```
  *
@@ -75,6 +75,26 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
 
     /** These builtins and [other]. If a builtin has the same name as a builtin of [other], the builtin of [other] replaces it. */
     operator fun plus(other: Builtins) = Builtins(byName + other.byName)
+
+    /**
+     * The kind of the pure builtins (see [Builtin.Pure]): they depend only on their arguments. It holds nothing. Other
+     * modules add sets of pure builtins to it, for example `Builtins.Pure.stdlib(regex)`.
+     */
+    object Pure
+
+    /**
+     * The kind of the provided builtins (see [Builtin.Provided]): they also read values that the runtime provides, and
+     * a query records these values. It holds nothing. Other modules add sets of provided builtins to it, for example
+     * `Builtins.Provided.stdlib`.
+     */
+    object Provided
+
+    /**
+     * The kind of the impure builtins (see [Builtin.Impure]): they depend on randomness or the network, so a query that
+     * calls them cannot be reproduced. It holds nothing. Other modules add sets of impure builtins to it, for example
+     * `Builtins.Impure.stdlib`.
+     */
+    object Impure
 
     companion object {
         val NONE = Builtins(emptyMap())

@@ -10,7 +10,7 @@ import rego4k.compile
 import rego4k.engines.standard
 import rego4k.examples.policies
 import rego4k.parser.grammar.Parser
-import rego4k.provided.provided
+import rego4k.provided.stdlib
 import rego4k.stdlib.stdlib
 import java.time.Instant
 import java.time.InstantSource
@@ -20,9 +20,9 @@ import rego4k.re2.Re2Engine
 /** The engines of "Rego and its parts": the standard engine, and an engine with other builtins and other values. */
 fun engines(): List<Rego> {
     // example docs-engine-make
-    val standard = Rego.standard(Re2Engine)                                 // Rego(Builtins.stdlib.pure(Re2Engine))
+    val standard = Rego.standard(Re2Engine)                                 // Rego(Builtins.Pure.stdlib(Re2Engine))
     val reproducible = Rego(
-        Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided,         // and time.now_ns, time.date, opa.runtime ...
+        Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,         // and time.now_ns, time.date, opa.runtime ...
         clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),
         localZone = ZoneId.of("Europe/London"),
         pure = true,                                                        // reject each impure builtin
@@ -58,9 +58,9 @@ fun cacheStatistics(): CacheStatistics {
 fun parsedModules(): List<String> {
     // example docs-engine-decorate
     val parsed = mutableListOf<String>()
-    val parser = Parser(Builtins.stdlib.pure(Re2Engine))
+    val parser = Parser(Builtins.Pure.stdlib(Re2Engine))
     val rego = Rego(
-        Builtins.stdlib.pure(Re2Engine),
+        Builtins.Pure.stdlib(Re2Engine),
         parser = object : Parser by parser {        // a decorator of the default parser
             override fun parseModule(source: String, file: String) = parser.parseModule(source, file).also { parsed += file }
         },

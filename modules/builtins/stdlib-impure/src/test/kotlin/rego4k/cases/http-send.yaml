@@ -1,4 +1,4 @@
-# The http.send builtin of Builtins.stdlib.impure: the errors of Go's http.NewRequest (the method and url.Parse) and of Go's
+# The http.send builtin of Builtins.Impure.stdlib: the errors of Go's http.NewRequest (the method and url.Parse) and of Go's
 # client before a connection.
 # These cases need no server. The expected results come from OPA 1.23.0.
 cases:

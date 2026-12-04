@@ -85,7 +85,7 @@ class HostApplicationTest {
 
     private val application = routes(
         "/home" bind GET to { Response(OK).body("home") },
-        authentication.then(Mount(prefix, Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()), catalog = catalog, frame = frame)).route),
+        authentication.then(Mount(prefix, Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()), catalog = catalog, frame = frame)).route),
     )
 
     private fun get(path: String) = Request(GET, path).cookie(Cookie("session", "alice"))
