@@ -40,7 +40,7 @@ class Site(private val module: File) {
     /**
      * Writes the site into [output]: the pages as `index.html` files, the styles, the tokens and the assets of the
      * design system, and each image of [screenshots] in `images/`. It deletes [output] first. The task `screenshots` of
-     * the demo takes the screenshots on each build, for example `debugger.png`.
+     * the demo takes the screenshots on each build, for example `debugger-light.png` and `debugger-dark.png`.
      */
     fun write(output: File, screenshots: File) {
         output.deleteRecursively()

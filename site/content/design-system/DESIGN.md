@@ -34,21 +34,28 @@ and confident: solid blocks, a large radius and no decoration that moves.
 | `--color-code-string` | `#bfe0b4` | `#a9d9b4` | Strings on the block. 6.98:1 and 8.39:1. |
 | `--color-block-line` | `#2b543d` | `#274031` | A line of code that the reader must find on the block, for example the current line of the debugger. Each colour of the block keeps 4.5:1 or more on it: `--color-block-text` 7.18:1 and 9.05:1, `--color-block-muted` 4.51:1 and 5.22:1, `--color-code-keyword` 5.07:1 and 6.40:1, `--color-code-string` 5.96:1 and 7.12:1. |
 | `--color-code-error` | `#ffa79c` | `#ff9a8f` | An error in code on the block, and the breakpoint of a line. 5.41:1 and 6.49:1 on `--color-block`, 4.62:1 and 5.51:1 on `--color-block-line`. |
+| `--color-code-inline` | `#d5e1c8` | `#253f2f` | The background of code in a line of text. Its green tint differs from the cream and the green-black of the page. `--color-text` 11.79:1 and 9.22:1, `--color-accent` 6.75:1 and 6.25:1, `--color-muted` 4.82:1 and 4.93:1 on it. |
+| `--color-code-inline-border` | `#a9bd99` | `#3d5e48` | The hairline border of code in a line of text. |
 | `--color-error` | `#b3261e` | `#ff8a80` | An error message. 5.60:1 and 7.88:1 on `--color-bg`, 6.16:1 and 7.08:1 on `--color-surface`. |
 
 ## Rules
 
 - Use `--font-display` at `--weight-display` (800) for headings and for the numbers of the facts only. Use `--font-body` for all other text. Use `--font-mono` for code, module names and file names.
 - The wordmark is one word, "rego4k", with "4k" in the accent. Keep "rego" and "4k" in one element (`<span class="wordmark">rego<span>4k</span></span>`): in a flex or grid container, two elements get a gap between them, and the word reads "rego 4k".
-- Use `--color-accent` for the primary call to action, links and the mark. Put one primary button in each section.
+- Use `--color-accent` for the primary call to action, links and the mark. Put one primary button in the hero, and use a `.cta-link` in the other sections.
 - A `mark` paints its amber as a band across the middle of each line (16% to 88% of the font's height), not as a solid background. The display type has a line height under 1, so a solid background of a `mark` that wraps would cover the line above it.
 - Use amber sparingly. A page has at most one `mark`, and amber does not fill a button or a large area.
 - Put a code example on `--color-block`, with a file name in the caption. Do not draw window controls.
 - Show proof as measured facts on the ruled strip (`.facts`): a number in the display font and one sentence that says what was measured.
 - Use the spacing tokens for each gap. The space between sections is `--space-16` or `--space-24`. The space inside a section is `--space-8` or less.
-- Use `--radius-lg` for blocks and cards, `--radius-sm` for tags and inputs, and `--radius-pill` for buttons.
+- Use `--radius-lg` for blocks and cards, `--radius-sm` for tags and inputs, `--radius-xs` for code in a line of text, and `--radius-pill` for buttons.
 - Make a grid stack with `minmax(min(100%, var(--column-min)), 1fr)`. Then a page needs no media query for a narrow screen.
 - Do not use these defaults of the niche: rows of icon cards with one-word titles, `// EYEBROW` labels above headings, logo strips, and motion for decoration.
+- A chip (`.chip`) is a name in the mono font on `--color-accent-soft`, for example the name of an interface in a list of chips (`.chips`). The name of a module is a chip that links to the section of the module in the docs (`/docs/modules/#<artifact>`). The section links to the module on GitHub. A chip is never inside a block of code.
+- Make a call to action in text a `.cta-link`: a bold link in `--color-accent` with an arrow before it (`→`, hidden from screen readers). Keep the buttons for the hero.
+- An icon of the navigation is a Lucide icon (https://lucide.dev, ISC licence) with a stroke of 2 units in 24, in the colour of the text and hidden from screen readers. Only the GitHub mark has no text next to it.
+- Put code in a line of text on `--color-code-inline`, with a border of `--color-code-inline-border`. A block of code stays on `--color-block`.
+- Each page has a theme switch in the navigation: one button with a moon (light theme) or a sun (dark theme). Its `aria-pressed` is true when the page is dark. A click puts `data-theme` on `<html>` and stores the choice in `localStorage`. A script in the `head` puts the stored choice on `<html>` before the first paint. Without a choice, the tokens follow `prefers-color-scheme`.
 - `logo.svg` and `favicon.svg` change their colours with `prefers-color-scheme`. An `<img>` does not follow the `data-theme` switch of a page. Put the mark inline (as in the navigation of `components.html`) where it must follow the switch.
 - Load Cabinet Grotesk and Satoshi from Fontshare's CSS, with a `preconnect` to `api.fontshare.com` and to
   `cdn.fontshare.com`. Do not put their files in the repository or in the built site: the ITF Free Font License
@@ -75,3 +82,8 @@ and confident: solid blocks, a large radius and no decoration that moves.
 - 2026-12-03: The wordmark of `logo.svg` is outlines of Cabinet Grotesk Extrabold, so it looks the same where the font is not installed. The logo is 114 units wide, the width of the word.
 - 2026-12-03: A `mark` is a band across the middle of each line, so that a highlight that wraps in the hero no longer overlaps itself.
 - 2026-12-03: The braces of the mark are 1.5 units further from the tick, and the tick is 10% smaller, so the mark is more square and the tick has space. The mark is 26 units wide and 24 high.
+- 2026-12-04: A theme switch in the navigation of each page. The owner asked for a switch between the light and the dark theme. The tokens already had the block `[data-theme="dark"]`.
+- 2026-12-04: Code in a line of text has a background (`--color-code-inline`), a hairline border (`--color-code-inline-border`) and the radius `--radius-xs`. The owner said that code in a line of text was hard to see.
+- 2026-12-04: The chip (`.chip`) replaces the tag (`.tag`). Each module name in the prose and under the paths of the home page is a chip that links to its section in the docs. The owner asked for module names as chips with links.
+- 2026-12-04: The link with an arrow (`.cta-link`) replaces the ghost button (`.btn-ghost`) and the primary button under the paths of the home page. The owner said that one big button among links looked wrong.
+- 2026-12-04: The navigation: "Features" and "Correctness" in place of "What it adds" and "Facts", and Docs after Correctness. Docs has a book icon and Demo a globe icon (Lucide, ISC licence). GitHub is the GitHub mark (Octicons) with no text, and the name "GitHub" for screen readers. The owner asked for these changes.

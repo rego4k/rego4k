@@ -68,6 +68,9 @@ class ContrastTest {
             Triple("color-block-muted", "color-block", TEXT),
             Triple("color-code-keyword", "color-block", TEXT),
             Triple("color-code-string", "color-block", TEXT),
+            Triple("color-text", "color-code-inline", TEXT),
+            Triple("color-accent", "color-code-inline", TEXT),
+            Triple("color-muted", "color-code-inline", TEXT),
             Triple("color-highlight-ink", "color-bg", GRAPHIC),
             Triple("color-highlight-ink", "color-surface", GRAPHIC),
         )

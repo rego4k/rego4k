@@ -7,6 +7,8 @@ a { color: var(--color-accent); }
 code { font-family: var(--font-mono); font-size: var(--text-sm); }
 /* A long name in a line of text breaks, so that it does not go past the edge of a phone. A block of code scrolls instead. */
 :not(pre) > code { overflow-wrap: break-word; }
+/* Code in a line of text: a green tint and a hairline border, so that it stands out from the page and from a surface. */
+:not(pre) > code { background: var(--color-code-inline); border: var(--line) solid var(--color-code-inline-border); border-radius: var(--radius-xs); padding: 0 var(--space-1); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .wrap { max-width: var(--page-max); margin: 0 auto; padding-inline: var(--gutter); }
 h1, h2, h3 { font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); margin: 0 0 var(--space-4); text-wrap: balance; }
 h2 { font-size: var(--text-2xl); }
@@ -28,14 +30,28 @@ p { max-width: var(--measure); margin: 0 0 var(--space-4); }
 .site-nav ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: 0; padding: 0; }
 .site-nav a:not(.brand) { color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); font-size: var(--text-sm); }
 .site-nav a:not(.brand):hover { color: var(--color-accent); }
+.site-nav li { display: flex; align-items: center; }
+/* An icon of the navigation (Lucide), before the text of its link, in the colour of the text. */
+.site-nav a:not(.brand) { display: inline-flex; align-items: center; gap: var(--space-1); }
+.site-nav a .icon { width: var(--space-4); height: var(--space-4); flex: none; fill: none; stroke: currentColor; stroke-width: var(--line-strong); stroke-linecap: round; stroke-linejoin: round; }
+/* The GitHub mark: a filled icon with no text, as large as a line of the navigation. */
+.site-nav a.github .icon { width: var(--text-lg); height: var(--text-lg); fill: currentColor; stroke: none; }
+
+/* The theme switch: a moon in the light theme, a sun in the dark theme. It is pressed when the page is dark. */
+.theme-switch { display: inline-flex; align-items: center; justify-content: center; width: var(--space-8); height: var(--space-8); padding: 0; border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.theme-switch:hover { color: var(--color-accent); border-color: var(--color-accent); }
+.theme-switch .icon { width: var(--space-4); height: var(--space-4); fill: none; stroke: currentColor; stroke-width: var(--line-strong); stroke-linecap: round; stroke-linejoin: round; }
+.theme-switch[aria-pressed="true"] .moon, .theme-switch[aria-pressed="false"] .sun { display: none; }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-radius: var(--radius-pill); border: var(--line-strong) solid transparent; font: var(--weight-bold) var(--text-base)/var(--leading-tight) var(--font-body); cursor: pointer; text-decoration: none; }
 .btn-primary { background: var(--color-accent); color: var(--color-accent-text); }
 .btn-secondary { background: transparent; color: var(--color-text); border-color: var(--color-text); }
-.btn-ghost { background: transparent; color: var(--color-accent); padding-inline: 0; }
 .btn-primary:hover { box-shadow: var(--shadow-card); }
 .btn-secondary:hover { background: var(--color-accent-soft); }
+/* A call to action in text: a link with an arrow before it. The arrow says that the link starts a task. */
+.cta-link { display: inline-flex; gap: var(--space-2); align-items: baseline; color: var(--color-accent); font-weight: var(--weight-bold); text-decoration: none; }
+.cta-link:hover { text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
 
 /* Hero: what rego4k is, the call to action, and the stops of the tour */
@@ -86,9 +102,16 @@ mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, 
 .code .code-source { display: block; margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--line) solid var(--color-block-muted); font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-block-muted); overflow-wrap: anywhere; }
 .code .code-source:hover { color: var(--color-block-text); }
 
-/* Screenshot: an image of the product at its own aspect, with a frame */
+/* Screenshot: an image of the product at its own aspect, with a frame. A screenshot has an image for each theme (classes
+   `light` and `dark`), and the page shows the one of its theme: the choice of the theme switch, or else the system. */
 .screenshot { margin: 0; }
 .screenshot img { display: block; width: 100%; height: auto; border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.screenshot img.dark, :root[data-theme="dark"] .screenshot img.light { display: none; }
+:root[data-theme="dark"] .screenshot img.dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .screenshot img.light { display: none; }
+  :root:not([data-theme="light"]) .screenshot img.dark { display: block; }
+}
 
 /* Ledger: two rows that compare what each engine brings into an image */
 .ledger { margin: 0; display: grid; gap: var(--space-6); }
@@ -112,14 +135,17 @@ td code, th code { font-size: var(--text-xs); }
 .steps li { counter-increment: step; display: grid; grid-template-columns: var(--space-8) 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-4) var(--space-6); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); }
 .steps li::before { content: counter(step); font-family: var(--font-mono); font-weight: var(--weight-bold); color: var(--color-accent); }
 
-.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
-.tag { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+/* A chip: the name of a module, as a link to its section of the docs. The code inside a chip has no box of its own. */
+.chip { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); border: var(--line) solid var(--color-code-inline-border); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); text-decoration: none; white-space: nowrap; }
+.chip:hover { border-color: var(--color-accent); }
+.chip code { font: inherit; background: none; border: 0; padding: 0; color: inherit; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
 
 /* Proof: measured facts on a ruled strip */
 .proof { padding-block: var(--space-24) var(--space-16); }
 .facts { list-style: none; margin: 0; padding: var(--space-8); display: grid; gap: var(--space-8); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fact-min)), 1fr)); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); }
 .facts li { border-top: var(--line-strong) solid var(--color-accent); padding-top: var(--space-4); }
-.facts strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
+.facts li > strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
 .facts p { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
 .facts-note { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--color-muted); }
 
@@ -131,7 +157,7 @@ td code, th code { font-size: var(--text-xs); }
 .paths > li:first-child { border-top: var(--line-strong) solid var(--color-text); }
 .paths h3 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
 .paths p { margin-bottom: var(--space-3); color: var(--color-muted); }
-.paths .tags { margin-bottom: var(--space-4); }
+.paths .chips { margin-bottom: var(--space-4); }
 
 /* Footer */
 .site-footer { border-top: var(--line-strong) solid var(--color-text); padding-block: var(--space-12) var(--space-16); font-size: var(--text-sm); }

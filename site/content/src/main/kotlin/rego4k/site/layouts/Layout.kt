@@ -5,6 +5,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.article
 import kotlinx.html.body
+import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.footer
 import kotlinx.html.h2
@@ -17,6 +18,7 @@ import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.nav
 import kotlinx.html.p
+import kotlinx.html.script
 import kotlinx.html.span
 import kotlinx.html.stream.createHTML
 import kotlinx.html.title
@@ -33,6 +35,7 @@ import rego4k.site.pages.Page
 object Layout {
     const val DEMO = "https://demo.rego4k.dev"
     const val GITHUB = "https://github.com/rego4k/rego4k"
+    const val OPA = "https://www.openpolicyagent.org"
 
     /**
      * The stylesheet of the fonts from Fontshare: Cabinet Grotesk and Satoshi. The ITF Free Font License forbids their
@@ -56,6 +59,7 @@ object Layout {
             link(rel = "stylesheet", href = "/design-system/fonts/fonts.css")
             link(rel = "stylesheet", href = "/design-system/tokens.css")
             link(rel = "stylesheet", href = "/site.css")
+            script { unsafe { +THEME_SCRIPT } }
         }
         body {
             header("wrap site-nav") {
@@ -64,11 +68,18 @@ object Layout {
                     attributes["aria-label"] = "Main"
                     ul {
                         li { a("/#start") { +"Get started" } }
-                        li { a("/docs/") { +"Docs" } }
-                        li { a("/#tour") { +"What it adds" } }
-                        li { a("/#proof") { +"Facts" } }
-                        li { a(DEMO) { +"Demo" } }
-                        li { a(GITHUB) { +"GitHub" } }
+                        li { a("/#tour") { +"Features" } }
+                        li { a("/#proof") { +"Correctness" } }
+                        li { a("/docs/") { unsafe { +BOOK }; +"Docs" } }
+                        li { a(DEMO) { unsafe { +GLOBE }; +"Demo" } }
+                        li {
+                            a(GITHUB, classes = "github") {
+                                attributes["aria-label"] = "GitHub"
+                                attributes["title"] = "GitHub"
+                                unsafe { +GITHUB_MARK }
+                            }
+                        }
+                        li { themeSwitch() }
                     }
                 }
             }
@@ -125,12 +136,30 @@ object Layout {
         }
     }
 
+    /**
+     * The button that changes the theme from light to dark, and back. It is pressed when the page is dark.
+     * [THEME_SCRIPT] keeps `aria-pressed` the same as the theme. The icon is a moon, or a sun when the page is dark.
+     */
+    private fun FlowContent.themeSwitch() {
+        button(classes = "theme-switch") {
+            attributes["type"] = "button"
+            attributes["aria-label"] = "Dark theme"
+            attributes["aria-pressed"] = "false"
+            unsafe { +(MOON + SUN) }
+        }
+    }
+
     private fun BODY.siteFooter() {
         footer("site-footer") {
             div("wrap footer-grid") {
                 div {
                     brand()
                     p("muted") { +"An implementation of Rego in Kotlin for JVM applications, under the Apache 2.0 licence." }
+                    p("muted") {
+                        +"rego4k implements Rego, the policy language of "
+                        a(OPA) { +"Open Policy Agent" }
+                        +", a CNCF graduated project. rego4k is not part of the OPA project."
+                    }
                 }
                 div {
                     h2 { +"Get started" }
@@ -154,6 +183,37 @@ object Layout {
             }
         }
     }
+
+    /**
+     * The script of the theme, in the `head` so that it runs before the first paint. If the reader chose a theme, it is
+     * in `localStorage`, and the script puts it on `<html>` as `data-theme`. Without a choice, `tokens.css` follows
+     * `prefers-color-scheme`. A click on the switch chooses the other theme and stores it.
+     */
+    const val THEME_SCRIPT = """(function () {
+  var root = document.documentElement, key = "rego4k-theme", system = matchMedia("(prefers-color-scheme: dark)");
+  try { var stored = localStorage.getItem(key); if (stored) root.dataset.theme = stored; } catch (e) {}
+  function dark() { return (root.dataset.theme || (system.matches ? "dark" : "light")) === "dark"; }
+  function show() { var button = document.querySelector(".theme-switch"); if (button) button.setAttribute("aria-pressed", String(dark())); }
+  document.addEventListener("DOMContentLoaded", show);
+  system.addEventListener("change", show);
+  new MutationObserver(show).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest(".theme-switch")) return;
+    var theme = dark() ? "light" : "dark";
+    root.dataset.theme = theme;
+    try { localStorage.setItem(key, theme); } catch (e) {}
+  });
+})();"""
+
+    /** The GitHub mark (the Octocat), from GitHub's Octicons (`mark-github`, 16 x 16). It takes the colour of the text. */
+    private const val GITHUB_MARK = """<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>"""
+
+    // The icons of the navigation and of the theme switch are from Lucide (https://lucide.dev, ISC licence): `book`,
+    // `globe`, `moon` and `sun`. They have the stroke of Lucide (2 units in 24), in the colour of the text.
+    private const val BOOK = """<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>"""
+    private const val GLOBE = """<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>"""
+    private const val MOON = """<svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>"""
+    private const val SUN = """<svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>"""
 
     /** The braces mark of `design-system/assets/logo.svg`, with the classes of the design system for its colours. */
     private const val MARK = """<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="brace" d="M10 4 C6 4 6 6.5 6 10 L6 13 C6 15 4.5 16 3 16 C4.5 16 6 17 6 19 L6 22 C6 25.5 6 28 10 28"/><path class="brace" d="M22 4 C26 4 26 6.5 26 10 L26 13 C26 15 27.5 16 29 16 C27.5 16 26 17 26 19 L26 22 C26 25.5 26 28 22 28"/><path class="check" d="M12.4 16.45 L14.92 18.97 L19.6 13.12"/></svg>"""

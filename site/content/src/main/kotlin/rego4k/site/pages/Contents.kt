@@ -37,7 +37,7 @@ object Contents {
      * on a page of the docs comes from a program of `site/examples`.
      */
     val docs = listOf(
-        Section("Start", listOf(Entry("/docs/", "Overview"))),
+        Section("Start", listOf(Entry("/docs/", "Overview"), Entry("/docs/modules/", "Modules"))),
         Section(
             "The engine",
             listOf(
@@ -58,6 +58,9 @@ object Contents {
         ),
         Section("Tools", listOf(Entry("/docs/cli/", "The command line"), Entry("/docs/opa/", "OPA and rego4k"))),
     )
+
+    /** The path of the section of the module [artifactId] in the docs, for example `/docs/modules/#rego4k-core`. */
+    fun module(artifactId: String): String = "/docs/modules/#$artifactId"
 
     /** True if the page at [path] is a page of the docs. */
     fun isDocs(path: String): Boolean = path.startsWith("/docs/")

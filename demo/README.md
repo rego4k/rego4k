@@ -295,7 +295,7 @@ them after a change of the styles.
 The task `screenshots` takes the screenshots of https://rego4k.dev from the demo, on each build of the site, so they
 show the debugger as it is. It starts the demo on a free port, and drives the debugger with Playwright and Chromium
 (`screenshots/Screenshots.kt` in the tests): it opens the bundle `orders` with the order over the limit, starts, sets a
-breakpoint on line 12 of `approval.rego`, and continues to it. It saves `debugger.png` to `build/screenshots`, and the
+breakpoint on line 12 of `approval.rego`, and continues to it. It saves `debugger-light.png` and `debugger-dark.png` (the light and the dark colour scheme) to `build/screenshots`, and the
 site gets the directory from the configuration `screenshots`.
 
 ```sh

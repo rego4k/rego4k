@@ -5,6 +5,7 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.PlaywrightException
+import com.microsoft.playwright.options.ColorScheme
 import com.sun.net.httpserver.HttpServer
 import org.http4k.server.HttpExchangeHandler
 import rego4k.demo.Demo
@@ -17,7 +18,9 @@ import java.net.URLEncoder
  * Takes the screenshots of the website (https://rego4k.dev) from the demo, with Playwright and Chromium. The task
  * `screenshots` runs it with two arguments: the directory of the images, and `true` if the screenshots are required.
  *
- * Each build takes the screenshots again, so they show the debugger as it is. The website copies them from the
+ * Each build takes the screenshots again, so they show the debugger as it is. The program takes each screenshot in the
+ * light and in the dark colour scheme (`debugger-light.png` and `debugger-dark.png`), and the website shows the one of
+ * its theme. The website copies them from the
  * directory. If Chromium is not installed and the screenshots are not required, the program prints why, and takes no
  * screenshot. The workflow `site` installs Chromium (task `installChromium`) and requires them.
  */
@@ -37,9 +40,16 @@ fun main(args: Array<String>) {
             skip(e, required)
             return
         }
-        browser.use { DemoServer().use { demo -> debuggerAtBreakpoint(browser, demo.url, output.resolve("debugger.png")) } }
+        browser.use {
+            DemoServer().use { demo ->
+                for ((name, scheme) in SCHEMES) debuggerAtBreakpoint(browser, demo.url, scheme, output.resolve("debugger-$name.png"))
+            }
+        }
     }
 }
+
+/** The colour schemes of the screenshots, by the name that ends the file name of each screenshot. */
+private val SCHEMES = mapOf("light" to ColorScheme.LIGHT, "dark" to ColorScheme.DARK)
 
 /** Throws the [error] of Playwright if the screenshots are [required]. If not, prints why the program takes no screenshot. */
 private fun skip(error: RuntimeException, required: Boolean) {
@@ -63,12 +73,12 @@ private class DemoServer : AutoCloseable {
 
 /**
  * Steps through the decision of the bundle `orders` in the debugger of the demo, with the order over the limit, to a
- * breakpoint on line 12 of `approval.rego`, and saves the page to [file]. The Input panel then marks the part of the
- * input that the line reads.
+ * breakpoint on line 12 of `approval.rego`, and saves the page in the colour [scheme] to [file]. The Input panel then
+ * marks the part of the input that the line reads.
  */
-private fun debuggerAtBreakpoint(browser: Browser, demo: String, file: File) {
+private fun debuggerAtBreakpoint(browser: Browser, demo: String, scheme: ColorScheme, file: File) {
     val input = DemoFiles.file("bundles/orders/examples/over-the-limit.json").readText()
-    val page = browser.newPage(Browser.NewPageOptions().setViewportSize(1400, 900))
+    val page = browser.newPage(Browser.NewPageOptions().setViewportSize(1400, 900).setColorScheme(scheme))
     page.navigate("$demo/debugger/?bundle=orders&query=${encode("data.orders.approval.decision")}&input=${encode(input)}")
     page.waitForFunction("() => document.getElementById('status') !== null")
     page.keyboard().press("Control+Enter")
@@ -81,6 +91,7 @@ private fun debuggerAtBreakpoint(browser: Browser, demo: String, file: File) {
     page.keyboard().press("F8")
     page.waitForFunction("(paused) => document.getElementById('status').textContent !== paused", paused)
     page.screenshot(Page.ScreenshotOptions().setPath(file.toPath()))
+    page.close()
 }
 
 private fun encode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8)

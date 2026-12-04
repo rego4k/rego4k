@@ -64,6 +64,51 @@ class BrowserTest {
     }
 
     /**
+     * A screenshot has an image for each theme, and the page shows only the image of its theme. A click on the theme
+     * switch changes the image at once, with no reload.
+     */
+    @Test
+    fun `a screenshot shows the image of the theme`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.resize(1440, HEIGHT)
+        val visible = "[...document.querySelectorAll('.screenshot img')].filter((img) => img.offsetWidth > 0).map((img) => img.className).join(' ')"
+        for (page in listOf("/", "/guides/debugger/", "/docs/debugger/")) {
+            browser.load("http://localhost:${server.address.port}$page")
+            for (scheme in SCHEMES) {
+                browser.eval("document.documentElement.dataset.theme = '$scheme'")
+                assertEquals(scheme, browser.text(visible), "$page, $scheme")
+            }
+            browser.eval("document.querySelector('.theme-switch').click()")
+            assertEquals("light", browser.text(visible), "$page, after a click on the switch")
+        }
+    }
+
+    /**
+     * The theme switch in the navigation: a click changes the theme of the page and the state of the button, and the
+     * next page that the reader opens has the same theme. A second click goes back.
+     */
+    @Test
+    fun `the theme switch changes the theme, and the next page keeps it`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.resize(390, HEIGHT)
+        browser.load("http://localhost:${server.address.port}/")
+        val first = browser.text("getComputedStyle(document.body).backgroundColor")
+        val wasDark = browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')") == "true"
+        browser.eval("document.querySelector('.theme-switch').click()")
+        val theme = if (wasDark) "light" else "dark"
+        assertEquals(theme, browser.text("document.documentElement.dataset.theme"))
+        assertEquals((!wasDark).toString(), browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')"))
+        assertTrue(browser.text("getComputedStyle(document.body).backgroundColor") != first)
+
+        browser.load("http://localhost:${server.address.port}/docs/")
+        assertEquals(theme, browser.text("document.documentElement.dataset.theme"))
+        assertEquals((!wasDark).toString(), browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')"))
+        browser.eval("document.querySelector('.theme-switch').click()")
+        assertEquals(wasDark.toString(), browser.text("document.querySelector('.theme-switch').getAttribute('aria-pressed')"))
+        assertEquals(first, browser.text("getComputedStyle(document.body).backgroundColor"))
+    }
+
+    /**
      * The messages of the console. A message about Fontshare does not count: the tests can run where a firewall blocks
      * Fontshare, and the page then shows the fallback fonts of the tokens.
      */

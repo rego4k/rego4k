@@ -30,7 +30,7 @@ repository holds no generated HTML.
 
 The generator copies `tokens.css`, `assets/` and `fonts/` of the design system, `site.css` (next to `Layout.kt`) and the
 screenshots of the demo into the site, in `images/`. The task `screenshots` of the [demo](../../demo/README.md) takes them
-with Playwright and Chromium on each build: `debugger.png` is the debugger at a breakpoint. The task `site` gets them
+with Playwright and Chromium on each build: `debugger-light.png` and `debugger-dark.png` are the debugger at a breakpoint, in the light and the dark colour scheme. A page shows the image of its theme. The task `site` gets them
 from the configuration `screenshots` of the demo. Without Chromium, the demo takes no screenshot, and the site has no
 image there. The tests write the site with a grey placeholder for each screenshot (`PlaceholderScreenshots`).
 

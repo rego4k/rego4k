@@ -4,7 +4,7 @@ A debugger for Rego policies, in the browser. You write or open a policy, give i
 evaluation as you step through Kotlin in an IDE. At each step you see the line in the source, the bindings of the
 vars, the part of the input that the step reads, and the output document as the rules make it.
 
-![The debugger of the demo at a breakpoint on line 12 of `approval.rego`. The Input panel marks the part of the input that the line reads.](https://rego4k.dev/images/debugger.png)
+![The debugger of the demo at a breakpoint on line 12 of `approval.rego`. The Input panel marks the part of the input that the line reads.](https://rego4k.dev/images/debugger-light.png)
 
 The task `screenshots` of the [demo](../../../demo/README.md) takes this screenshot with Playwright on each build of the site.
 

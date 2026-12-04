@@ -39,6 +39,21 @@
   .site-nav ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: 0; padding: 0; }
   .site-nav a:not(.brand) { color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); font-size: var(--text-sm); }
   .site-nav a:not(.brand):hover { color: var(--color-accent); }
+  .site-nav li { display: flex; align-items: center; }
+  /* An icon of the navigation (Lucide), before the text of its link, in the colour of the text. */
+  .site-nav a:not(.brand) { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .site-nav a .icon { width: var(--space-4); height: var(--space-4); flex: none; fill: none; stroke: currentColor; stroke-width: var(--line-strong); stroke-linecap: round; stroke-linejoin: round; }
+  /* The GitHub mark: a filled icon with no text, as large as a line of the navigation. */
+  .site-nav a.github .icon { width: var(--text-lg); height: var(--text-lg); fill: currentColor; stroke: none; }
+
+  /* The theme switch of the navigation: a moon in the light theme, a sun in the dark theme. It is pressed when the page is dark. */
+  .theme-switch { display: inline-flex; align-items: center; justify-content: center; width: var(--space-8); height: var(--space-8); padding: 0; border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+  .theme-switch:hover { color: var(--color-accent); border-color: var(--color-accent); }
+  .theme-switch .icon { width: var(--space-4); height: var(--space-4); fill: none; stroke: currentColor; stroke-width: var(--line-strong); stroke-linecap: round; stroke-linejoin: round; }
+  .theme-switch[aria-pressed="true"] .moon, .theme-switch[aria-pressed="false"] .sun { display: none; }
+
+  /* Code in a line of text: a green tint and a hairline border, so that it stands out from the page and from a surface. */
+  p code, li code, h3 code { background: var(--color-code-inline); border: var(--line) solid var(--color-code-inline-border); border-radius: var(--radius-xs); padding: 0 var(--space-1); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
   /* Hero */
   .hero { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: center; padding-block: var(--space-8) var(--space-12); }
@@ -59,7 +74,7 @@
   /* Proof: measured facts on a ruled strip */
   .facts { list-style: none; margin: 0; padding: var(--space-8); display: grid; gap: var(--space-8); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fact-min)), 1fr)); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); }
   .facts li { border-top: var(--line-strong) solid var(--color-accent); padding-top: var(--space-4); }
-  .facts strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
+  .facts li > strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
   .facts p { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
   .facts-note { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--color-muted); }
 
@@ -67,7 +82,9 @@
   .btn { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-radius: var(--radius-pill); border: var(--line-strong) solid transparent; font: var(--weight-bold) var(--text-base)/var(--leading-tight) var(--font-body); cursor: pointer; text-decoration: none; }
   .btn-primary { background: var(--color-accent); color: var(--color-accent-text); }
   .btn-secondary { background: transparent; color: var(--color-text); border-color: var(--color-text); }
-  .btn-ghost { background: transparent; color: var(--color-accent); padding-inline: 0; }
+  /* A call to action in text: a link with an arrow before it. The arrow says that the link starts a task. */
+  .cta-link { display: inline-flex; gap: var(--space-2); align-items: baseline; color: var(--color-accent); font-weight: var(--weight-bold); text-decoration: none; }
+  .cta-link:hover { text-decoration: underline; }
   .btn-primary:hover { box-shadow: var(--shadow-card); }
   .btn-secondary:hover { background: var(--color-accent-soft); }
 
@@ -104,7 +121,10 @@
   .card { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-8); box-shadow: var(--shadow-card); }
   .card h3 { font-size: var(--text-xl); }
   .card p { color: var(--color-muted); }
-  .tag { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+  /* A chip: the name of a module, as a link to its section of the docs. The code inside a chip has no box of its own. */
+  .chip { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); border: var(--line) solid var(--color-code-inline-border); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); text-decoration: none; white-space: nowrap; }
+  .chip:hover { border-color: var(--color-accent); }
+  .chip code { font: inherit; background: none; border: 0; padding: 0; color: inherit; }
 
   .note { border-left: var(--focus-ring) solid var(--color-highlight); padding: var(--space-2) var(--space-4); background: var(--color-surface); border-radius: var(--radius-sm); max-width: var(--measure); }
 
@@ -137,10 +157,13 @@
   </a>
   <nav aria-label="Main">
     <ul>
-      <li><a href="#">Guides</a></li>
-      <li><a href="#">Modules</a></li>
-      <li><a href="#">Debugger demo</a></li>
-      <li><a href="#">GitHub</a></li>
+      <li><a href="#">Get started</a></li>
+      <li><a href="#">Features</a></li>
+      <li><a href="#">Correctness</a></li>
+      <li><a href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg> Docs</a></li>
+      <li><a href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> Demo</a></li>
+      <li><a class="github" href="#" aria-label="GitHub" title="GitHub"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a></li>
+      <li><button type="button" class="theme-switch" aria-label="Dark theme" aria-pressed="false"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></li>
     </ul>
   </nav>
 </header>
@@ -212,7 +235,7 @@
     <div class="row">
       <a class="btn btn-primary" href="#">Use rego4k in your application</a>
       <a class="btn btn-secondary" href="#">Build a custom decision server</a>
-      <a class="btn btn-ghost" href="#">Read the debugger guide →</a>
+      <a class="cta-link" href="#"><span aria-hidden="true">→</span>Read the debugger guide</a>
     </div>
 
     <h2>Navigation</h2>
@@ -230,9 +253,9 @@
 
     <h2>Cards</h2>
     <div class="cards">
-      <article class="card"><span class="tag">rego4k-server-debugger</span><h3>Step through a policy</h3><p>The debugger shows the part of the input that each step reads, and the output document as the rules make it.</p></article>
-      <article class="card"><span class="tag">rego4k-signing-signer</span><h3>Sign each decision</h3><p>The output of a query becomes an in-toto statement with the hashes of the policy, the input and the data. Cosign can verify it.</p></article>
-      <article class="card"><span class="tag">rego4k-builtins-http4k-send</span><h3>Test <code>http.send</code> in memory</h3><p>In a test, the handler is a function. The test needs no server, no free port and no network.</p></article>
+      <article class="card"><a class="chip" href="#">rego4k-server-debugger</a><h3>Step through a policy</h3><p>The debugger shows the part of the input that each step reads, and the output document as the rules make it.</p></article>
+      <article class="card"><a class="chip" href="#">rego4k-signing-signer</a><h3>Sign each decision</h3><p>The output of a query becomes an in-toto statement with the hashes of the policy, the input and the data. Cosign can verify it.</p></article>
+      <article class="card"><a class="chip" href="#">rego4k-builtins-http4k-send</a><h3>Test <code>http.send</code> in memory</h3><p>In a test, the handler is a function. The test needs no server, no free port and no network.</p></article>
     </div>
 
     <h2>Highlight and note</h2>
@@ -315,12 +338,17 @@
     );
   };
 
-  document.querySelectorAll('[data-theme-set]').forEach(button => button.addEventListener('click', () => {
-    const theme = button.dataset.themeSet;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const dark = () => (document.documentElement.dataset.theme || (system.matches ? 'dark' : 'light')) === 'dark';
+  const setTheme = theme => {
     theme ? document.documentElement.setAttribute('data-theme', theme) : document.documentElement.removeAttribute('data-theme');
-    document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === theme)));
+    document.querySelector('.theme-switch').setAttribute('aria-pressed', String(dark()));
     render();
-  }));
+  };
+  document.querySelectorAll('[data-theme-set]').forEach(button => button.addEventListener('click', () => setTheme(button.dataset.themeSet)));
+  document.querySelector('.theme-switch').addEventListener('click', () => setTheme(dark() ? 'light' : 'dark'));
+  document.querySelector('.theme-switch').setAttribute('aria-pressed', String(dark()));
 
   document.fonts.ready.then(render);
   render();
