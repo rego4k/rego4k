@@ -8,6 +8,7 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
 import rego4k.builtins.Builtins
 import rego4k.builtins.contexts.BuiltinContext
+import rego4k.compiler.Compiler
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.partial.bindings.Bindings
@@ -30,7 +31,9 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * The partial evaluation of a [query] against a [policy], as OPA's `PartialRun` does it (see "Partial evaluation
  * (design)" in `HANDOFF.md`). [unknowns] are the refs of the unknown documents, for example `input.document`. The
- * builtins get the [builtinContext]. If [strict] is true, an error of a builtin stops the evaluation.
+ * builtins get the [builtinContext]. If [strict] is true, an error of a builtin stops the evaluation. The [compiler]
+ * examines the types of each residual query and of each body of a support rule, as OPA does. The evaluator drops a body
+ * with a type error, because it is never true.
  *
  * The evaluator does not inline the rules at the refs of [disableInlining]. [shallowInlining] and
  * [nondeterministicBuiltins] are the options of [PartialOptions].
@@ -40,6 +43,7 @@ class PartialEvaluator(
     private val builtins: Builtins,
     private val builtinContext: BuiltinContext,
     private val strict: Boolean,
+    private val compiler: Compiler,
 ) {
     fun partial(
         query: CompiledQuery,
@@ -64,7 +68,7 @@ class PartialEvaluator(
         val arity = { name: String -> policy.functionArity(name) ?: builtins[name]?.arity ?: (if (name == TEMPLATE_STRING_NAME) 1 else null) }
         val body = OpaForm(OpaRewrites(module = true, nested = true), names.renames(listOf(query.body)), arity).body(query.body)
         val bindings = Bindings(0)
-        val shared = Shared(OpaNode.of(policy, arity), data, builtins, arity, builtinContext, strict, SaveSet(unknowns, bindings), inlining)
+        val shared = Shared(OpaNode.of(policy, arity), data, builtins, arity, builtinContext, strict, SaveSet(unknowns, bindings), inlining) { compiler.passesTypeCheck(it, policy) }
         val root = Eval(shared, body, shared.queryId(), bindings, input?.let(::Scalar), null, null)
         val livevars = LinkedHashSet<Var>()
         unknowns.forEach { (it.head as? Var)?.let(livevars::add) }
@@ -76,7 +80,7 @@ class PartialEvaluator(
             val bound = ArrayList<Expr>()
             e.bindings.forEach(e.bindings) { v, t -> bound += Expr(TermExpr(eq(v, t))) }
             val residual = saved + bound.sortedWith(::compareExprs)
-            queries += if (inlining.shallow) residual else propagator.apply(residual)
+            if (shared.passesTypeCheck(residual)) queries += if (inlining.shallow) residual else propagator.apply(residual)
         }
         val support = shared.support.list.onEach { module -> module.rules.sortWith(::compareRules) }
         return PartialResult(queries, support)

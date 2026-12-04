@@ -1,7 +1,6 @@
 package rego4k.compiler.stages
 
 import rego4k.ast.Body
-import rego4k.ast.terms.Scalar
 import rego4k.ast.traversals.collectVars
 import rego4k.compiler.QueryCaptures
 import rego4k.compiler.RegoCompiler
@@ -9,7 +8,6 @@ import rego4k.compiler.alwaysDefined
 import rego4k.compiler.checks.FunctionCalls
 import rego4k.compiler.checks.LocalVars
 import rego4k.compiler.checks.RuleGraph
-import rego4k.compiler.checks.RulePath
 import rego4k.compiler.checks.WithTargets
 import rego4k.compiler.checks.safevars.DynamicTerms
 import rego4k.compiler.checks.safevars.Expansion
@@ -20,11 +18,9 @@ import rego4k.compiler.checks.safevars.UnsafeVars
 import rego4k.compiler.checks.throwAll
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
-import rego4k.compiler.compiled.RuleNode
 import rego4k.compiler.resolution.Resolver
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.resolution.resolveQuery
-import rego4k.values.Str
 
 /**
  * One compile of the query [body] against the [policy] by the [compiler]. If [capture] is true, the compile captures
@@ -104,14 +100,6 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
     private fun checkTypes(ordered: Body) {
         val dynamics = DynamicTerms(names)
         val typedQuery = dynamics.body(ordered)
-        val graph = RuleGraph(rulePaths(policy.root, emptyList()))
-        throwAll(compiler.typeChecker.checkQuery(typedQuery, policy.ruleTypes, graph, expansion.subjects + dynamics.subjects))
+        throwAll(compiler.typeChecker.checkQuery(typedQuery, policy.ruleTypes, RuleGraph.of(policy.root), expansion.subjects + dynamics.subjects))
     }
-
-    /** The rules of the tree at [node], with their paths in the data document. [path] is the path of [node]. */
-    private fun rulePaths(node: RuleNode, path: List<String>): List<RulePath> =
-        node.rules.flatMap { r ->
-            val scalars = r.suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
-            r.elseChain.ifEmpty { listOf(r.rule) }.map { RulePath(path.map(::Str) + scalars, it) }
-        } + node.children.flatMap { (name, child) -> rulePaths(child, path + name) }
 }

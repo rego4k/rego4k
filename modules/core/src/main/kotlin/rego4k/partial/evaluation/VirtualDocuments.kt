@@ -160,19 +160,21 @@ private class EvalVirtualPartial(
                 defined = true
                 val current = e.s.saveStack.popQuery()
                 var body = SaveStack.plug(current, e.caller.bindings)
-                val value = rule.value?.let { child.bindings.plugNamespaced(it, e.caller.bindings) }
-                val full = e.namespaceRef(rule.ref).mapIndexed { i, t -> if (i == 0) t else child.bindings.plugNamespaced(t, e.caller.bindings) }
-                val (pkg, ruleRef) = Support.split(full)
-                val key = when {
-                    rule.kind == RuleKind.MULTI && rule.key != null -> child.bindings.plugNamespaced(rule.key, e.caller.bindings)
-                    rule.kind == RuleKind.SINGLE && ruleRef.size == 2 -> ruleRef.last()
-                    else -> null
+                if (e.s.passesTypeCheck(body)) {
+                    val value = rule.value?.let { child.bindings.plugNamespaced(it, e.caller.bindings) }
+                    val full = e.namespaceRef(rule.ref).mapIndexed { i, t -> if (i == 0) t else child.bindings.plugNamespaced(t, e.caller.bindings) }
+                    val (pkg, ruleRef) = Support.split(full)
+                    val key = when {
+                        rule.kind == RuleKind.MULTI && rule.key != null -> child.bindings.plugNamespaced(rule.key, e.caller.bindings)
+                        rule.kind == RuleKind.SINGLE && ruleRef.size == 2 -> ruleRef.last()
+                        else -> null
+                    }
+                    val name = if (ruleRef.size == 1 || (ruleRef.size == 2 && rule.kind == RuleKind.SINGLE)) (ruleRef[0] as Var).name else null
+                    if (!e.s.inlining.shallow) {
+                        body = CopyPropagator(headVars(ruleRef, null, key, value), e.s.arity, ensureNonEmptyBody = true).apply(body)
+                    }
+                    e.s.support.insertByPkg(pkg, SupportRule(name, ruleRef, null, key, value, body, rule.isDefault))
                 }
-                val name = if (ruleRef.size == 1 || (ruleRef.size == 2 && rule.kind == RuleKind.SINGLE)) (ruleRef[0] as Var).name else null
-                if (!e.s.inlining.shallow) {
-                    body = CopyPropagator(headVars(ruleRef, null, key, value), e.s.arity, ensureNonEmptyBody = true).apply(body)
-                }
-                e.s.support.insertByPkg(pkg, SupportRule(name, ruleRef, null, key, value, body, rule.isDefault))
                 e.s.saveStack.pushQuery(current)
             }
         } finally {
@@ -287,12 +289,14 @@ private class EvalVirtualComplete(
                 defined = true
                 val current = e.s.saveStack.popQuery()
                 var body = SaveStack.plug(current, e.caller.bindings)
-                val value = child.bindings.plugNamespaced(rule.value!!, e.caller.bindings)
-                if (!e.s.inlining.shallow) {
-                    body = CopyPropagator(headVars(ruleRef, null, null, value), e.s.arity, ensureNonEmptyBody = true).apply(body)
+                if (e.s.passesTypeCheck(body)) {
+                    val value = child.bindings.plugNamespaced(rule.value!!, e.caller.bindings)
+                    if (!e.s.inlining.shallow) {
+                        body = CopyPropagator(headVars(ruleRef, null, null, value), e.s.arity, ensureNonEmptyBody = true).apply(body)
+                    }
+                    val name = if (ruleRef.size == 1) (ruleRef[0] as Var).name else null
+                    e.s.support.insertByPkg(pkg, SupportRule(name, ruleRef, null, null, value, body, rule.isDefault))
                 }
-                val name = if (ruleRef.size == 1) (ruleRef[0] as Var).name else null
-                e.s.support.insertByPkg(pkg, SupportRule(name, ruleRef, null, null, value, body, rule.isDefault))
                 e.s.saveStack.pushQuery(current)
             }
         } finally {

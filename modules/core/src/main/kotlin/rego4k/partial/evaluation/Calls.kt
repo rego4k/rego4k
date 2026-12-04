@@ -205,11 +205,13 @@ private class EvalFunc(private val e: Eval, private val terms: List<Term>, priva
             child.run {
                 val current = e.s.saveStack.popQuery()
                 val body = SaveStack.plug(current, e.caller.bindings)
-                val ruleRef = listOf<Term>(Var(((rule.ref[rule.pkg.size] as Scalar).value as Str).value)) + rule.ref.drop(rule.pkg.size + 1)
-                val name = if (ruleRef.size == 1) (ruleRef[0] as Var).name else null
-                val value = child.bindings.plugNamespaced(rule.value!!, e.caller.bindings)
-                val headArgs = rule.args.map { child.bindings.plugNamespaced(it, e.caller.bindings) }
-                e.s.support.insert(path, SupportRule(name, ruleRef, headArgs, null, value, body, rule.isDefault))
+                if (e.s.passesTypeCheck(body)) {
+                    val ruleRef = listOf<Term>(Var(((rule.ref[rule.pkg.size] as Scalar).value as Str).value)) + rule.ref.drop(rule.pkg.size + 1)
+                    val name = if (ruleRef.size == 1) (ruleRef[0] as Var).name else null
+                    val value = child.bindings.plugNamespaced(rule.value!!, e.caller.bindings)
+                    val headArgs = rule.args.map { child.bindings.plugNamespaced(it, e.caller.bindings) }
+                    e.s.support.insert(path, SupportRule(name, ruleRef, headArgs, null, value, body, rule.isDefault))
+                }
                 e.s.saveStack.pushQuery(current)
             }
         } finally {

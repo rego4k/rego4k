@@ -56,7 +56,7 @@ shallow:stringinterpolation/test-string_interpolation_queries.yaml#3 a template 
 shallow:stringinterpolation/test-string_interpolation_queries.yaml#4 a template string with --shallow-inlining: rego4k's compiler keeps one more var, and with no copy propagation the residual binds it
 shallow:stringinterpolation/test-string_interpolation_queries.yaml#5 a template string with --shallow-inlining: rego4k's compiler keeps one more var, and with no copy propagation the residual binds it
 shallow:stringinterpolation/test-string_interpolation_queries.yaml#6 a template string with --shallow-inlining: rego4k's compiler keeps one more var, and with no copy propagation the residual binds it
-shallow:time/test-time-0947.yaml#0 OPA type-checks the residual queries, and rego4k does not
+shallow:time/test-time-0947.yaml#0 not analysed yet: OPA gives a type error, and rego4k gives a residual query with time.now_ns(time.now_ns())
 shallow:withkeyword/test-with-builtin-mock.yaml#27 a with value that replaces a function needs an evaluation
 shallow:withkeyword/test-with-builtin-mock.yaml#28 a with value that replaces a function needs an evaluation
 shallow:withkeyword/test-with-function-mock.yaml#8 a with value that replaces a function needs an evaluation
@@ -68,7 +68,7 @@ stringinterpolation/test-string_interpolation_multi-line.yaml#19 a template stri
 stringinterpolation/test-string_interpolation_multi-line.yaml#21 a template string in a saved closure: rego4k keeps an extra expression of its compiler
 stringinterpolation/test-string_interpolation_multi-line.yaml#22 a template string in a saved closure: rego4k keeps an extra expression of its compiler
 stringinterpolation/test-string_interpolation_queries.yaml#6 a template string in a saved closure: rego4k keeps an extra expression of its compiler
-time/test-time-0947.yaml#0 OPA type-checks the residual queries, and rego4k does not
+time/test-time-0947.yaml#0 not analysed yet: OPA gives a type error, and rego4k gives a residual query with time.now_ns(time.now_ns())
 withkeyword/test-with-builtin-mock.yaml#27 a with value that replaces a function needs an evaluation
 withkeyword/test-with-builtin-mock.yaml#28 a with value that replaces a function needs an evaluation
 withkeyword/test-with-function-mock.yaml#8 a with value that replaces a function needs an evaluation

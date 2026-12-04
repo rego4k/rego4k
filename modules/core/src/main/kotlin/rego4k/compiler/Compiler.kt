@@ -2,6 +2,7 @@ package rego4k.compiler
 
 import rego4k.ast.Body
 import rego4k.ast.Module
+import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.stages.PolicyCompile
 import rego4k.compiler.stages.QueryCompile
@@ -47,6 +48,12 @@ interface Compiler {
      */
     fun compilePartialQuery(body: Body, policy: CompiledPolicy): CompiledQuery
 
+    /**
+     * True if [body] has no type errors against the types of the rules of [policy], as OPA's `PassesTypeCheck`. The
+     * partial evaluator drops a residual query or a support rule whose body fails, because that body is never true.
+     */
+    fun passesTypeCheck(body: Body, policy: CompiledPolicy): Boolean
+
     companion object {
         /**
          * The compiler of rego4k, with the type checker of OPA. [builtins] are the types of the builtins, by name.
@@ -91,6 +98,9 @@ class RegoCompiler @Rego4kVolatile constructor(
     override fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, capture = true).compile()
 
     override fun compilePartialQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, capture = false).compile()
+
+    override fun passesTypeCheck(body: Body, policy: CompiledPolicy): Boolean =
+        typeChecker.checkQuery(body, policy.ruleTypes, RuleGraph.of(policy.root), emptyMap()).isEmpty()
 
     override fun equals(other: Any?) =
         this === other || other is RegoCompiler && signatures == other.signatures && generative == other.generative && typeChecker == other.typeChecker

@@ -41,7 +41,8 @@ typealias EvalIter = (Eval) -> Unit
 
 /**
  * The state that the queries of one partial evaluation share: the rule [tree], the base [data], the builtins and the
- * [arity] of each function and builtin, * unknowns ([saveSet]), the saved expressions ([saveStack]), the [support] rules and the [inlining] control.
+ * [arity] of each function and builtin, the unknowns ([saveSet]), the saved expressions ([saveStack]), the [support] rules
+ * and the [inlining] control. [passesTypeCheck] is false for a residual body with a type error (OPA's `PassesTypeCheck`).
  */
 class Shared(
     val tree: OpaNode,
@@ -52,6 +53,7 @@ class Shared(
     val strict: Boolean,
     val saveSet: SaveSet,
     val inlining: InliningControl,
+    val passesTypeCheck: (Body) -> Boolean,
 ) {
     val saveStack = SaveStack()
     val support = Support()

@@ -148,7 +148,7 @@ interface Rego {
         ): PartialResult {
             val compiledQuery = rego.compiler.compilePartialQuery(rego.parser.parseQuery(query), compiled)
             val context = BuiltinContext(rego.builtins, rego.clock.instant(), rego.localZone, rego.runtime, ImpureCalls.LIVE, PrintHook.NONE, BudgetMeter(rego.budget))
-            return PartialEvaluator(compiled, rego.builtins, context, strict = false).partial(
+            return PartialEvaluator(compiled, rego.builtins, context, strict = false, rego.compiler).partial(
                 compiledQuery, input, data, unknowns.map(::ref), options.disableInlining.map(::ref), options.shallowInlining, options.nondeterministicBuiltins,
             )
         }

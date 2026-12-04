@@ -5,6 +5,7 @@ import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.traversals.terms
+import rego4k.compiler.compiled.RuleNode
 import rego4k.optins.Rego4kVolatile
 import rego4k.values.Str
 import rego4k.values.Value
@@ -136,5 +137,17 @@ class RuleGraph(val rules: List<RulePath>) {
             below += node.children.values
         }
         return out
+    }
+
+    companion object {
+        /** The graph of the rules of the tree at [root], with their paths in the data document. */
+        fun of(root: RuleNode): RuleGraph = RuleGraph(rulePaths(root, emptyList()))
+
+        /** The rules of the tree at [node], with their paths in the data document. [path] is the path of [node]. */
+        private fun rulePaths(node: RuleNode, path: List<String>): List<RulePath> =
+            node.rules.flatMap { r ->
+                val scalars = r.suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
+                r.elseChain.ifEmpty { listOf(r.rule) }.map { RulePath(path.map(::Str) + scalars, it) }
+            } + node.children.flatMap { (name, child) -> rulePaths(child, path + name) }
     }
 }

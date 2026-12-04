@@ -52,7 +52,7 @@ private fun Eval.evalNotPartial(iter: EvalIter) {
     try {
         child.run {
             val plugged = SaveStack.plug(s.saveStack.peek(), caller.bindings)
-            saved += cp?.apply(plugged) ?: plugged
+            if (s.passesTypeCheck(plugged)) saved += cp?.apply(plugged) ?: plugged
         }
     } finally {
         s.saveStack.popQuery()
@@ -272,7 +272,7 @@ fun Eval.evalNotBlock(body: Body, iter: Iter) {
     val saved = ArrayList<Body>()
     s.saveStack.pushQuery(emptyList())
     try {
-        closure(body).run { saved += SaveStack.plug(s.saveStack.peek(), caller.bindings) }
+        closure(body).run { SaveStack.plug(s.saveStack.peek(), caller.bindings).let { if (s.passesTypeCheck(it)) saved += it } }
     } finally {
         s.saveStack.popQuery()
     }
