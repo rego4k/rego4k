@@ -157,7 +157,11 @@ class BrowserTest {
             eval("const probe = document.createElement('div'); probe.hidden = true; probe.setAttribute('data-init', \"el.dataset.started = 'true'\"); probe.id = 'datastar-probe'; document.body.append(probe)")
             waitUntil("document.getElementById('datastar-probe').dataset.started === 'true'")
             // Rocket removes `data-ignore` from the control of the theme when Datastar has applied its buttons.
-            waitUntil("(e => e.hasAttribute('data-rocket-host') && !e.hasAttribute('data-ignore'))(document.getElementById('theme-choice'))")
+            try {
+                waitUntil("(e => e.hasAttribute('data-rocket-host') && !e.hasAttribute('data-ignore'))(document.getElementById('theme-choice'))")
+            } catch (e: IllegalStateException) {
+                throw IllegalStateException("the control of the theme did not start on $path: " + text("document.getElementById('theme-choice').outerHTML"), e)
+            }
         }
 
         /** Clicks the element with the [id], and waits until the JavaScript [condition] is true. */

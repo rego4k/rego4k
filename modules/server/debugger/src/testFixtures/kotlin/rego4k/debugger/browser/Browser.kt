@@ -77,7 +77,7 @@ class Browser(storage: File) {
             view.engine.load(url)
         }
         check(loaded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "the page $url did not load" }
-        check(state == Worker.State.SUCCEEDED) { "the load of $url failed" }
+        check(state == Worker.State.SUCCEEDED) { "the load of $url failed: ${onPage { view.engine.loadWorker.exception }}" }
         waitUntil("document.readyState === 'complete'")
         // The errors of the scripts of the page, for [errors].
         eval("window.testErrors = []; window.addEventListener('error', (e) => testErrors.push(e.message))")
