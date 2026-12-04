@@ -4,9 +4,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import rego4k.site.examples.Example
+import rego4k.site.layouts.Layout
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
+import javax.imageio.ImageIO
 
 /**
  * The site as the task `site` writes it: each page has one `h1`, each link in the site and each link to a file of the
@@ -67,6 +69,14 @@ class SiteTest {
      * the owner decided that Cabinet Grotesk and Satoshi load from Fontshare, because their licence forbids their
      * distribution through a public repository. A link that the reader follows (`<a href>`) can go to any host.
      */
+    @Test
+    fun `each page names the social preview, and the site serves it at 1280 x 640 px`() {
+        val tag = """<meta content="${Layout.SOCIAL_PREVIEW}" property="og:image">"""
+        assertEquals(emptyList<String>(), site.html.filterValues { tag !in it }.keys.toList())
+        val image = ImageIO.read(output.resolve(URI(Layout.SOCIAL_PREVIEW).path.removePrefix("/")))
+        assertEquals(1280 to 640, image.width to image.height)
+    }
+
     @Test
     fun `a page loads nothing from another host except the fonts of Fontshare`() {
         val fontshare = setOf("api.fontshare.com", "cdn.fontshare.com")

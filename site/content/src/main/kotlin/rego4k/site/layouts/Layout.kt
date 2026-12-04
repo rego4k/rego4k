@@ -5,6 +5,7 @@ import kotlinx.html.BODY
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.html.FlowContent
+import kotlinx.html.HEAD
 import kotlinx.html.a
 import kotlinx.html.article
 import kotlinx.html.body
@@ -66,6 +67,24 @@ object Layout {
         digest.digest().take(5).joinToString("") { "%02x".format(it) }
     }
 
+    /**
+     * The tags of Open Graph and of X (Twitter) that a link preview reads: the [title], the [description] and the image
+     * [SOCIAL_PREVIEW]. A preview needs the absolute URL of the image.
+     */
+    private fun HEAD.socialPreview(title: String, description: String) {
+        for ((property, content) in listOf("og:title" to title, "og:description" to description, "og:type" to "website", "og:image" to SOCIAL_PREVIEW, "og:image:width" to "1280", "og:image:height" to "640")) {
+            meta(content = content) { attributes["property"] = property }
+        }
+        meta(name = "twitter:card", content = "summary_large_image")
+        meta(name = "twitter:image", content = SOCIAL_PREVIEW)
+    }
+
+    /**
+     * The image of a link preview: the headline of the home page on the paper of the design system, 1280 x 640 px. The
+     * site serves it from `design-system/assets`. GitHub has a copy as the social preview of the repository.
+     */
+    const val SOCIAL_PREVIEW = "https://rego4k.dev/design-system/assets/social-preview.png"
+
     /** The page with the [title] and the [description] in its `head`, and the [content] between the navigation and the footer. */
     @OptIn(Rego4kVolatile::class)
     fun document(title: String, description: String, content: BODY.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
@@ -76,6 +95,7 @@ object Layout {
             firstPaint()
             title(title)
             meta(name = "description", content = description)
+            socialPreview(title, description)
             link(rel = "icon", href = "/design-system/assets/favicon.svg", type = "image/svg+xml")
             link(rel = "preconnect", href = "https://api.fontshare.com")
             link(rel = "preconnect", href = "https://cdn.fontshare.com") { attributes["crossorigin"] = "" }
