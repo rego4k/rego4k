@@ -53,7 +53,7 @@ import rego4k.optins.Rego4kVolatile
         val parts = (v as? Var)?.takeIf { !env.isBound(it.name) }?.let { cyclicParts(it.name, t) } ?: continue
         return evalList(parts, ctx, env) { k() }
     }
-    throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a} with ${b}")
+    throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a.text()} with ${b.text()}: no side can be evaluated")
 }
 
 /**
