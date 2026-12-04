@@ -1,14 +1,25 @@
 # The release to Maven Central. Start it by hand: Actions > release > Run workflow, and choose the part of the version
 # to increment (`patch`, `minor` or `major`). The job finds the highest tag `v<major>.<minor>.<patch>` and increments
 # it. Without a tag, the job increments `0.0.0`, so a first release of `patch` is `0.0.1`. The job runs the checks, then
-# builds and signs each module and the BOM with the new version, and uploads them to the Central Portal as one
-# deployment. If the upload succeeds, the job pushes the tag `v<version>`. The Portal validates the deployment, but does
-# not publish it. Examine the deployment at https://central.sonatype.com/publishing/deployments, and then click
-# "Publish". See "Publishing" in site/content/pages/project.md.
+# builds and signs each module and the BOM with the new version. It attests their build provenance, and uploads them to
+# the Central Portal as one deployment. If the upload succeeds, the job pushes the tag `v<version>`. The Portal
+# validates the deployment, but does not publish it. Examine the deployment at
+# https://central.sonatype.com/publishing/deployments, and then click "Publish". See "Publishing" in
+# site/content/pages/project.md.
 #
 # The job needs four secrets: `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Central Portal),
 # `SIGNING_KEY` (an ASCII-armored PGP secret key) and `SIGNING_KEY_PASSWORD` (its password).
 # The job holds these secrets, so each action has a full commit SHA. The comment gives the tag.
+#
+# The job attests the build provenance of each file of the deployment: each jar, sources jar, Javadoc jar, POM and
+# Gradle module file, and the POM and the module file of the BOM. An attestation is a signed in-toto statement with
+# SLSA v1 provenance: the repository, the workflow, the commit and the run that built the file. Sigstore signs it with
+# the identity of this workflow, so the job needs no key. This gives SLSA Build Level 2. Level 3 needs a reusable
+# workflow that isolates the build from the steps of the caller. To verify a jar from Maven Central, run this command:
+#
+#   gh attestation verify rego4k-core-<version>.jar --repo rego4k/rego4k
+#
+# The workflow `reproduce` builds a tag again and compares each file with the file on Maven Central.
 name: release
 
 on:
@@ -25,9 +36,12 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# The job pushes the tag of the release.
+# The job pushes the tag of the release (`contents`). The attestation needs a token of the OIDC provider of GitHub
+# for Sigstore (`id-token`), and it writes to the attestations of the repository (`attestations`).
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -90,16 +104,39 @@ jobs:
       - name: Check
         run: ./gradlew fetchOpa check fuzzGate
 
-      # `published` signs each publication with the key in `ORG_GRADLE_PROJECT_signingInMemoryKey`. The upload task
-      # waits until the Portal validates the deployment, and fails if the validation fails.
-      - name: Build, sign and upload to the Central Portal
+      # `published` signs each publication with the key in `ORG_GRADLE_PROJECT_signingInMemoryKey`. The task writes
+      # the deployment to `aggregation.zip` and does not upload it.
+      - name: Build and sign the deployment
         env:
           VERSION: ${{ steps.version.outputs.version }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew "-Pversion=$VERSION" :bom:nmcpZipAggregation
+          unzip -q modules/bom/build/nmcp/zip/aggregation.zip -d build/deployment
+
+      # The subjects are the files that Maven Central publishes, from the zip that the next step uploads. The
+      # signatures `.asc` and the checksums are not subjects. Without a predicate input, `actions/attest` makes a SLSA
+      # build provenance attestation.
+      - name: Attest the build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            build/deployment/**/*.jar
+            build/deployment/**/*.pom
+            build/deployment/**/*.module
+
+      # The two `-x` options stop Gradle from building, signing and writing the zip again. Thus the upload sends the zip
+      # of the attestation step, with the same bytes. The upload task waits until the Portal validates the deployment,
+      # and fails if the validation fails.
+      - name: Upload to the Central Portal
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-        run: ./gradlew "-Pversion=$VERSION" :bom:nmcpPublishAggregationToCentralPortal
+        run: |
+          ./gradlew "-Pversion=$VERSION" :bom:nmcpPublishAggregationToCentralPortal \
+            -x :bom:nmcpZipAggregation -x :bom:nmcpCheckAggregationFiles
 
       # The tag records what the deployment holds. A tag that GITHUB_TOKEN pushes starts no workflow.
       - name: Push the tag
