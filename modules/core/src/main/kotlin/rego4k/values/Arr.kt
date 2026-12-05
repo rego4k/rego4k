@@ -22,7 +22,7 @@ class Arr private constructor(val items: List<Value>, private val hash: Collecti
     override fun hashCode() = if (deferred) items.hashCode() else hash.value
 
     companion object {
-        val EMPTY = Arr(emptyList())
+        @JvmField val EMPTY = Arr(emptyList())
 
         /** A lazy array (see [Value.deferred]). The list [items] gives its size and each item when a caller asks for them. */
         @Rego4kVolatile fun deferred(items: List<Value>) = Arr(items, CollectionHash.DEFERRED)

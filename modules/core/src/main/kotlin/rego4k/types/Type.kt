@@ -24,32 +24,35 @@ sealed interface Type : Comparable<Type> {
 
     companion object {
         /** The union of all types. */
-        val ANY: Type = AnyType(emptyList())
+        @JvmField val ANY: Type = AnyType(emptyList())
 
         /** The union of [types]. */
-        fun anyOf(vararg types: Type): Type = AnyType.of(types.asList())
+        @JvmStatic fun anyOf(vararg types: Type): Type = AnyType.of(types.asList())
 
         /** An array of any length, with elements of type [of]. */
-        fun arrayOf(of: Type): Type = ArrayType(emptyList(), of)
+        @JvmStatic fun arrayOf(of: Type): Type = ArrayType(emptyList(), of)
 
         /** A set with elements of type [of]. */
-        fun setOf(of: Type): Type = SetType(of)
+        @JvmStatic fun setOf(of: Type): Type = SetType(of)
 
         /** An object with keys of type [key] and values of type [value]. */
-        fun objectOf(key: Type, value: Type): Type = ObjectType(emptyList(), key to value)
+        @JvmStatic fun objectOf(key: Type, value: Type): Type = ObjectType(emptyList(), key to value)
 
         /** A function with the types of its [args] and of its [result]. */
-        fun function(vararg args: Type, result: Type): FunctionType = FunctionType(args.map(::FunctionArg), FunctionArg(result))
+        @JvmStatic fun function(vararg args: Type, result: Type): FunctionType = FunctionType(args.map(::FunctionArg), FunctionArg(result))
+
+        /** A function with the types of its [args] and of its [result], for callers that pass a list of argument types. */
+        @JvmStatic fun function(args: List<Type>, result: Type): FunctionType = FunctionType(args.map(::FunctionArg), FunctionArg(result))
 
         /** A function with the names and the types of its [args] and of its [result]. */
-        fun function(vararg args: Pair<String, Type>, result: Pair<String, Type>): FunctionType =
+        @JvmStatic fun function(vararg args: Pair<String, Type>, result: Pair<String, Type>): FunctionType =
             FunctionType(args.map { (name, type) -> FunctionArg(type, name) }, FunctionArg(result.second, result.first))
 
         /** A function that takes [arity] arguments of any type and gives a result of any type. */
-        fun anyFunction(arity: Int): FunctionType = FunctionType(List(arity) { FunctionArg(ANY) }, FunctionArg(ANY))
+        @JvmStatic fun anyFunction(arity: Int): FunctionType = FunctionType(List(arity) { FunctionArg(ANY) }, FunctionArg(ANY))
 
         /** The type of the value [v]: a scalar type, or a composite type with the types of the elements. */
-        fun of(v: Value): Type = typeOf(v)
+        @JvmStatic fun of(v: Value): Type = typeOf(v)
     }
 }
 

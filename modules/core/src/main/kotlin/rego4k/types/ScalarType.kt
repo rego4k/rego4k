@@ -8,9 +8,9 @@ class ScalarType private constructor(private val name: String, override val orde
     override fun toString() = name
 
     companion object {
-        val NULL: Type = ScalarType("null", 0)
-        val BOOLEAN: Type = ScalarType("boolean", 1)
-        val NUMBER: Type = ScalarType("number", 2)
-        val STRING: Type = ScalarType("string", 3)
+        @JvmField val NULL: Type = ScalarType("null", 0)
+        @JvmField val BOOLEAN: Type = ScalarType("boolean", 1)
+        @JvmField val NUMBER: Type = ScalarType("number", 2)
+        @JvmField val STRING: Type = ScalarType("string", 3)
     }
 }

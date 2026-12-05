@@ -22,8 +22,8 @@ class SetV private constructor(private val set: TreeSet<Value>, private val hash
     override fun hashCode() = if (deferred) set.hashCode() else hash.value
 
     companion object {
-        val EMPTY = SetV(TreeSet())
-        operator fun invoke(items: Iterable<Value>) = SetV(TreeSet<Value>().apply { addAll(items) })
-        fun of(vararg items: Value) = SetV(items.asIterable())
+        @JvmField val EMPTY = SetV(TreeSet())
+        @JvmStatic @JvmName("from") operator fun invoke(items: Iterable<Value>) = SetV(TreeSet<Value>().apply { addAll(items) })
+        @JvmStatic fun of(vararg items: Value) = SetV(items.asIterable())
     }
 }

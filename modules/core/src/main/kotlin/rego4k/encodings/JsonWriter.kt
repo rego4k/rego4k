@@ -21,9 +21,13 @@ import rego4k.values.*
  * - Numbers have their [Num.jsonText], for example `1.0` and `1e2` from source, and `100` for a computed number.
  */
 object JsonWriter {
+    @JvmStatic
+    @JvmOverloads
     fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder = write(v, sb, escapeHtml, null)
 
     /** The indented form of Go's `json.MarshalIndent`: each element on its own line, after the [prefix] and one [indent] for each level. */
+    @JvmStatic
+    @JvmOverloads
     fun pretty(v: Value, prefix: String, indent: String, escapeHtml: Boolean = true): String =
         write(v, StringBuilder(prefix), escapeHtml, Indent(prefix, indent)).toString()
 
@@ -72,6 +76,7 @@ object JsonWriter {
      * The JSON key of the object key [k], as OPA makes it: a string stays the same, and another value becomes its
      * compact JSON text, for example `1.0`, `null` or `[1,"a"]`.
      */
+    @JvmStatic
     fun jsonKey(k: Value): Str = k as? Str ?: Str(write(k).toString())
 
     /**
@@ -81,6 +86,8 @@ object JsonWriter {
     private fun jsonEntries(o: Obj): Map<Str, Value> =
         o.entries.associate { (k, x) -> jsonKey(k) to x }.toSortedMap(naturalOrder<Value>())
 
+    @JvmStatic
+    @JvmOverloads
     fun quote(s: String, sb: StringBuilder, escapeHtml: Boolean = true) {
         sb.append('"')
         for (c in s) when {

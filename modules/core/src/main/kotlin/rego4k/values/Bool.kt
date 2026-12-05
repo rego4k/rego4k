@@ -12,8 +12,8 @@ class Bool private constructor(val value: Boolean) : Value() {
     override fun toString() = value.toString()
 
     companion object {
-        val TRUE = Bool(true)
-        val FALSE = Bool(false)
-        operator fun invoke(value: Boolean) = if (value) TRUE else FALSE
+        @JvmField val TRUE = Bool(true)
+        @JvmField val FALSE = Bool(false)
+        @JvmStatic @JvmName("of") operator fun invoke(value: Boolean) = if (value) TRUE else FALSE
     }
 }

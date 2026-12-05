@@ -21,6 +21,7 @@ import rego4k.values.Value;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -42,10 +43,7 @@ public final class CustomBuiltins {
      * Defines and calls a custom pure builtin {@code greetings.hello(name)}.
      */
     public static Value callPureBuiltin(Value input) {
-        FunctionType signature = Type.Companion.function(
-            new Type[]{ScalarType.Companion.getSTRING()},
-            ScalarType.Companion.getSTRING()
-        );
+        FunctionType signature = Type.function(List.of(ScalarType.STRING), ScalarType.STRING);
         Builtin.Pure hello = Builtin.Pure.Companion.invoke(
             "greetings.hello",
             signature,
@@ -60,17 +58,14 @@ public final class CustomBuiltins {
             "greetings.rego",
             "package greetings\n\nmessage := greetings.hello(input.name)\n"
         );
-        return policy.eval("data.greetings.message", input, Obj.Companion.getEMPTY());
+        return policy.eval("data.greetings.message", input, Obj.EMPTY);
     }
 
     /**
      * Defines and calls a custom provided builtin {@code office.open()} that reads the query time.
      */
     public static QueryResult callProvidedBuiltin(Instant at) {
-        FunctionType signature = Type.Companion.function(
-            new Type[0],
-            ScalarType.Companion.getBOOLEAN()
-        );
+        FunctionType signature = Type.function(List.of(), ScalarType.BOOLEAN);
         Builtin.Provided open = Builtin.Provided.Companion.invoke(
             "office.open",
             signature,
@@ -78,7 +73,7 @@ public final class CustomBuiltins {
             null,
             (ctx, args) -> {
                 int hour = ctx.getTime().atZone(ZoneOffset.UTC).getHour();
-                return Bool.Companion.invoke(hour >= 9 && hour <= 17);
+                return Bool.of(hour >= 9 && hour <= 17);
             }
         );
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE).plus(open);
@@ -90,11 +85,11 @@ public final class CustomBuiltins {
         );
         return policy.prepare("data.office.allow").result(
             null,
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             false,
             at,
             ZoneId.of("UTC"),
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             null,
             ImpureCalls.Companion.getLIVE(),
             PrintHook.Companion.getNONE(),
@@ -112,7 +107,7 @@ public final class CustomBuiltins {
             rego4k.caches.RegoCache.Companion.getNONE(),
             java.time.InstantSource.system(),
             ZoneId.systemDefault(),
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             Budget.UNLIMITED,
             false
         );

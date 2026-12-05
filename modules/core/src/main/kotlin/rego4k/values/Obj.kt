@@ -36,8 +36,8 @@ open class Obj private constructor(private val map: TreeMap<Value, Value>, priva
 
     companion object {
         private val NO_ENTRIES = TreeMap<Value, Value>()
-        val EMPTY = Obj(TreeMap())
-        operator fun invoke(entries: Iterable<Pair<Value, Value>>) = Obj(TreeMap<Value, Value>().apply { entries.forEach { put(it.first, it.second) } })
-        fun of(vararg entries: Pair<String, Value>) = Obj(entries.map { Str(it.first) to it.second })
+        @JvmField val EMPTY = Obj(TreeMap())
+        @JvmStatic @JvmName("from") operator fun invoke(entries: Iterable<Pair<Value, Value>>) = Obj(TreeMap<Value, Value>().apply { entries.forEach { put(it.first, it.second) } })
+        @JvmStatic fun of(vararg entries: Pair<String, Value>) = Obj(entries.map { Str(it.first) to it.second })
     }
 }
