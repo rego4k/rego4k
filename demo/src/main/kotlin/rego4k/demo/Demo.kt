@@ -15,12 +15,15 @@ import org.http4k.routing.routes
 import org.http4k.routing.static
 import rego4k.demo.bundles.DemoBundles
 import rego4k.debugger.catalogs.BundleCatalog
+import rego4k.debugger.scripts.Script
+import rego4k.optins.Rego4kVolatile
 import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.crawlers.Robots
 import rego4k.demo.directories.DemoDirectory
 import rego4k.budgets.Budget
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.filters.ClientAddress
+import rego4k.demo.filters.SecurityHeaders
 import rego4k.demo.limits.DemoLimits
 import rego4k.demo.pages.DEMO_TOKENS
 import rego4k.demo.pages.PAGE_FRAME
@@ -57,7 +60,9 @@ import rego4k.signing.verifier.Principal
  *   `/v1/signed/data`, the dry run of tree shaking at `/v1/shaking`, and `GET /openapi.json`.
  *
  * Each evaluation has the [budget] (see [DemoLimits]): the debugger, the decisions, the signed decisions and the REST API.
- * Each request goes through the [limits] first, and the debugger takes at most [DemoLimits.EDITOR].
+ * Each request goes through the [limits], and the debugger takes at most [DemoLimits.EDITOR]. The static files of the
+ * pages do not: if the limits reject a script, each button of the page is dead until a reload. Each response has the
+ * [SecurityHeaders], also a rejection.
  *
  * If there are [signedInputs], the signed decisions accept the signed input of an upstream, and the page of the
  * decisions has a field for it. Without them, the signed decisions ignore a signed input.
@@ -91,14 +96,18 @@ class Demo(
         ),
     )
 
-    private val routes = limits.then(
-        routes(
-            PolicyPages(directory, catalog, bundles, server, signedInputs != null).routes,
-            Robots.route,
-            "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
-            TOKENS_PATH bind GET to { Response(OK).header("Content-Type", "text/css; charset=utf-8").body(DemoFiles.file("pages/tokens.css").readText()) },
-            orElse bind server,
-        ),
+    /** The static files of the pages: the scripts, the styles, the fonts and the images. */
+    @OptIn(Rego4kVolatile::class)
+    private val files = routes(
+        Robots.route,
+        "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
+        TOKENS_PATH bind GET to { Response(OK).header("Content-Type", "text/css; charset=utf-8").body(DemoFiles.file("pages/tokens.css").readText()) },
+        "/debugger" bind routes(Script.entries.map { it.route }),
+        "/shaking" bind routes(Script.entries.map { it.route }),
+    )
+
+    private val routes: HttpHandler = SecurityHeaders.then(
+        routes(files, orElse bind limits.then(routes(PolicyPages(directory, catalog, bundles, server, signedInputs != null).routes, orElse bind server))),
     )
 
     override fun invoke(request: Request): Response = routes(request)

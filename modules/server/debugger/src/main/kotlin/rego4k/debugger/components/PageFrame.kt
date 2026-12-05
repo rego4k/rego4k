@@ -17,8 +17,8 @@ import kotlinx.html.title
  * the `body` at the place of the page.
  *
  * In a wide window, the page fills the height of its box, and the document does not scroll, so give the element around
- * the content a height there. In a narrow window, the document scrolls. Each response of an action patches only the elements of the page, so the parts of the frame stay. [DEFAULT] is
- * the frame of a page when it runs alone. [DebuggerComponents] gives the look of the parts of the debugger.
+ * the content a height there. In a narrow window, the document scrolls. Each response of an action patches only the
+ * elements of the page, so the parts of the frame stay. [DEFAULT] is the frame of a page when it runs alone. [DebuggerComponents] gives the look of the parts of the debugger.
  *
  * ```
  * val frame = PageFrame { page ->

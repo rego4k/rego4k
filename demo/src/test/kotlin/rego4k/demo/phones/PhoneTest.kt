@@ -1,5 +1,7 @@
 package rego4k.demo.phones
 
+import org.http4k.core.Filter
+import org.http4k.core.NoOp
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -11,12 +13,11 @@ import rego4k.demo.BrowserTest.Companion.click
 import rego4k.demo.BrowserTest.Companion.open
 import rego4k.demo.BrowserTest.Companion.serve
 import rego4k.demo.Demo
-import rego4k.demo.filters.SecurityHeaders
 import java.io.File
 
 /** The demo on a phone: a headless browser (see [Browser]) with a window of 390 x 750 px. */
 class PhoneTest {
-    private val server = serve(Demo(limits = SecurityHeaders))
+    private val server = serve(Demo(limits = Filter.NoOp))
     private val base = "http://localhost:${server.address.port}"
     private lateinit var browser: Browser
 

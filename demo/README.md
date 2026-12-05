@@ -294,8 +294,7 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
   256 KiB. It reads at most the limit, also from a request without a `Content-Length`. http4k 6.61 has no filter for
   the size of a request, and its `SizeLimitedInputStream` is internal.
 - **A limit of the requests of each client:** 300 requests in each 10 s (`ClientRateLimit`). Above it, a client gets
-  429 with `Retry-After`. A page loads about 10 files, and each step of the debugger is a request, so the limit
-  is high. Each client has a `RateLimiter` of resilience4j, and http4k's `ResilienceFilters.RateLimit`
+  429 with `Retry-After`. Each step of the debugger is a request, so the limit is high. Each client has a `RateLimiter` of resilience4j, and http4k's `ResilienceFilters.RateLimit`
   (`http4k-ops-resilience4j`) applies it. The demo keeps the limiters of at most 10000 clients in memory, and forgets
   the client with the earliest request. The server keeps no other state. A limiter in memory is correct for one
   dyno: with two dynos, each gives a client the full limit.
@@ -306,6 +305,8 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
 - **A limit of the requests at the same time:** http4k's `ResilienceFilters.Bulkheading` with a `Bulkhead` of
   resilience4j lets 4 requests run at the same time. A request waits at most 2 s for a place, and then gets 503 with
   `Retry-After`. 4 evaluations of 100000 steps use much less than the heap.
+- **No limits for the static files:** the scripts, the styles, the fonts and the images do not count for the rate limit
+  and need no place. If the demo rejects a script, each button of the page is dead until a reload.
 - **No output in the log:** the output of `print` of a policy does not go to the log of the server. The debugger
   shows it below the status line. OPA's API of the decision server drops it, because its responses have no place for it.
 - **Crawlers:** `GET /robots.txt` disallows the debugger, tree shaking, the pages of the decisions and the REST API

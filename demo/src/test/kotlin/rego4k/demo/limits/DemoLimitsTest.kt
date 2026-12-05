@@ -1,5 +1,6 @@
 package rego4k.demo.limits
 
+import org.http4k.core.Filter
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.demo.Demo
 import rego4k.demo.filters.ClientAddress
+import rego4k.demo.filters.SecurityHeaders
+import rego4k.demo.pages.TOKENS_PATH
 import java.net.URI
 import java.net.URLEncoder
 import java.util.concurrent.CountDownLatch
@@ -45,6 +48,19 @@ class DemoLimitsTest {
             release.countDown()
             threads.shutdown()
         }
+    }
+
+    @Test
+    fun `a busy demo rejects the pages, but still gives the files of a page, with the security headers`() {
+        val busy = Demo(limits = Filter { { Response(SERVICE_UNAVAILABLE) } })
+        val page = Demo()(Request(GET, "/debugger/")).bodyString()
+        val scripts = Regex("src=\"([^\"]+)\"").findAll(page).map { "/debugger/" + it.groupValues[1] }.toList()
+        assertTrue("/debugger/datastar.js" in scripts) { scripts.toString() }
+        val styles = Regex("rel=\"stylesheet\" href=\"(/[^\"]+)\"").findAll(page).map { it.groupValues[1] }.toList()
+        assertTrue(TOKENS_PATH in styles) { styles.toString() }
+        for (path in scripts + scripts.map { it.replace("/debugger/", "/shaking/") } + styles) assertEquals(OK, busy(Request(GET, path)).status) { path }
+        for (path in listOf("/", "/debugger/", "/debugger/datastar.js/x", "/v1/data/datastar.js")) assertEquals(SERVICE_UNAVAILABLE, busy(Request(GET, path)).status) { path }
+        for (path in listOf("/", "/debugger/datastar.js")) assertEquals(SecurityHeaders.CONTENT_SECURITY_POLICY, busy(Request(GET, path)).header("Content-Security-Policy")) { path }
     }
 
     @Test
