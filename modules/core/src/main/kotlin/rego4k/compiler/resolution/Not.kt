@@ -107,7 +107,10 @@ private fun Resolver.rewriteNot(e: Expr, rewrite: (Term, MutableList<Expr>) -> T
     return before + e.copy(kind = Not(not.expr.copy(kind = TermExpr(rewritten))))
 }
 
-/** Adds `v = t` to [before], with the `with` modifiers of [e], for a new var `v`. Returns `v`. */
+/**
+ * Adds `v = t` to [before], with the `with` modifiers of [e], for a new var `v`. Returns `v`. OPA marks the expression as
+ * generated.
+ */
 private fun Resolver.bind(t: Term, e: Expr, before: MutableList<Expr>): Var = newVar().also { v ->
-    before += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), e.location)), e.with, e.location)
+    before += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), e.location)), e.with, e.location, generated = true)
 }

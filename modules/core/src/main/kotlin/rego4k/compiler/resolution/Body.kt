@@ -198,14 +198,15 @@ private suspend fun Resolver.resolveGroup(body: Body, scope: Scope): Body = orde
 /**
  * In a module, OPA changes an expression `a == b`, also in a `not`, to `a = b` after its safety check (`rewriteEquals`).
  * Then it moves the refs of a composite operand of `=` into expressions of their own, but a ref operand stays. Thus
- * OPA evaluates the refs of a composite operand first (see [rego4k.evaluator.unifyOperands]). A query keeps `==`.
+ * OPA evaluates the refs of a composite operand first (see [rego4k.evaluator.unifyOperands]). A query keeps
+ * `==`, unless it is for a partial evaluation (see [Resolver.equalsAsUnification]).
  *
  * ```rego
  * q if { data.p.a == [data.p.b] }   # in a module: data.p.b first, then data.p.a
  * ```
  */
 private fun Resolver.rewriteEquals(e: Expr): Expr {
-    if (pkg == null) return e
+    if (!equalsAsUnification) return e
     return when (val k = e.kind) {
         is TermExpr -> {
             val t = k.term

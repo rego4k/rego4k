@@ -23,15 +23,16 @@ import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.resolution.resolveQuery
 
 /**
- * One compile of the query [body] against the [policy] by the [compiler]. If [capture] is true, the compile captures
- * the values of the expressions of the query (see [QueryCaptures]). [compile] runs the stages in the order of OPA's
+ * One compile of the query [body] against the [policy] by the [compiler]. If the query is for a [partial]
+ * evaluation, the compile does not capture the values of its expressions (see [QueryCaptures]), and `a == b` becomes the
+ * unification `a = b` after the safety check, as in OPA's `rego` package. Thus `{"a": 1} == {"b": 1}` is a type error there. [compile] runs the stages in the order of OPA's
  * query compiler. A stage with an error stops the compile, and throws its errors. The arities of the functions of
  * [policy] show the output argument of a call.
  *
  * The stages share the state of the compile, for example the unique names of the vars. Thus each stage is a private
  * function: a stage out of its order breaks the state of the later stages.
  */
-class QueryCompile(private val compiler: RegoCompiler, private val body: Body, private val policy: CompiledPolicy, private val capture: Boolean) {
+class QueryCompile(private val compiler: RegoCompiler, private val body: Body, private val policy: CompiledPolicy, private val partial: Boolean) {
     private val names = UniqueNames()
     private val arity = { name: String -> policy.functionArity(name) ?: compiler.builtinArity(name) }
     private val captures = QueryCaptures(arity, compiler.generative, names)
@@ -59,10 +60,10 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
     private fun rewrite(): Body = expansion.query(captured().body)
 
     /**
-     * The query with the vars that capture the values of its expressions (see [QueryCaptures]), if the compile [capture]s
-     * them. A query for a partial evaluation has no captures, as in OPA's `rego` package.
+     * The query with the vars that capture the values of its expressions (see [QueryCaptures]). A query
+     * for a [partial] evaluation has no captures, as in OPA's `rego` package.
      */
-    private fun captured(): QueryCaptures.Captured = if (capture) captures.captured(body) else QueryCaptures.Captured(body, emptyList())
+    private fun captured(): QueryCaptures.Captured = if (partial) QueryCaptures.Captured(body, emptyList()) else captures.captured(body)
 
     /** Examines the parts of template strings, then the arguments of `print`, in the [expanded] query. */
     private fun checkRewrites(expanded: Body) {
@@ -81,7 +82,8 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
      * one expression and no iteration has no check: a captured `false` gives a solution.
      */
     private fun resolve(captured: Body): Result<Body> = runCatching {
-        Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }).resolveQuery(captured)
+        Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }, equalsAsUnification = partial)
+            .resolveQuery(captured)
     }
 
     /** Examines each call of an unknown function, or with the wrong number of arguments (`checks/FunctionCalls.kt`). */
@@ -98,8 +100,8 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
 
     /** Examines the types of the [ordered] query against the types of the rules of the [policy]. */
     private fun checkTypes(ordered: Body) {
-        val dynamics = DynamicTerms(names, equalsAsUnification = false)
+        val dynamics = DynamicTerms(names, equalsAsUnification = partial)
         val typedQuery = dynamics.body(ordered)
-        throwAll(compiler.typeChecker.checkQuery(typedQuery, policy.ruleTypes, RuleGraph.of(policy.root), expansion.subjects + dynamics.subjects))
+        throwAll(compiler.typeChecker.checkQuery(typedQuery, policy.ruleTypes, RuleGraph.of(policy.root), expansion.subjects + dynamics.subjects, partial))
     }
 }

@@ -19,6 +19,8 @@ import rego4k.optins.Rego4kVolatile
  * [metadata] gives the values of `rego.metadata.chain()` and `rego.metadata.rule()`. A query has none.
  * [notBodies] is true if the module enables `not { }`. Then the resolver does not rewrite a `not` (see [rewriteNot]).
  * [pkg] is the path of the package of a rule of a module, and null for a query. OPA compiles the two in different ways (see [hoistNotRefs]).
+ * If [equalsAsUnification] is true, `a == b` becomes the unification `a = b` after the safety check (see [order]). OPA
+ * does this for a module, and for the query of a partial evaluation.
  */
 @Rego4kVolatile class Resolver(
     val globals: Map<String, Ref>,
@@ -28,6 +30,7 @@ import rego4k.optins.Rego4kVolatile
     val metadata: RuleMetadata? = null,
     val notBodies: Boolean = false,
     val pkg: List<String>? = null,
+    val equalsAsUnification: Boolean = pkg != null,
 ) {
     val safety = Safety(arity)
 

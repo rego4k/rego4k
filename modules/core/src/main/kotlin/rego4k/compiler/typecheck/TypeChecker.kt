@@ -39,7 +39,7 @@ interface TypeChecker {
     fun checkRules(rules: List<TypedRule>, graph: RuleGraph, subjects: Map<String, Term>): CheckedRules
 
     /** The type errors of [query]. [ruleTypes] are the types of the rules of the policy (see [CheckedRules.types]). */
-    fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>): List<RegoException>
+    fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>, equalsAsUnification: Boolean): List<RegoException>
 
     companion object {
         /** The type checker of OPA, with the types of the [builtins] by name. */
@@ -69,8 +69,8 @@ class RegoTypeChecker(builtins: Map<String, FunctionType>) : TypeChecker {
         return CheckedRules(types.types(), types.errors)
     }
 
-    override fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>): List<RegoException> =
-        RuleTypes(tree, subjects, graph).apply { put(ruleTypes) }.checkQuery(query)
+    override fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>, equalsAsUnification: Boolean): List<RegoException> =
+        RuleTypes(tree, subjects, graph).apply { put(ruleTypes) }.checkQuery(query, equalsAsUnification)
 
     override fun equals(other: Any?) = this === other || other is RegoTypeChecker && signatures == other.signatures
 
@@ -193,6 +193,7 @@ private class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Te
     }
 
     /** The type errors of a query. */
-    fun checkQuery(query: Body): List<RegoException> = Trampoline.run { BodyChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second }
+    fun checkQuery(query: Body, equalsAsUnification: Boolean): List<RegoException> =
+        Trampoline.run { BodyChecker(subjects, equalsAsUnification, dependents).checkBody(env, query).second }
 
 }

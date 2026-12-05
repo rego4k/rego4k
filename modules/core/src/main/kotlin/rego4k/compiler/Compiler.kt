@@ -95,12 +95,12 @@ class RegoCompiler @Rego4kVolatile constructor(
 
     override fun compile(modules: List<Module>): CompiledPolicy = PolicyCompile(this, modules).compile()
 
-    override fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, capture = true).compile()
+    override fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, partial = false).compile()
 
-    override fun compilePartialQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, capture = false).compile()
+    override fun compilePartialQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, partial = true).compile()
 
     override fun passesTypeCheck(body: Body, policy: CompiledPolicy): Boolean =
-        typeChecker.checkQuery(body, policy.ruleTypes, RuleGraph.of(policy.root), emptyMap()).isEmpty()
+        typeChecker.checkQuery(body, policy.ruleTypes, RuleGraph.of(policy.root), emptyMap(), equalsAsUnification = false).isEmpty()
 
     override fun equals(other: Any?) =
         this === other || other is RegoCompiler && signatures == other.signatures && generative == other.generative && typeChecker == other.typeChecker
