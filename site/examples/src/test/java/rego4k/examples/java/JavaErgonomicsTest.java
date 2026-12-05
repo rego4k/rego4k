@@ -72,7 +72,7 @@ class JavaErgonomicsTest {
         Rego standard = EngineAndQueries.standardEngine();
         Rego.Policy policy = EngineAndQueries.compileDirectory(standard, POLICIES);
         Value viewerGets = ValuesAndJson.inputFromJavaCollections();
-        Value viewerDeletes = Value.Companion.of(Map.of(
+        Value viewerDeletes = Value.of(Map.of(
             "method", "DELETE",
             "user", Map.of("roles", List.of("viewer"))
         ));
@@ -81,7 +81,7 @@ class JavaErgonomicsTest {
         assertFalse(EngineAndQueries.evaluateAllowed(policy, viewerDeletes));
         assertEquals(
             Set.of("the user is not an admin"),
-            EngineAndQueries.evaluateValue(policy, "data.authz.reasons", viewerGets).toKotlin()
+            EngineAndQueries.evaluateValue(policy, "data.authz.reasons", viewerGets).toJava()
         );
 
         List<String> explanation = EngineAndQueries.explainQuery(policy, "data.authz.allow", viewerDeletes);
@@ -92,7 +92,7 @@ class JavaErgonomicsTest {
         PartialResult partial = EngineAndQueries.partialEvaluate(
             filteringPolicy,
             "data.example.allow == true",
-            Value.Companion.of(Map.of("user", "alice", "method", "GET")),
+            Value.of(Map.of("user", "alice", "method", "GET")),
             List.of("input.document")
         );
         assertEquals(2, partial.queriesJson().size());
@@ -163,7 +163,7 @@ class JavaErgonomicsTest {
         assertEquals("arr:2", ValuesAndJson.describe(direct.get("tags")));
         assertEquals("null", ValuesAndJson.describe(direct.get("note")));
         assertEquals("str:hello", ValuesAndJson.describe(new Str("hello")));
-        assertEquals("set:1", ValuesAndJson.describe(Value.Companion.of(Set.of("x"))));
+        assertEquals("set:1", ValuesAndJson.describe(Value.of(Set.of("x"))));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> plain = (Map<String, Object>) ValuesAndJson.toPlainJavaData(direct);
@@ -177,11 +177,11 @@ class JavaErgonomicsTest {
 
     @Test
     void customPureAndProvidedBuiltins() {
-        Value greeting = CustomBuiltins.callPureBuiltin(Value.Companion.of(Map.of("name", "alice")));
+        Value greeting = CustomBuiltins.callPureBuiltin(Value.of(Map.of("name", "alice")));
         assertEquals(new Str("hello alice"), greeting);
 
         QueryResult openResult = CustomBuiltins.callProvidedBuiltin(FIXED_TIME);
-        assertEquals(List.of(List.of(Bool.Companion.getTRUE())), openResult.getExpressions());
+        assertEquals(List.of(List.of(Bool.TRUE)), openResult.getExpressions());
         assertEquals(FIXED_TIME, openResult.getProvided().getTime());
 
         QueryResult closedResult = CustomBuiltins.callProvidedBuiltin(Instant.parse("2026-06-15T22:00:00Z"));
@@ -199,7 +199,7 @@ class JavaErgonomicsTest {
         assertTrue(summary.shakenBuiltins().contains("equal"));
 
         BundlesAndLazySources.LazyEvaluation lazy = BundlesAndLazySources.evaluateLazyInput(POLICIES);
-        assertEquals(List.of(List.of(Bool.Companion.getTRUE())), lazy.recorded().getResult().getExpressions());
+        assertEquals(List.of(List.of(Bool.TRUE)), lazy.recorded().getResult().getExpressions());
         assertEquals(0, lazy.unusedFieldLoads());
         assertFalse(lazy.recorded().getReads().compact().isEmpty());
 
@@ -213,7 +213,7 @@ class JavaErgonomicsTest {
     void signingAndDecisionServer() throws IOException {
         Value input = ValuesAndJson.inputFromJavaCollections();
         Decision decision = SigningAndServer.signVerifyAndReproduce(POLICIES, CERTIFICATES, input, FIXED_TIME);
-        assertEquals(Bool.Companion.getTRUE(), decision.getOutput());
+        assertEquals(Bool.TRUE, decision.getOutput());
         assertEquals(new Principal("https://login.example.com", "billing"), decision.getPrincipal());
         assertEquals(FIXED_TIME, decision.getTimestamp());
         assertEquals(new BundleName("billing"), decision.getBundle());
@@ -264,7 +264,7 @@ class JavaErgonomicsTest {
             () -> EngineAndQueries.evaluatePreparedAt(
                 numbers,
                 "data.numbers.n",
-                Value.Companion.of(Map.of("text", "twelve")),
+                Value.of(Map.of("text", "twelve")),
                 FIXED_TIME,
                 true,
                 new ArrayList<>()

@@ -91,7 +91,7 @@ public final class BundlesAndLazySources {
 
         Map<String, Function0<Source>> fields = Map.of(
             "method", () -> new ValueSource(new Str("GET")),
-            "user", () -> new ValueSource(Value.Companion.of(Map.of("roles", List.of("viewer")))),
+            "user", () -> new ValueSource(Value.of(Map.of("roles", List.of("viewer")))),
             "expensiveAuditProfile", () -> {
                 unusedFieldLoads.incrementAndGet();
                 return new ValueSource(new Str("never-loaded"));
@@ -102,7 +102,7 @@ public final class BundlesAndLazySources {
         Rego.Policy.Prepared prepared = policy.prepare("data.authz.allow");
         Recorded recorded = prepared.recorded(
             input,
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             Map.of(),
             (lazyInput, lazyData) -> prepared.result(
                 lazyInput,
@@ -110,7 +110,7 @@ public final class BundlesAndLazySources {
                 false,
                 Instant.EPOCH,
                 ZoneId.of("UTC"),
-                Obj.Companion.getEMPTY(),
+                Obj.EMPTY,
                 null,
                 ImpureCalls.Companion.getLIVE(),
                 PrintHook.Companion.getNONE(),

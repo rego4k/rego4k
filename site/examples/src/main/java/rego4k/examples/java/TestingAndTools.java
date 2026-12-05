@@ -59,7 +59,7 @@ public final class TestingAndTools {
         Evaluation engine = EmbeddedToolchainKt.embedded(Toolchain.Companion, rego);
         Bundle bundle = Bundle.Companion.read(policiesDir);
         DataResponse response = engine.data(bundle, "authz/allow", input, new EvalOptions());
-        return Bool.Companion.getTRUE().equals(response.getResult());
+        return Bool.TRUE.equals(response.getResult());
     }
 
     /** Results and formatted report of a Rego test run. */

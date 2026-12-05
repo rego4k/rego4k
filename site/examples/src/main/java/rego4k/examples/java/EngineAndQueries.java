@@ -94,7 +94,7 @@ public final class EngineAndQueries {
             cache,
             InstantSource.fixed(fixedTime),
             ZoneId.of("Europe/London"),
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             Budget.UNLIMITED,
             true
         );
@@ -120,18 +120,18 @@ public final class EngineAndQueries {
     /**
      * Evaluates {@code allowed}, {@code eval}, and {@code query} on a compiled policy.
      *
-     * <p>Every call must pass trailing defaults such as {@code Obj.Companion.getEMPTY()} because
+     * <p>Every call must pass trailing defaults such as {@code Obj.EMPTY} because
      * none of these methods have {@code @JvmOverloads}.
      */
     public static boolean evaluateAllowed(Rego.Policy policy, Value input) {
-        return policy.allowed("data.authz.allow", input, Obj.Companion.getEMPTY());
+        return policy.allowed("data.authz.allow", input, Obj.EMPTY);
     }
 
     /**
      * Evaluates a query expression and returns its value, or {@code null} if undefined.
      */
     public static Value evaluateValue(Rego.Policy policy, String query, Value input) {
-        return policy.eval(query, input, Obj.Companion.getEMPTY());
+        return policy.eval(query, input, Obj.EMPTY);
     }
 
     /**
@@ -152,11 +152,11 @@ public final class EngineAndQueries {
         PrintHook printHook = printed::add;
         return prepared.result(
             input,
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             strictBuiltinErrors,
             timestamp,
             ZoneId.of("UTC"),
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             null,
             ImpureCalls.Companion.getLIVE(),
             printHook,
@@ -172,7 +172,7 @@ public final class EngineAndQueries {
      */
     public static List<String> explainQuery(Rego.Policy policy, String query, Value input) {
         List<TraceEvent> events = new ArrayList<>();
-        policy.query(query, input, Obj.Companion.getEMPTY(), false, events::add);
+        policy.query(query, input, Obj.EMPTY, false, events::add);
         return Explanation.FULL.lines(events);
     }
 
@@ -183,7 +183,7 @@ public final class EngineAndQueries {
      * Bad: {@code policy.partial} still requires all 5 positional arguments.
      */
     public static PartialResult partialEvaluate(Rego.Policy policy, String query, Value input, List<String> unknowns) {
-        return policy.partial(query, input, Obj.Companion.getEMPTY(), unknowns, new PartialOptions());
+        return policy.partial(query, input, Obj.EMPTY, unknowns, new PartialOptions());
     }
 
     /**
@@ -242,7 +242,7 @@ public final class EngineAndQueries {
             RegoCache.Companion.getNONE(),
             InstantSource.system(),
             ZoneId.systemDefault(),
-            Obj.Companion.getEMPTY(),
+            Obj.EMPTY,
             Budget.UNLIMITED,
             false
         );

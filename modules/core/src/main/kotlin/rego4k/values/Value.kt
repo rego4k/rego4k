@@ -82,6 +82,9 @@ sealed class Value(
         is SetV -> mapTo(LinkedHashSet()) { it.toKotlin() }
     }
 
+    /** The Java data of this value: the same `null`, `Boolean`, `BigDecimal`, `String`, `List`, `Map` or `Set` as [toKotlin]. */
+    fun toJava(): Any? = toKotlin()
+
     companion object {
         /**
          * The value of the Kotlin data [kotlin]. A [Value] stays the same. `null` is [Null], a `Boolean` is a [Bool], a
@@ -93,6 +96,7 @@ sealed class Value(
          * val input = Value.of(listOf("reports", 7))
          * ```
          */
+        @JvmStatic
         fun of(kotlin: Any?): Value = when (kotlin) {
             null -> Null
             is Value -> kotlin
@@ -116,6 +120,7 @@ sealed class Value(
          * val input = Value.of("user" to Value.of("name" to "alice", "roles" to setOf("viewer")), "method" to "GET")
          * ```
          */
+        @JvmStatic
         fun of(vararg entries: Pair<Any?, Any?>): Obj = Obj(entries.map { (key, value) -> of(key) to of(value) })
     }
 }

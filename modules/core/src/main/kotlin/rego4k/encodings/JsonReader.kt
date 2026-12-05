@@ -207,9 +207,11 @@ class JsonReader private constructor(private val s: String, private val invalidB
          * Reads [s] as Go's `json.Unmarshal` does: one value, with only whitespace after it. A number that OPA cannot
          * evaluate is an error. Use it for documents, for example a data file of a bundle.
          */
+        @JvmStatic
         fun parse(s: String): Value = JsonReader(s).parsed()
 
         /** As [parse] of the text of [s]. A message shows a byte that is not UTF-8 as Go does, for example `'\xff'`. */
+        @JvmStatic
         fun parse(s: Str): Value = of(s).parsed()
 
         /**
@@ -217,6 +219,7 @@ class JsonReader private constructor(private val s: String, private val invalidB
          * not UTF-8 as Go does, for example `'\xff'`. Go's `json.Decoder` reads the first value.
          * Then OPA reads one more token: any token except `null` is an error. Thus `1 null x` gives 1.
          */
+        @JvmStatic
         fun unmarshal(text: Str): Value = of(text).run {
             val v = try { first() } catch (e: JsonError) { throw if (e.message == UNEXPECTED_END) JsonError("unexpected EOF") else e }
             checked(v)
@@ -229,6 +232,7 @@ class JsonReader private constructor(private val s: String, private val invalidB
         }
 
         /** Go's `json.Valid`: [s] has one value, with only whitespace after it. Go does not examine the numbers. */
+        @JvmStatic
         fun isValid(s: String): Boolean = try {
             JsonReader(s).run { first(); ws(); i == s.length }
         } catch (e: JsonError) {
@@ -236,9 +240,11 @@ class JsonReader private constructor(private val s: String, private val invalidB
         }
 
         /** The first JSON value in [s]. As in Go's `json.Decoder.Decode`, the text after the value has no effect. */
+        @JvmStatic
         fun parseFirst(s: String): Value = JsonReader(s).run { checked(first()) }
 
         /** As [parseFirst] of the text of [s]. A message shows a byte that is not UTF-8 as Go does, for example `'\xff'`. */
+        @JvmStatic
         fun parseFirst(s: Str): Value = of(s).run { checked(first()) }
 
         /**
@@ -331,6 +337,7 @@ class JsonReader private constructor(private val s: String, private val invalidB
         }
 
         /** Replaces unpaired UTF-16 surrogates with U+FFFD. Go strings cannot hold unpaired surrogates. */
+        @JvmStatic
         fun sanitize(s: String): String {
             var bad = false
             for (i in s.indices) {

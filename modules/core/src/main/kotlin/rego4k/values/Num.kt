@@ -10,7 +10,7 @@ import java.math.BigInteger
  * or JSON, for example `1.0`, `1E2` or `-0`. Thus [literal] holds that text. A computed number has no literal.
  * Its text is the [format] of its value.
  */
-class Num(value: BigDecimal, private val literal: String? = null) : Value() {
+class Num @JvmOverloads constructor(value: BigDecimal, private val literal: String? = null) : Value() {
     val value: BigDecimal = value.stripTrailingZerosSafe()
 
     constructor(value: Int) : this(BigDecimal(value))
@@ -47,8 +47,8 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
     override fun hashCode() = value.hashCode()
 
     companion object {
-        val ZERO = Num(0)
-        val ONE = Num(1)
+        @JvmField val ZERO = Num(0)
+        @JvmField val ONE = Num(1)
         /** True if the number [text] is a number of JSON. This is a loop, because each output of a number calls it. */
         private fun isJsonNumber(text: String): Boolean {
             fun digit(i: Int) = i in text.indices && text[i] in '0'..'9'
@@ -74,6 +74,7 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
          * - Another number has the shortest `%g` form. If its decimal exponent is less than -4 or more than 5, the form
          *   has an exponent with a sign and two digits or more, for example `1e-07` and `1.2345675e+06`.
          */
+        @JvmStatic
         fun format(v: BigDecimal): String {
             val d = v.stripTrailingZerosSafe()
             if (d.scale() <= 0) return d.toBigIntegerExact().toString()
