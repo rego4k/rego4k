@@ -80,6 +80,13 @@ class PageTest {
     }
 
     @Test
+    fun `the input marks the parts that the whole query reads`() {
+        page.debug(POLICY, "x := data.app.allow")
+        assertEquals(listOf("user", "roles", "0", "1"), page.texts("#input-tree .read").map { it.substringBefore(":") })
+        assertEquals(listOf("items"), page.texts("#input-tree .row").filter { it.startsWith("items") }.map { it.substringBefore(":") })
+    }
+
+    @Test
     fun `the locals show each value on one line, and a click on a value shows its members`() {
         page.debug(POLICY, "x := {\"a\": [1, \"<b>\"]}")
         page.click("step_into")

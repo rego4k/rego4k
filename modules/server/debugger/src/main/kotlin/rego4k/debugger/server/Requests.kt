@@ -77,7 +77,7 @@ import rego4k.optins.Rego4kVolatile
             val step = if (snapshot.status == Status.PAUSED) snapshot.steps else snapshot.steps + 1
             val replayed = saved.copy(step = step, recorded = recorded)
             val focus = if (follow) focusOf(saved, snapshot) else null
-            PageState(focus?.let(replayed::focused) ?: replayed, null, Replayed(input, data, snapshot))
+            PageState(focus?.let(replayed::focused) ?: replayed, null, Replayed(input, data, snapshot, recorded.reads(query, input, data)))
         } catch (e: RegoException) {
             PageState(editing(saved), e.report, null)
         } catch (e: IllegalArgumentException) {

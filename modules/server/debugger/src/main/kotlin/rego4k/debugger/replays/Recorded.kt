@@ -7,6 +7,8 @@ import rego4k.builtins.contexts.ZoneData
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.Op
 import rego4k.evaluator.tracers.TraceEvent
+import rego4k.sources.ValueSource
+import rego4k.sources.reads.Read
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneId
@@ -45,6 +47,19 @@ data class Recorded(
             require(next.builtin == builtin.name) { "the replay calls ${builtin.name}, but the record has a call of ${next.builtin}" }
             next.replay()
         }
+    }
+
+    /**
+     * The parts of the [input] and the [data] that the [query] reads, from one evaluation with no tracer and with the
+     * values of this record (see `Prepared.recorded`). A tracer formats the values that it shows, and that reads them in
+     * full, so the reads come from an evaluation without one. A query that stops with an error reads nothing here.
+     */
+    fun reads(query: Rego.Policy.Prepared, input: Value?, data: Value): List<Read> = try {
+        query.recorded(input?.let(::ValueSource), data) { lazyInput, lazyData ->
+            query.result(lazyInput, lazyData, timestamp = time, localZone = localZone, runtime = runtime, impureCalls = impureCalls())
+        }.reads.compact()
+    } catch (_: RegoException) {
+        emptyList()
     }
 
     companion object {

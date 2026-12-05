@@ -44,6 +44,8 @@ import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.prettyJson
 import rego4k.encodings.JsonWriter
 import rego4k.evaluator.tracers.TraceEvent
+import rego4k.sources.reads.Aspect
+import rego4k.sources.reads.Read
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -85,10 +87,16 @@ import rego4k.debugger.models.ToolsPanel
         bindings = bindings(toggles, snapshot?.bindings.orEmpty(), state.signals.generatedVars),
         input = InputPanel(
             read?.let(::readText) ?: "",
-            jsonTree(toggles, "input", false, replayed?.input, examined?.path?.takeIf { examined.root == "input" }, null, readNow?.path?.takeIf { readNow.root == "input" }),
+            jsonTree(
+                toggles, "input", false, replayed?.input, examined?.path?.takeIf { examined.root == "input" }, null, readNow?.path?.takeIf { readNow.root == "input" },
+                read = readBy(replayed?.reads.orEmpty(), "input"),
+            ),
         ),
         output = jsonTree(toggles, "output", false, snapshot?.output, null, snapshot?.changed, changedNow),
-        data = jsonTree(toggles, "data", false, replayed?.data, examined?.path?.takeIf { examined.root == "data" }, null, readNow?.path?.takeIf { readNow.root == "data" }),
+        data = jsonTree(
+            toggles, "data", false, replayed?.data, examined?.path?.takeIf { examined.root == "data" }, null, readNow?.path?.takeIf { readNow.root == "data" },
+            read = readBy(replayed?.reads.orEmpty(), "data"),
+        ),
         result = if (snapshot?.status == Status.DONE) jsonTree(toggles, "result", true, results(snapshot.results), null, null, emptyList())
         else jsonTree(toggles, "result", true, null, null, null, null),
         trace = Trace(
@@ -290,3 +298,16 @@ private fun readText(read: LastRead): String {
         else -> "$ref: a value that the policy made"
     }
 }
+
+/**
+ * True for a path of the document [root] that [reads] read: the path of a read or a path above it, which the policy
+ * went through, or a path below a read of a whole value. A read of the keys, the size or the type of a collection does
+ * not mark its members.
+ */
+private fun readBy(reads: List<Read>, root: String): (List<Value>) -> Boolean {
+    val paths = reads.filter { it.root == root && it.aspect != Aspect.ABSENT }
+    return { path -> paths.any { read -> read.path.startsWith(path) || (read.aspect == Aspect.VALUE && path.startsWith(read.path)) } }
+}
+
+/** True if the first items of this path are the items of [start]. */
+private fun List<Value>.startsWith(start: List<Value>) = start.size <= size && subList(0, start.size) == start

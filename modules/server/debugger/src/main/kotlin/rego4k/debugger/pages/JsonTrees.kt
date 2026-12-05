@@ -24,6 +24,7 @@ import rego4k.optins.Rego4kVolatile
     hit: List<Value>?,
     changed: List<Value>?,
     reveal: List<Value>?,
+    read: (List<Value>) -> Boolean = { false },
 ): JsonTree {
     val members = document?.let(::members)
     val roots = when {
@@ -31,7 +32,7 @@ import rego4k.optins.Rego4kVolatile
         members.isNullOrEmpty() -> listOf(TreeRoot(null, document, emptyList()))
         else -> members.map { (key, value) -> TreeRoot(keyText(key), value, listOf(key)) }
     }
-    return tree(toggles, scope, initially, roots, hit, changed, reveal)
+    return tree(toggles, scope, initially, roots, hit, changed, reveal, read)
 }
 
 /** A row at depth 0 of a [JsonTree]: a member with its [key], its [value] at the [path], and the [title] of its row. */
@@ -39,7 +40,8 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * The tree of the [roots] and their members, with the toggle [scope] of [toggles], open [initially]. The rows at [hit]
- * and below it are [TreeRow.hit], and the rows at [changed] and below it are [TreeRow.changed]. The tree reveals the
+ * and below it are [TreeRow.hit], and the rows at [changed] and below it are [TreeRow.changed]. A row is [TreeRow.read]
+ * if [read] is true for its path. The tree reveals the
  * row at [reveal]: the scope and each collection that holds the row are open. A set shows as an array, as in JSON.
  *
  * The toggle of a collection has a name from the scope and the path of the collection. Thus a collection keeps its
@@ -54,6 +56,7 @@ import rego4k.optins.Rego4kVolatile
     hit: List<Value>?,
     changed: List<Value>?,
     reveal: List<Value>?,
+    read: (List<Value>) -> Boolean = { false },
 ): JsonTree {
     val rows = ArrayList<TreeRow>()
     val pending = ArrayDeque<Item>()
@@ -65,7 +68,7 @@ import rego4k.optins.Rego4kVolatile
             val holds = reveal != null && reveal.size > root.path.size && reveal.startsWith(root.path)
             toggles.toggle(toggleName(scope, root.path), initially = false, revealed = holds)
         }
-        rows += TreeRow(shownBy.size, root.key, preview(root.value), root.path.startsWith(hit), root.path.startsWith(changed), toggle, shownBy, root.title)
+        rows += TreeRow(shownBy.size, root.key, preview(root.value), root.path.startsWith(hit), root.path.startsWith(changed), toggle, shownBy, root.title, read(root.path))
         if (toggle != null) {
             for ((key, value) in members.asReversed()) {
                 val text = if (root.value is Obj) keyText(key) else JsonWriter.write(key, escapeHtml = false).toString()

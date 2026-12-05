@@ -5,6 +5,7 @@ import rego4k.debugger.recordings.Snapshot
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.models.ToolOutput
 import rego4k.optins.Rego4kVolatile
+import rego4k.sources.reads.Read
 import rego4k.values.Value
 
 /**
@@ -14,8 +15,8 @@ import rego4k.values.Value
  */
 class PageState(val signals: Signals, val error: String?, val replayed: Replayed?, val notice: String? = null, val tool: ToolOutput? = null)
 
-/** The [snapshot] of a replay with the [input] and the [data]. */
-class Replayed(val input: Value?, val data: Value, val snapshot: Snapshot)
+/** The [snapshot] of a replay with the [input] and the [data], and the [reads] of the documents by the whole query. */
+class Replayed(val input: Value?, val data: Value, val snapshot: Snapshot, val reads: List<Read> = emptyList())
 
 /**
  * The toggles of a page as the models make them. Each toggle has its state in [open], the signal `open` of the request,

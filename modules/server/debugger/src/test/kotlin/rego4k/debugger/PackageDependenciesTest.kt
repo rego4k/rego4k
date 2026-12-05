@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test
  *   (`ast.encodings` and `encodings`) of `opa parse`, the formatter of `opa fmt` (`formatter`),
  *   and the explanations (`evaluator.tracers.explanations`) and the partial evaluation (`partial`) of `opa eval`.
  * - The styles take the design tokens of `rego4k-server-core` (`server.styles`).
+ * - `sources` and `sources.reads` give the parts of the input and the data that the whole query reads, from an
+ *   evaluation with a lazy input.
  *
  * Inside the module, the packages are layers, from the bottom up: `recordings` (the state of an evaluation from its
  * trace), `replays` (the replay of a query to a step), `signals` (the state of the page), `catalogs` (the bundles of
@@ -48,7 +50,7 @@ class PackageDependenciesTest {
                     resideInAnyPackage(
                         "rego4k", "rego4k.debugger..", "rego4k.ast", "rego4k.ast.terms", "rego4k.ast.encodings", "rego4k.evaluator", "rego4k.evaluator.tracers", "rego4k.evaluator.tracers.explanations", "rego4k.partial", "rego4k.values..", "rego4k.ast.sources", "rego4k.caches", "rego4k.parser.grammar",
                         "rego4k.encodings..", "rego4k.errors..", "rego4k.builtins..", "rego4k.stdlib", "rego4k.full", "rego4k.re2", "rego4k.optins",
-                        "rego4k.testing", "rego4k.formatter", "rego4k.server.styles",
+                        "rego4k.testing", "rego4k.formatter", "rego4k.server.styles", "rego4k.sources", "rego4k.sources.reads",
                     ),
                 ),
             )

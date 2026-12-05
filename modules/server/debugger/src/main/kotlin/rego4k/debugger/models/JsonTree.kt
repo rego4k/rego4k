@@ -19,7 +19,8 @@ class JsonTree(val toggle: Toggle, val rows: List<TreeRow>)
 /**
  * A row of a [JsonTree] at its [depth]: the [key] of a member of an object or the index of an item of an array, or
  * null, and the [text] of its value on one line, shortened with `…` if it is long. A row is [hit] if it is in the part
- * that the last read examined, and [changed] if it is in the last value that the rules gave.
+ * that the last read examined, and [changed] if it is in the last value that the rules gave. A row is [read] if the whole
+ * query reads it: its value, its keys, its size or its type.
  *
  * A collection with members has a [toggle] that shows its members. The row shows only while each toggle of [shownBy]
  * is open: the toggles of the collections that hold it. The [title] is a note on the row, or null, for example the name
@@ -34,4 +35,5 @@ class TreeRow(
     val toggle: Toggle?,
     val shownBy: List<Toggle>,
     val title: String?,
+    val read: Boolean = false,
 )

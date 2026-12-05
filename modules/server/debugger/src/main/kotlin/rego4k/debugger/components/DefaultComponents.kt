@@ -528,14 +528,15 @@ open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : Debu
 
     /**
      * The rows of the JSON [tree] in a box with the [id]. A click on the row of a collection opens or closes its
-     * members. The rows that the last read examined, or that the rules changed, have a colour.
+     * members. The rows that the last read examined, or that the rules changed, have a colour. The key of a row that
+     * the whole query reads is underlined.
      */
     protected fun FlowContent.tree(id: String, tree: JsonTree) {
         div("tree") {
             this.id = id
             var scrolled = false
             for (row in tree.rows) {
-                val classes = listOfNotNull("row", "parent".takeIf { row.toggle != null }, "hit".takeIf { row.hit }, "changed".takeIf { row.changed })
+                val classes = listOfNotNull("row", "parent".takeIf { row.toggle != null }, "hit".takeIf { row.hit }, "changed".takeIf { row.changed }, "read".takeIf { row.read })
                 div(classes.joinToString(" ")) {
                     style = "--depth: ${row.depth}"
                     shownWhen(row.shownBy)

@@ -296,7 +296,9 @@ The sections on the right show the state at the current step. A click on the tit
     body, for example `x` to `x$2`, and the row shows that name in its title. **Show N vars of the compiler** also
     shows the vars that the compiler makes, for example `$local3`.
   - **Input** and **Data**: the documents. The part that the last read examined has a blue background. A step that
-    reads a document opens the tree at the part that it reads.
+    reads a document opens the tree at the part that it reads. The key of each part that the whole query reads is underlined, so the
+    unread parts show which fields the policy does not need. The debugger finds them with one more evaluation, with a
+    lazy input and no tracer (`Recorded.reads`).
   - **Output document**: the values that the rules gave so far, at their paths in `data`. The last value is green.
   - **Result**: the result at the end.
 - **Call stack**: the last 500 steps of the trace, the newest first. Each row has the number of the step, the

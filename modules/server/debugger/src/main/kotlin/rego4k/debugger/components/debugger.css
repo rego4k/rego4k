@@ -176,6 +176,7 @@
 .tree .row:hover { background: var(--current); }
 .tree .row.hit { background: var(--read); box-shadow: inset 2px 0 var(--read-border); }
 .tree .row.changed { background: var(--changed); }
+.tree .row.read .key { text-decoration: underline dotted; text-underline-offset: 3px; }
 .tree .key { color: var(--accent); }
 
 /* The call stack: one frame for each step, the newest first. */
