@@ -7,6 +7,7 @@ import rego4k.bundles.Bundle
 import rego4k.errors.RegoException
 import rego4k.values.Obj
 import rego4k.values.Value
+import java.util.regex.Pattern
 
 /**
  * Runs the tests of Rego modules, as `opa test` does. A test is a rule whose name starts with `test_`, in any package.
@@ -32,6 +33,9 @@ interface TestRunner {
      */
     fun run(modules: Map<RegoFileName, RegoFile>, data: Value = Obj.EMPTY): List<TestResult>
 
+    /** Runs the tests of the modules and data files of [bundle]. */
+    fun runBundle(bundle: Bundle): List<TestResult> = run(bundle)
+
     companion object {
         /**
          * The test runner of rego4k ([RegoTestRunner]):
@@ -45,6 +49,9 @@ interface TestRunner {
          *   The default is the number of processors (`Runtime.getRuntime().availableProcessors()`). With `1`, the runner
          *   runs the tests one after the other on the current thread.
          */
+        @JvmStatic
+        @JvmOverloads
+        @JvmName("create")
         operator fun invoke(
             rego: Rego,
             filter: Regex? = null,
@@ -52,6 +59,17 @@ interface TestRunner {
             traced: Boolean = false,
             parallel: Int = Runtime.getRuntime().availableProcessors(),
         ): TestRunner = RegoTestRunner(rego, filter, strictBuiltinErrors, traced, parallel)
+
+        /** Creates a [TestRunner] with a Java [Pattern] [filter]. */
+        @JvmStatic
+        @JvmOverloads
+        fun create(
+            rego: Rego,
+            filter: Pattern?,
+            strictBuiltinErrors: Boolean = false,
+            traced: Boolean = false,
+            parallel: Int = Runtime.getRuntime().availableProcessors(),
+        ): TestRunner = RegoTestRunner(rego, filter?.toRegex(), strictBuiltinErrors, traced, parallel)
     }
 }
 

@@ -39,6 +39,8 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 object RegoTests {
     /** The dynamic tests of the policy files at [paths], read as `opa test <path>...` reads them (see [PolicyFiles.read]). */
+    @JvmStatic
+    @JvmOverloads
     fun junit(
         rego: Rego,
         vararg paths: File,
@@ -47,6 +49,8 @@ object RegoTests {
         junit(TestRunner(rego, traced = true), PolicyFiles.read(*paths.map(File::toPath).toTypedArray()), onFailure)
 
     /** The dynamic tests of the results of [runner] on [bundle]. */
+    @JvmStatic
+    @JvmOverloads
     fun junit(
         runner: TestRunner,
         bundle: Bundle,

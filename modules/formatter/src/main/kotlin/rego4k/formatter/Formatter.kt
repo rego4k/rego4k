@@ -37,6 +37,8 @@ object Formatter {
      * the module, it throws a [FormatException]. For example, OPA writes `default p.q()` as `default p.q()`, which does
      * not parse.
      */
+    @JvmStatic
+    @JvmOverloads
     fun format(source: String, file: String = "policy.rego"): String {
         val result = layout(Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(source, file), source)
         try {

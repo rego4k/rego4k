@@ -62,6 +62,8 @@ object OpaApi {
      * of a client that uses an [unsafeBuiltins], `http.send` by default (see [UnsafeBuiltins]). To let a trusted caller
      * call `http.send`, give `UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL`, and first read the danger that it documents.
      */
+    @JvmStatic
+    @JvmOverloads
     fun module(bundles: HostedBundles, unsafeBuiltins: UnsafeBuiltins = UnsafeBuiltins()): ServerModule =
         ServerModule("policies", Routes(bundles, unsafeBuiltins).all, DocumentPaths.joined("/v1/data", "/v1/policies"))
 

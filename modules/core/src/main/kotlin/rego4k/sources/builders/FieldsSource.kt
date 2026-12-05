@@ -4,6 +4,7 @@ import rego4k.sources.Node
 import rego4k.sources.Source
 import rego4k.values.Str
 import rego4k.values.Value
+import java.util.function.Supplier
 
 /**
  * An object with the keys of [fields]. The source of a key is made only when the policy reads the key, and only one time.
@@ -25,5 +26,12 @@ class FieldsSource(private val fields: Map<String, () -> Source>) : Source {
         val key = (path[0] as? Str)?.value ?: return Node.Absent
         val field = fields[key] ?: return Node.Absent
         return sources.getOrPut(key, field).node(path.drop(1))
+    }
+
+    companion object {
+        /** Creates a [FieldsSource] from Java [Supplier]s. */
+        @JvmStatic
+        fun of(fields: Map<String, Supplier<Source>>): FieldsSource =
+            FieldsSource(fields.mapValues { (_, supplier) -> supplier::get })
     }
 }

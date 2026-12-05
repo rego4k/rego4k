@@ -3,7 +3,7 @@ package rego4k.examples.java;
 import org.http4k.format.Moshi;
 import rego4k.encodings.JsonReader;
 import rego4k.encodings.JsonWriter;
-import rego4k.http4k.JsonNodesKt;
+import rego4k.http4k.Http4kJson;
 import rego4k.values.Arr;
 import rego4k.values.Bool;
 import rego4k.values.Null;
@@ -84,7 +84,7 @@ public final class ValuesAndJson {
      * Parses and serializes JSON through {@code rego4k-http4k-json} and Moshi.
      */
     public static String moshiRoundTrip(String json) {
-        Value value = JsonNodesKt.parseValue(Moshi.INSTANCE, json);
-        return Moshi.INSTANCE.compact(JsonNodesKt.fromValue(Moshi.INSTANCE, value));
+        Value value = Http4kJson.parseValue(Moshi.INSTANCE, json);
+        return Moshi.INSTANCE.compact(Http4kJson.fromValue(Moshi.INSTANCE, value));
     }
 }

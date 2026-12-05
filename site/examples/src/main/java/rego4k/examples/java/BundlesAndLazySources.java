@@ -1,16 +1,14 @@
 package rego4k.examples.java;
 
-import kotlin.jvm.functions.Function0;
 import rego4k.Recorded;
 import rego4k.Rego;
 import rego4k.bundles.Bundle;
 import rego4k.bundles.files.Manifest;
 import rego4k.bundles.hashing.BundleHash;
-import rego4k.bundles.hashing.HashKt;
+import rego4k.bundles.hashing.BundleHashing;
 import rego4k.bundles.hashing.RevisionHashTreatment;
-import rego4k.bundles.shaking.ShakeKt;
+import rego4k.bundles.shaking.BundleShaking;
 import rego4k.bundles.shaking.ShakenBundle;
-import rego4k.bundles.shaking.WasmModules;
 import rego4k.sources.Node;
 import rego4k.sources.Source;
 import rego4k.sources.ValueSource;
@@ -26,19 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /**
  * Demonstrates Java ergonomics for OPA bundles, tree shaking, hashing, and lazy {@link Source}s.
- *
- * <p>Good: {@code Bundle.Companion.read(Path)}, {@code compile}, {@code data}, and {@code write}
- * work with standard JDK types. {@link Source} is a functional interface, and {@link Node} is a
- * JVM sealed interface that supports Java 21 exhaustive {@code switch}.
- *
- * <p>Bad: {@link ShakeKt#shake} is a top-level extension function that loses varargs and requires
- * {@code WasmModules.Companion.getDROP()}, {@link HashKt#hash} returns a raw {@link String} because
- * {@code BundleHash} is a {@code @JvmInline} value class, {@code bundle.getManifest-D1fIvnc()} is
- * mangled and uncallable from Java, {@code ObjectSource} is Kotlin-delegate-only, and
- * {@link FieldsSource} takes Kotlin {@link Function0} instead of {@code java.util.function.Supplier}.
  */
 public final class BundlesAndLazySources {
     private BundlesAndLazySources() {
@@ -49,7 +38,7 @@ public final class BundlesAndLazySources {
      */
     public static BundleSummary inspectBundle(Path bundlePath, Value input) {
         Rego rego = EngineAndQueries.standardEngine();
-        Bundle bundle = Bundle.Companion.read(bundlePath);
+        Bundle bundle = Bundle.read(bundlePath);
         Rego.Policy policy = bundle.compile(rego);
         Obj data = bundle.data(rego);
         boolean allowed = policy.allowed("data.authz.allow", input, data);
@@ -57,34 +46,22 @@ public final class BundlesAndLazySources {
         ByteArrayOutputStream archive = new ByteArrayOutputStream();
         bundle.write(archive);
 
-        BundleHash hash = HashKt.hash(bundle, RevisionHashTreatment.EXCLUDED);
+        BundleHash hash = BundleHashing.hash(bundle, RevisionHashTreatment.EXCLUDED);
         Manifest manifest = bundle.getManifest();
-
-        // ShakeKt.shake loses Java varargs because wasmModules follows vararg entrypoints.
-        ShakenBundle shaken = ShakeKt.shake(
-            bundle,
-            rego,
-            new String[]{"authz/allow"},
-            WasmModules.Companion.getDROP()
-        );
+        ShakenBundle shaken = BundleShaking.shake(bundle, rego, "authz/allow");
         return new BundleSummary(allowed, archive.size(), hash, manifest, shaken.getBuiltins());
     }
 
     /**
      * Evaluates a policy with a lazy {@link FieldsSource} and records only the fields that the
      * policy reads.
-     *
-     * <p>Good: unused fields never run their supplier, and {@link Source} accepts a Java lambda.
-     * Bad: {@link FieldsSource} requires {@link Function0} instead of {@code Supplier},
-     * {@code ObjectSource} cannot be used from Java, and {@code Prepared.recorded} requires all 4
-     * positional arguments including a Kotlin {@code Function2}.
      */
     public static LazyEvaluation evaluateLazyInput(Path bundlePath) {
         Rego rego = EngineAndQueries.standardEngine();
-        Rego.Policy policy = Bundle.Companion.read(bundlePath).compile(rego);
+        Rego.Policy policy = Bundle.read(bundlePath).compile(rego);
         AtomicInteger unusedFieldLoads = new AtomicInteger();
 
-        Map<String, Function0<Source>> fields = Map.of(
+        Map<String, Supplier<Source>> fields = Map.of(
             "method", () -> new ValueSource(new Str("GET")),
             "user", () -> new ValueSource(Value.of(Map.of("roles", List.of("viewer")))),
             "expensiveAuditProfile", () -> {
@@ -92,17 +69,14 @@ public final class BundlesAndLazySources {
                 return new ValueSource(new Str("never-loaded"));
             }
         );
-        Source input = new FieldsSource(fields);
+        Source input = FieldsSource.of(fields);
 
-        Rego.Policy.Prepared prepared = policy.prepare("data.authz.allow");
-        Recorded recorded = prepared.recorded(input);
+        Recorded recorded = policy.prepare("data.authz.allow").recorded(input);
         return new LazyEvaluation(recorded, unusedFieldLoads.get());
     }
 
     /**
      * Inspects a {@link Node} from a custom {@link Source} with Java 21 exhaustive {@code switch}.
-     *
-     * <p>Good: {@link Source} is a SAM interface and {@link Node} is a real JVM sealed interface.
      */
     public static String describeNode(Source source, List<Value> path) {
         Node node = source.node(path);

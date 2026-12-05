@@ -36,6 +36,7 @@ class SignedInput(val claim: InputClaim, val signer: Trust.Signer, val envelope:
          * claim. If not, this function throws a [DecisionException] with the reason. It does not examine the time, the
          * entrypoint or the id: the receiver of the input decides what it accepts.
          */
+        @JvmStatic
         fun verify(envelope: String, upstreams: Trust): SignedInput {
             val parsed = Envelope.parse(envelope)
             val claim = InputClaim.of(Statement.of(parsed))

@@ -1,3 +1,5 @@
+@file:JvmName("BundleHashing")
+
 package rego4k.bundles.hashing
 
 import rego4k.bundles.Bundle

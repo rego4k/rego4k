@@ -36,6 +36,7 @@ class Signing @JvmOverloads constructor(
      * [default]. If [bundleName] is not null, each decision names the bundle, for example in a server that hosts more
      * than one bundle. The signer compiles [bundle] one time.
      */
+    @JvmOverloads
     fun decision(
         bundle: Bundle,
         bundleName: BundleName?,
