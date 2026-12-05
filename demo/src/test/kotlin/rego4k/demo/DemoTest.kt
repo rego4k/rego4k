@@ -298,6 +298,17 @@ class DemoTest {
     private fun chosenBundle() = driver.findElements(By.cssSelector("#bundle-choice a.chosen")).map { it.text }
 
     @Test
+    fun `Debugger in the navigation opens the decision of the first bundle with its first example, ready to debug`() {
+        driver.get("/")
+        driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Debugger" }.click()
+        assertEquals("default", text("bundle-name"))
+        assertEquals("decision := data.httpapi.authz.decision", text("query"))
+        assertTrue("alice-edits-a-report" in shown("#examples .selected"))
+        driver.findElement(By.id("start")).click()
+        assertEquals("Paused at step 5: Enter data.httpapi.authz.decision", text("status"))
+    }
+
+    @Test
     fun `Decisions in the navigation of each page opens the decisions of the first bundle with its first example`() {
         for (page in listOf("/", "/debugger/")) {
             driver.get(page)

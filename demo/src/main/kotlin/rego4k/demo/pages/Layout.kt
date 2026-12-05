@@ -201,7 +201,7 @@ private fun FlowContent.navigation() {
             attributes["data-class:open"] = "\$_menu"
             a("/") { +"Policies" }
             a(DECISIONS) { +"Decisions" }
-            a("/debugger/") { +"Debugger" }
+            a(DEBUG) { +"Debugger" }
             a("/shaking/") { +"Tree shaking" }
             a("/openapi") { +"OpenAPI" }
             a("https://rego4k.dev", classes = "outside") { +"rego4k.dev" }

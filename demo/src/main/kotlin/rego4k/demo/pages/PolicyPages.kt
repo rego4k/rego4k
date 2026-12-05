@@ -64,6 +64,7 @@ import rego4k.values.Str
  *   element `files`.
  * - `GET /decisions?bundle={name}&example={example}`: a redirect to the page of the decisions of the bundle, or of the
  *   first bundle if there is no parameter `bundle`. The choice of the bundle on the page of the decisions sends it.
+ * - `GET /debug`: a redirect to the debugger with the first bundle and its first example. The navigation opens it.
  * - `GET /policies/{name}/decisions?example={example}`: the page of the decisions, with the input of the example, or
  *   of the first example if there is no parameter `example`.
  * - `POST /policies/{name}/decisions`: ask the decision server for the decision of the input in the signals. The
@@ -124,6 +125,10 @@ class PolicyPages(
                 policy == null -> notFound
                 else -> redirect(request.query("example")?.let(policy::example)?.let(policy::decisionsUrl) ?: policy.decisionsPath)
             }
+        },
+        DEBUG bind GET to {
+            val policy = policies().first.firstOrNull()
+            redirect(policy?.examples?.firstOrNull()?.let(policy::debuggerUrl) ?: DEBUGGER)
         },
         "/policies/{name}/decisions" bind GET to { request ->
             val policy = policy(request.path("name")!!)

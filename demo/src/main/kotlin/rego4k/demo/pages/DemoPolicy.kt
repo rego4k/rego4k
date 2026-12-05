@@ -78,6 +78,9 @@ internal fun decisionsOf(bundle: String): String = "$DECISIONS?bundle=${encode(b
 /** The path of the tree shaking page. Its query parameters `bundle` and `entrypoint` give the bundle and the entrypoint. */
 internal const val SHAKING = "/shaking/"
 
+/** The path that opens the debugger with the first bundle, its decision and its first example, ready for a click on Debug. */
+internal const val DEBUG = "/debug"
+
 /** The path of the page of the debugger. Its query parameters `bundle`, `query` and `input` give the files, the query and the input. */
 internal const val DEBUGGER = "/debugger/"
 
