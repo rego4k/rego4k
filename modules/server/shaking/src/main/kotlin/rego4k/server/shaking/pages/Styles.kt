@@ -62,4 +62,9 @@ const val STYLES = """
   /* The page scrolls to the dry run, with the status line above it. */
   #shaking main { scroll-margin-top: 96px; }
 }
+/* A finger needs about 44px. */
+@media (pointer: coarse), (max-width: 900px) {
+  #shaking button, #shaking select, #shaking input { min-height: 44px; }
+  #shaking .chip button.remove { min-width: 44px; }
+}
 """

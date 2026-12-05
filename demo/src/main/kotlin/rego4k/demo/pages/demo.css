@@ -199,3 +199,12 @@ body {
 .api-docs pre { font: var(--weight-body) var(--text-sm)/var(--leading-code) var(--font-mono); border-radius: var(--radius-md); padding: var(--space-4) var(--space-6); }
 .api-docs .version { color: var(--color-muted); }
 .api-docs .operation, .api-docs th, .api-docs td { border-color: var(--color-border); }
+
+/* A narrow or a touch screen: no hints of keys, and links and buttons of 44px, the size that a finger needs. */
+@media (pointer: coarse), (max-width: 900px) {
+  .key-hint { display: none; }
+  .page button, .page .button, .page .examples button, .decisions button, .page input, .decisions .new-example input { min-height: 44px; }
+  .decisions .bundle-choice summary, .decisions .bundle-choice a { padding-block: 10px; }
+  .page .policies li a { padding-block: 10px; }
+  .decisions .switch, .docs-link, #modules .chip { display: inline-flex; align-items: center; min-height: 44px; }
+}

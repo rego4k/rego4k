@@ -217,3 +217,11 @@
   #debugger:has(main.replaying) > header { order: 1; position: sticky; bottom: 0; z-index: 2; max-height: 30vh; overflow: auto; background: var(--bg); border-top: 1px solid var(--border); }
   #debugger:has(main.replaying) h1 { display: none; }
 }
+/* A finger needs about 44px. The rows of the panels are closer together, because a step shows many of them. */
+@media (pointer: coarse), (max-width: 900px) {
+  :where(#debugger) button { min-width: 44px; min-height: 44px; }
+  .bundles li, .examples .example, .entrypoint-list .entrypoint, .section-title { padding-block: 12px; }
+  .query .text-editor .colours, .query textarea.text { padding-block: 13px; }
+  .query textarea.text { height: 44px; }
+  .scope-title, .tree .row.parent, .frame { padding-block: 7px; }
+}

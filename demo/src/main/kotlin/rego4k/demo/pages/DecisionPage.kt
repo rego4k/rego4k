@@ -97,7 +97,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, bundles: List<String>, ex
                     on(Action(policy.decisionsPath, DECIDE_KEY))
                     +"Decide"
                 }
-                span("hint") { +DECIDE_KEY.label }
+                span("hint key-hint") { +DECIDE_KEY.label }
                 label("switch") {
                     title = "Also evaluate the decision with Rego(..., pure = true): only the pure and the provided builtins"
                     input(InputType.checkBox) {

@@ -84,3 +84,8 @@ request-failure p { position: fixed; left: 16px; right: 16px; bottom: 56px; z-in
   .ide > nav { align-self: stretch; max-height: 120px; }
   .ide .code { max-height: 55vh; }
 }
+/* A finger needs about 44px. */
+@media (pointer: coarse), (max-width: 900px) {
+  .files li { padding-block: 12px; }
+  .tree-actions button, .tree-actions .path { min-height: 44px; }
+}
