@@ -149,7 +149,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         id = "tour"
         attributes["aria-labelledby"] = "tour-title"
         div("tour-head") {
-            h2 { id = "tour-title"; +"What changes when the engine is JVM-native?" }
+            h2 { id = "tour-title"; +"Why use rego4k instead of OPA in JVM applications?" }
         }
         band(
             "surface",
