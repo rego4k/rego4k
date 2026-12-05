@@ -5,7 +5,7 @@ import rego4k.ast.Body
 import rego4k.ast.terms.Term
 import rego4k.builtins.Builtin
 import rego4k.compiler.RegoCompiler
-import rego4k.compiler.checks.RuleGraph
+import rego4k.compiler.checks.graphs.RuleGraph
 import rego4k.compiler.typecheck.CheckedRules
 import rego4k.compiler.typecheck.TypeChecker
 import rego4k.compiler.typecheck.TypedRule
