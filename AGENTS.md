@@ -86,6 +86,20 @@ reader can see that it is correct. We care about these qualities:
       The server writes the markup of the component with kotlinx.html. Keep its state in Datastar signals.
     - Keep each `data-*` expression to one short action or condition. Put longer code in a component.
     - Test each component in the headless browser (`BrowserTest`), with no messages in the console.
+11. **Keep the public API ergonomic from Java.** Java callers must be able to use every public, non-`@Rego4kVolatile`
+    API without Kotlin stdlib wrappers or internal markers. `./gradlew check` enforces the bytecode rules below on each
+    library module (task `javaInterop`).
+    - Do not use `@JvmInline value class` in a public, non-`@Rego4kVolatile` API. Use a regular `data class` instead.
+    - Put `@JvmOverloads` on each public constructor and function whose trailing parameters have default values.
+    - Put `@JvmStatic` on `Companion.invoke` (with `@JvmName("create")` or `@JvmName("of")`) and on companion factories.
+      Put `@JvmField` on public companion constants such as `EMPTY`, `NONE` and `UNLIMITED`.
+    - Give each top-level file with Java-callable extension functions a clean `@file:JvmName` (for example
+      `PureBuiltins`, `StandardRego` and `BundleShaking`), and add a Java-friendly overload when an extension takes a
+      marker object or hides varargs.
+    - Provide `java.time.Duration` and `java.util.regex.Pattern` bridges alongside `kotlin.time.Duration` and
+      `kotlin.text.Regex`, and provide `java.util.function` overloads where a Kotlin callback returns `Unit` or lives in
+      a `Map`.
+    - Test new public entry points from Java in `site/examples/src/test/java/rego4k/examples/java/`.
 
 ## Commits: make small, frequent commits
 
