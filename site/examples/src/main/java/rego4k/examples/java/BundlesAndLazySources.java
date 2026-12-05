@@ -3,9 +3,6 @@ package rego4k.examples.java;
 import kotlin.jvm.functions.Function0;
 import rego4k.Recorded;
 import rego4k.Rego;
-import rego4k.budgets.Budget;
-import rego4k.builtins.contexts.ImpureCalls;
-import rego4k.builtins.contexts.PrintHook;
 import rego4k.bundles.Bundle;
 import rego4k.bundles.files.Manifest;
 import rego4k.bundles.hashing.BundleHash;
@@ -25,8 +22,6 @@ import rego4k.values.Value;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -100,23 +95,7 @@ public final class BundlesAndLazySources {
         Source input = new FieldsSource(fields);
 
         Rego.Policy.Prepared prepared = policy.prepare("data.authz.allow");
-        Recorded recorded = prepared.recorded(
-            input,
-            Obj.EMPTY,
-            Map.of(),
-            (lazyInput, lazyData) -> prepared.result(
-                lazyInput,
-                lazyData,
-                false,
-                Instant.EPOCH,
-                ZoneId.of("UTC"),
-                Obj.EMPTY,
-                null,
-                ImpureCalls.Companion.getLIVE(),
-                PrintHook.Companion.getNONE(),
-                Budget.UNLIMITED
-            )
-        );
+        Recorded recorded = prepared.recorded(input);
         return new LazyEvaluation(recorded, unusedFieldLoads.get());
     }
 

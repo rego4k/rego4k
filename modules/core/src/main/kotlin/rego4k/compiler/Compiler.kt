@@ -49,6 +49,8 @@ interface Compiler {
          * The compiler of rego4k, with the type checker of OPA. [builtins] are the types of the builtins, by name.
          * [generative] are the names of the builtins that give any number of results, for example `walk`.
          */
+        @JvmStatic
+        @JvmName("create")
         operator fun invoke(builtins: Map<String, FunctionType>, generative: Set<String>): Compiler =
             RegoCompiler(builtins, generative, TypeChecker(functionTypes(builtins)))
     }

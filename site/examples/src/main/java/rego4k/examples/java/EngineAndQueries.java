@@ -1,29 +1,19 @@
 package rego4k.examples.java;
 
-import rego4k.PolicySourcesKt;
 import rego4k.Rego;
-import rego4k.RegoFile;
-import rego4k.RegoFileName;
-import rego4k.RegoKt;
 import rego4k.ast.Expr;
 import rego4k.ast.Module;
 import rego4k.budgets.Budget;
 import rego4k.builtins.Builtins;
-import rego4k.builtins.contexts.ImpureCalls;
-import rego4k.builtins.contexts.PrintHook;
 import rego4k.caches.RegoCache;
 import rego4k.caches.lru.CacheStatistics;
 import rego4k.caches.lru.LruCache;
-import rego4k.compiler.Compiler;
-import rego4k.engines.StandardRegoKt;
+import rego4k.engines.StandardRego;
 import rego4k.errors.RegoException;
-import rego4k.evaluator.Evaluator;
 import rego4k.evaluator.QueryResult;
 import rego4k.evaluator.tracers.TraceEvent;
 import rego4k.evaluator.tracers.explanations.Explanation;
-import rego4k.parser.grammar.MetadataBlocks;
 import rego4k.parser.grammar.Parser;
-import rego4k.partial.PartialOptions;
 import rego4k.partial.PartialResult;
 import rego4k.provided.ProvidedKt;
 import rego4k.re2.Re2Engine;
@@ -38,19 +28,9 @@ import java.time.InstantSource;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Demonstrates Java ergonomics for {@link Rego}, compilation, queries, caches, budgets, and errors.
- *
- * <p>Good: standard JDK types ({@link Path}, {@link Instant}, {@link InstantSource}, {@link ZoneId}),
- * unchecked {@link RegoException} with static code constants, Java lambdas for {@code Tracer} and
- * {@code PrintHook}, and small component interfaces for decoration.
- *
- * <p>Bad: {@code *Kt} extension classes, {@code Companion.invoke}, 10-argument calls with no
- * {@code @JvmOverloads}, uncallable {@code @JvmInline} value classes ({@code RegoFileName},
- * {@code RegoFile}, {@code kotlin.time.Duration} in {@link Budget}), and the cache bypass of
- * {@code compileModules}.
  */
 public final class EngineAndQueries {
     private EngineAndQueries() {
@@ -58,87 +38,55 @@ public final class EngineAndQueries {
 
     /**
      * Builds the standard engine from Java.
-     *
-     * <p>Kotlin: {@code Rego.standard(Re2Engine)}.
-     * Java must call the top-level extension function on {@link StandardRegoKt} and pass all 3
-     * arguments, including {@code Rego.Companion}, {@code Re2Engine.INSTANCE}, and the cache.
      */
     public static Rego standardEngine() {
-        return StandardRegoKt.standard(
-            Rego.Companion,
-            Re2Engine.INSTANCE,
-            RegoCache.Companion.getNONE()
-        );
+        return StandardRego.create(Re2Engine.INSTANCE);
     }
 
     /**
      * Builds a pure engine with a fixed clock, zone, and cache.
-     *
-     * <p>Kotlin sets only the named arguments that change.
-     * Java must pass all 10 positional arguments to {@code Rego.Companion.invoke}, and it must
-     * manually add {@link RegoKt#getMetadataBuiltins()} when it constructs the default compiler.
      */
     public static Rego reproducibleEngine(Instant fixedTime, RegoCache cache) {
-        // Two modules define a top-level class named StdlibKt: rego4k.stdlib.StdlibKt (pure) and
-        // rego4k.full.StdlibKt (all builtins). A Java file can import only one by simple name.
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE)
             .plus(ProvidedKt.getStdlib(Builtins.Provided.INSTANCE));
-        Builtins withMetadata = builtins.plus(RegoKt.getMetadataBuiltins());
-        Parser parser = Parser.Companion.invoke(builtins, MetadataBlocks.ANNOTATIONS);
-        Compiler compiler = Compiler.Companion.invoke(withMetadata.getTypes(), builtins.getGenerative());
-        return Rego.Companion.invoke(
-            builtins,
-            parser,
-            compiler,
-            Evaluator.Companion.invoke(),
-            cache,
-            InstantSource.fixed(fixedTime),
-            ZoneId.of("Europe/London"),
-            Obj.EMPTY,
-            Budget.UNLIMITED,
-            true
-        );
+        return Rego.builder(builtins)
+            .clock(InstantSource.fixed(fixedTime))
+            .localZone(ZoneId.of("Europe/London"))
+            .cache(cache)
+            .pure(true)
+            .build();
     }
 
     /**
      * Compiles a directory of policies from Java.
-     *
-     * <p>Kotlin: {@code rego.compile(policies)}.
-     * Java calls {@link PolicySourcesKt#compile(Rego, Path...)}.
      */
     public static Rego.Policy compileDirectory(Rego rego, Path policies) {
-        return PolicySourcesKt.compile(rego, policies);
+        return rego.compileFiles(policies);
     }
 
     /**
-     * Compiles an in-memory Rego source string through {@code Rego.compile}, using the engine cache.
+     * Compiles an in-memory Rego source string, using the engine cache.
      */
     public static Rego.Policy compileString(Rego rego, String fileName, String source) {
-        return rego.compile(Map.of(new RegoFileName(fileName), new RegoFile(source)));
+        return rego.compile(fileName, source);
     }
 
     /**
-     * Evaluates {@code allowed}, {@code eval}, and {@code query} on a compiled policy.
-     *
-     * <p>Every call must pass trailing defaults such as {@code Obj.EMPTY} because
-     * none of these methods have {@code @JvmOverloads}.
+     * Evaluates {@code data.authz.allow} on a compiled policy.
      */
     public static boolean evaluateAllowed(Rego.Policy policy, Value input) {
-        return policy.allowed("data.authz.allow", input, Obj.EMPTY);
+        return policy.allowed("data.authz.allow", input);
     }
 
     /**
      * Evaluates a query expression and returns its value, or {@code null} if undefined.
      */
     public static Value evaluateValue(Rego.Policy policy, String query, Value input) {
-        return policy.eval(query, input, Obj.EMPTY);
+        return policy.eval(query, input);
     }
 
     /**
      * Runs a prepared query with a custom timestamp, print hook, and strict builtin errors.
-     *
-     * <p>Good: {@link PrintHook} is a functional interface, so a Java method reference works.
-     * Bad: {@code Prepared.result} requires all 10 positional arguments even to change one option.
      */
     public static QueryResult evaluatePreparedAt(
         Rego.Policy policy,
@@ -148,27 +96,18 @@ public final class EngineAndQueries {
         boolean strictBuiltinErrors,
         List<String> printed
     ) {
-        Rego.Policy.Prepared prepared = policy.prepare(query);
-        PrintHook printHook = printed::add;
-        return prepared.result(
-            input,
-            Obj.EMPTY,
-            strictBuiltinErrors,
-            timestamp,
-            ZoneId.of("UTC"),
-            Obj.EMPTY,
-            null,
-            ImpureCalls.Companion.getLIVE(),
-            printHook,
-            Budget.UNLIMITED
-        );
+        return policy.prepare(query)
+            .query()
+            .input(input)
+            .timestamp(timestamp)
+            .localZone(ZoneId.of("UTC"))
+            .strictBuiltinErrors(strictBuiltinErrors)
+            .printHook(printed::add)
+            .execute();
     }
 
     /**
      * Traces a query and formats OPA's full explanation.
-     *
-     * <p>Good: {@code Tracer} accepts a Java method reference ({@code events::add}), and
-     * {@link Explanation#FULL} is a standard Java enum.
      */
     public static List<String> explainQuery(Rego.Policy policy, String query, Value input) {
         List<TraceEvent> events = new ArrayList<>();
@@ -178,23 +117,20 @@ public final class EngineAndQueries {
 
     /**
      * Runs partial evaluation on a policy with an unknown reference.
-     *
-     * <p>Good: {@link PartialOptions} has a no-argument constructor.
-     * Bad: {@code policy.partial} still requires all 5 positional arguments.
      */
     public static PartialResult partialEvaluate(Rego.Policy policy, String query, Value input, List<String> unknowns) {
-        return policy.partial(query, input, Obj.EMPTY, unknowns, new PartialOptions());
+        return policy.partial(query, input, Obj.EMPTY, unknowns);
     }
 
     /**
-     * Constructs time-limited and step-limited {@link Budget} values from Java.
+     * Constructs a time-limited and step-limited {@link Budget}.
      */
     public static Budget limitedBudget(Duration time, long steps) {
         return new Budget(time, steps);
     }
 
     /**
-     * Constructs a step-only {@link Budget} from Java.
+     * Constructs a step-only {@link Budget}.
      */
     public static Budget stepBudget(long steps) {
         return Budget.ofSteps(steps);
@@ -204,22 +140,20 @@ public final class EngineAndQueries {
      * Compiles a directory twice with an {@link LruCache} and returns its statistics.
      */
     public static CacheStatistics cacheStatistics(Path policies) {
-        LruCache cache = RegoCache.Companion.invoke(64L * 1024 * 1024, 100, InstantSource.system());
-        Rego rego = StandardRegoKt.standard(Rego.Companion, Re2Engine.INSTANCE, cache);
-        PolicySourcesKt.compile(rego, policies);
-        PolicySourcesKt.compile(rego, policies);
+        LruCache cache = RegoCache.create(64L * 1024 * 1024, 100);
+        Rego rego = StandardRego.create(Re2Engine.INSTANCE, cache);
+        rego.compileFiles(policies);
+        rego.compileFiles(policies);
         return cache.getStatistics();
     }
 
     /**
      * Decorates {@link Parser} to record each parsed file name.
-     *
-     * <p>Good: {@link Parser} is a 2-method interface, so decorating it in Java is straightforward.
      */
     public static List<String> decorateParser(Path policies) {
         List<String> parsed = new ArrayList<>();
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE);
-        Parser delegate = Parser.Companion.invoke(builtins, MetadataBlocks.ANNOTATIONS);
+        Parser delegate = Parser.create(builtins);
         Parser recording = new Parser() {
             @Override
             public Module parseModule(String source, String file) {
@@ -233,28 +167,13 @@ public final class EngineAndQueries {
                 return delegate.parseQuery(source);
             }
         };
-        Builtins withMetadata = builtins.plus(RegoKt.getMetadataBuiltins());
-        Rego rego = Rego.Companion.invoke(
-            builtins,
-            recording,
-            Compiler.Companion.invoke(withMetadata.getTypes(), builtins.getGenerative()),
-            Evaluator.Companion.invoke(),
-            RegoCache.Companion.getNONE(),
-            InstantSource.system(),
-            ZoneId.systemDefault(),
-            Obj.EMPTY,
-            Budget.UNLIMITED,
-            false
-        );
-        PolicySourcesKt.compile(rego, policies);
+        Rego rego = Rego.builder(builtins).parser(recording).build();
+        rego.compileFiles(policies);
         return parsed;
     }
 
     /**
      * Catches {@link RegoException} and reads its static error code and formatted message.
-     *
-     * <p>Good: {@link RegoException} extends {@link RuntimeException}, and its {@code const val}
-     * codes such as {@link RegoException#PARSE} are real static fields in Java.
      */
     public static String catchParseError(String brokenSource) {
         Rego rego = standardEngine();

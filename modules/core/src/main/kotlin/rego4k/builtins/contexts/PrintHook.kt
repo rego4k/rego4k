@@ -25,6 +25,7 @@ fun interface PrintHook {
 
     companion object {
         /** Keeps nothing. */
+        @JvmField
         val NONE = PrintHook { }
     }
 }

@@ -32,6 +32,8 @@ interface Evaluator {
 
     companion object {
         /** The evaluator of rego4k. */
+        @JvmStatic
+        @JvmName("create")
         operator fun invoke(): Evaluator = RegoEvaluator
     }
 }

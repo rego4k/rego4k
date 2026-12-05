@@ -6,18 +6,25 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import rego4k.Rego;
+import rego4k.RegoKt;
 import rego4k.budgets.Budget;
+import rego4k.builtins.Builtins;
+import rego4k.builtins.contexts.ImpureCalls;
 import rego4k.caches.RegoCache;
 import rego4k.caches.lru.CacheStatistics;
 import rego4k.caches.lru.LruCache;
+import rego4k.compiler.Compiler;
 import rego4k.errors.RegoException;
+import rego4k.evaluator.Evaluator;
 import rego4k.evaluator.QueryResult;
 import rego4k.partial.PartialResult;
+import rego4k.re2.Re2Engine;
 import rego4k.signing.verifier.Decision;
 import rego4k.signing.verifier.Principal;
 import rego4k.signing.verifier.Sha256;
 import rego4k.signing.verifier.bundles.BundleName;
 import rego4k.signing.verifier.inputs.SignedInput;
+import rego4k.stdlib.StdlibKt;
 import rego4k.testing.Outcome;
 import rego4k.testing.junit.RegoTests;
 import rego4k.values.Bool;
@@ -98,7 +105,7 @@ class JavaErgonomicsTest {
         assertEquals(2, partial.queriesJson().size());
 
         List<String> printed = new ArrayList<>();
-        Rego reproducible = EngineAndQueries.reproducibleEngine(FIXED_TIME, RegoCache.Companion.getNONE());
+        Rego reproducible = EngineAndQueries.reproducibleEngine(FIXED_TIME, RegoCache.NONE);
         Rego.Policy clockPolicy = EngineAndQueries.compileString(
             reproducible,
             "clock.rego",
@@ -141,7 +148,7 @@ class JavaErgonomicsTest {
 
     @Test
     void compileStringUsesCache() {
-        LruCache cache = RegoCache.Companion.invoke(1024 * 1024, 10, InstantSource.system());
+        LruCache cache = RegoCache.create(1024 * 1024, 10);
         Rego rego = EngineAndQueries.reproducibleEngine(FIXED_TIME, cache);
         String source = "package demo\n\nallow := true\n";
 
@@ -150,6 +157,30 @@ class JavaErgonomicsTest {
         assertSame(first.getCompiled(), second.getCompiled());
         assertEquals(1L, cache.getStatistics().getMisses());
         assertEquals(1L, cache.getStatistics().getHits());
+    }
+
+    @Test
+    void buildersSupportAllOptions() {
+        Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE);
+        Builtins withMeta = builtins.plus(RegoKt.getMetadataBuiltins());
+        Rego rego = Rego.builder(builtins)
+            .compiler(Compiler.create(withMeta.getTypes(), builtins.getGenerative()))
+            .evaluator(Evaluator.create())
+            .runtime(Value.of(Map.of("env", "test")))
+            .budget(Budget.ofSteps(10_000L))
+            .build();
+        Rego.Policy policy = rego.compile("demo.rego", "package demo\n\nx := data.v\n");
+        List<Object> traced = new ArrayList<>();
+        QueryResult result = policy.prepare("data.demo.x")
+            .query()
+            .data(Value.of(Map.of("v", 7)))
+            .runtime(Obj.EMPTY)
+            .tracer(traced::add)
+            .impureCalls(ImpureCalls.LIVE)
+            .budget(Budget.ofSteps(5_000L))
+            .execute();
+        assertEquals(List.of(List.of(new Num(7))), result.getExpressions());
+        assertFalse(traced.isEmpty());
     }
 
     @Test

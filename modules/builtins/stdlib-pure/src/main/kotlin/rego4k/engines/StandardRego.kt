@@ -1,3 +1,5 @@
+@file:JvmName("StandardRego")
+
 package rego4k.engines
 
 import rego4k.Rego
@@ -20,5 +22,11 @@ import rego4k.stdlib.stdlib
  * val policy = Rego.standard(Re2Engine).compile(Path.of("policies"))
  * ```
  */
+@JvmOverloads
 fun Rego.Companion.standard(regex: RegexEngine, cache: RegoCache = RegoCache.NONE): Rego =
     Rego(Builtins.Pure.stdlib(regex), cache = cache)
+
+/** A new engine with the pure builtins of OPA's standard library, for callers that do not use Kotlin companion extensions. */
+@JvmOverloads
+fun create(regex: RegexEngine, cache: RegoCache = RegoCache.NONE): Rego =
+    Rego.standard(regex, cache)
