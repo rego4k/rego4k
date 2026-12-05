@@ -2,11 +2,15 @@ package rego4k.partial.copypropagation
 
 import rego4k.ast.Body
 import rego4k.ast.Expr
+import rego4k.ast.With
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.ArrayCompr
+import rego4k.ast.terms.ArrayTerm
+import rego4k.ast.terms.ObjectTerm
+import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.ObjectCompr
 import rego4k.ast.terms.Ref
@@ -28,7 +32,10 @@ import rego4k.partial.terms.termVars
 import rego4k.partial.terms.terms
 import rego4k.partial.terms.transform
 import rego4k.partial.terms.walkRefs
+import rego4k.values.Arr
 import rego4k.values.Bool
+import rego4k.values.Obj
+import rego4k.values.SetV
 
 /**
  * OPA's copy propagation of the residual queries (`copypropagation.CopyPropagator`): it removes the vars that only
@@ -83,7 +90,7 @@ class CopyPropagator(private val livevars: Set<Var>, private val arity: (String)
         val unsafe = result.flatMapTo(HashSet()) { safetyVars(it) }.apply { removeAll(safe) }
         for ((k, v) in removed.entries.sortedWith { a, b -> compareTerms(b.key, a.key) }) {
             val removedEq = Expr(TermExpr(eq(k, v)))
-            val outputs = outputVars(removedEq, safe::contains, arity)
+            val outputs = outputVars(collectionTerms(removedEq), safe::contains, arity)
             val providesSafety = unsafe.any { it in outputs }
             if (providesSafety) unsafe.removeAll(outputs)
             val safeVarRef = v is Ref && v.path.isEmpty() && (v.head as? Var)?.name in safe
@@ -174,10 +181,34 @@ class CopyPropagator(private val livevars: Set<Var>, private val arity: (String)
 
     private fun placeholderRef(k: Var, v: Term): Expr? = if (k in placeholders && v is Ref) Expr(TermExpr(v)) else null
 
+    /**
+     * [e] with each ground array, set and object as a term of its items. The partial evaluator holds a ground collection
+     * as a [Scalar], but the safety check of the compiler unifies only collection terms: `["a"] = [x]` binds `x`.
+     */
+    private fun collectionTerms(e: Expr): Expr {
+        val kind = (e.kind as? TermExpr)?.let { TermExpr(collectionTerms(it.term)) } ?: e.kind
+        return e.copy(kind = kind, with = e.with.map { With(it.target, collectionTerms(it.value)) })
+    }
+
+    private fun collectionTerms(t: Term): Term = when (t) {
+        is Scalar -> when (val v = t.value) {
+            is Arr -> ArrayTerm(v.items.map { collectionTerms(Scalar(it)) }, t.location)
+            is SetV -> SetTerm(v.map { collectionTerms(Scalar(it)) }, t.location)
+            is Obj -> ObjectTerm(v.entries.map { (k, x) -> collectionTerms(Scalar(k)) to collectionTerms(Scalar(x)) }, t.location)
+            else -> t
+        }
+        is Call -> t.copy(args = t.args.map(::collectionTerms))
+        is Ref -> Ref(collectionTerms(t.head), t.path.map(::collectionTerms), t.location)
+        is ArrayTerm -> ArrayTerm(t.items.map(::collectionTerms), t.location)
+        is SetTerm -> SetTerm(t.items.map(::collectionTerms), t.location)
+        is ObjectTerm -> ObjectTerm(t.entries.map { (k, x) -> collectionTerms(k) to collectionTerms(x) }, t.location)
+        else -> t
+    }
+
     /** The vars that [body] binds after the [safe] vars (OPA's `OutputVarsFromBody`). */
     private fun outputVarsOfBody(body: Body, safe: Set<String>): Set<String> {
         val o = HashSet(safe)
-        body.forEach { o += outputVars(it, o::contains, arity) }
+        body.forEach { o += outputVars(collectionTerms(it), o::contains, arity) }
         return o - safe
     }
 

@@ -144,7 +144,6 @@ g1-2940/reversed	OPA_ERROR	03b0895e795e
 g1-2943/partial	VALUES	904a5d396b7b
 g1-2952/partial	REGO4K_ERROR	fbf775222a0a
 g1-2954/partial	VALUES	bda17fd3ae6a
-g1-2984/partial	VALUES	bd9033eb5e24
 g1-2993/partial	VALUES	de0edcbe525d
 g1-3013/partial	VALUES	e7d36eb24376
 g1-3019/partial	VALUES	e7b3c93aee4f
