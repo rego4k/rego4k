@@ -54,6 +54,7 @@ some properties need no oracle at all. Thus the fuzzer makes random combinations
 | `threads/results` | one prepared query gives the same result on many threads as on one thread, and the shared cache never returns the policy of another key. | 60 programs |
 | `rest/opa` | rego4k's REST API never gives a server error for a request that OPA answers with a client error, and copies OPA's error body shape. | 100 requests |
 | `formatter/opa-fmt` | the formatter gives the text of `opa fmt`, byte for byte, and a second format agrees with `opa fmt` (see [The formatter](#the-formatter-formatteropa-fmt)). | no |
+| `x509/damaged` | the X.509 parser does not crash on a damaged certificate, and its certificate parsers accept the same inputs as OPA (see [The X.509 parser](#the-x509-parser-x509damaged)). | 1000 certificates |
 
 ### Tree shaking
 
@@ -372,6 +373,27 @@ The target does not run in the gate (`gateCount` is 0). The fuzzer found a crash
 parentheses at the end of the source, without a line break after it (`r := (1 < 3)`); the fix of `Source.loc` removed
 it. On 2000 cases of seed 1, the remaining differences are one gap: `opa fmt` writes a keyword in a rule head key as a
 ref in brackets (`r[data.d["in"]]`), but rego4k keeps the dot. The nightly run and the soak run surface it.
+
+### The X.509 parser (`x509/damaged`)
+
+`DamagedCertificates.kt` feeds damaged and edge-case certificates to the X.509 parser of rego4k (the port of Go's
+crypto/x509 in `rego4k-builtins-stdlib-pure`) through the `crypto.x509.*` and `crypto.parse_private_keys` builtins. It
+mutates valid certificates: it flips bytes, truncates, inserts bytes, zeroes a region, or makes random bytes. It
+examines two properties:
+- The parser does not crash: it gives a value or a clean builtin error, never an exception, an endless loop or a use of
+  all the memory. The parser runs through a builtin, so an exception in it becomes an `eval_internal_error`, and the
+  target re-throws it, so the fuzzer records it as a crash. A case that takes more than the time limit is a fault too.
+- For the certificate parsers (`parse_certificates` and `parse_certificate_request`), rego4k and `opa eval` accept the
+  same inputs (`DISPOSITION`). The target does not compare the fields of a parsed certificate, because the JSON of
+  rego4k differs from Go's in some rare fields (see `HANDOFF.md`, "x509 output"). It does not compare the disposition of
+  the key builtins (`parse_rsa_private_key` and `crypto.parse_private_keys`), because rego4k skips an invalid key block
+  where OPA gives Go's error (a documented difference); it only checks that they do not crash.
+
+The seeds are in `certificates.txt`: a sample of the unique certificates of
+[x509-limbo](https://github.com/C2SP/x509-limbo) (`limbo.json`, Apache-2.0), with a certificate request and an RSA key.
+On 2000 certificates of seed 1, rego4k did not crash, and its certificate parsers agreed with OPA on each one.
+Google Wycheproof (https://github.com/C2SP/wycheproof) has no X.509 certificate vectors: it tests crypto primitives, so
+x509-limbo gives the certificates.
 
 ## Comparison
 

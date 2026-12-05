@@ -23,6 +23,7 @@ import rego4k.fuzz.signing.SignedDecisions
 import rego4k.fuzz.suite.suiteCases
 import rego4k.fuzz.threads.ConcurrentResults
 import rego4k.fuzz.targets.Target
+import rego4k.fuzz.x509.DamagedCertificates
 import rego4k.re2.Re2Engine
 import java.io.File
 import kotlin.random.Random
@@ -50,6 +51,7 @@ fun targets(tools: Tools): List<Target<*>> = with(tools) {
         ConcurrentResults(programs),
         RestApi(opa),
         FormatPrograms(programs, opa),
+        DamagedCertificates(opa),
     )
 }
 
