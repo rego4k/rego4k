@@ -88,8 +88,8 @@ class ShakingPage(
                     ?: notFound(state)
             },
             *Script.entries.map { it.route }.toTypedArray(),
-            "/$SHAKE" bind POST to { request -> act(signals(request).added().copy(file = 0)) },
-            "/$BUNDLE" bind POST to { request -> act(signals(request).copy(entrypoints = emptyList(), entrypoint = "", file = 0)) },
+            "/$SHAKE" bind POST to { request -> act(signals(request).added().copy(file = 0), Changed.DRY_RUN) },
+            "/$BUNDLE" bind POST to { request -> act(signals(request).copy(entrypoints = emptyList(), entrypoint = "", file = 0), Changed.DRY_RUN) },
             "/$ADD" bind POST to { request -> edit(signals(request).added()) },
             "/$REMOVE/{index}" bind POST to { request ->
                 val index = request.path("index")?.toIntOrNull()
@@ -97,11 +97,11 @@ class ShakingPage(
             },
             "/$FILES/{index}" bind POST to { request ->
                 val index = request.path("index")?.toIntOrNull()
-                if (index == null) Response(NOT_FOUND) else act(signals(request).copy(file = index))
+                if (index == null) Response(NOT_FOUND) else act(signals(request).copy(file = index), Changed.FILE)
             },
             "/$VIEWS/{view}" bind POST to { request ->
                 val view = request.path("view")?.let(View::of)
-                if (view == null) Response(NOT_FOUND) else act(signals(request).copy(view = view))
+                if (view == null) Response(NOT_FOUND) else act(signals(request).copy(view = view), Changed.FILE)
             },
         ),
     )
@@ -120,7 +120,7 @@ class ShakingPage(
             content = {
                 div(classes = SIGNALS) {
                     attributes["data-signals"] = model.state.json()
-                    shaking(components, model)
+                    shaking(components, model, changed = null)
                     requestFailure()
                 }
             },
@@ -128,10 +128,13 @@ class ShakingPage(
         frame.page(this, elements)
     }
 
-    /** The response of an action in the [state]: an event that patches the signals, and an event that replaces the element `shaking`. */
-    private fun act(state: PageState): Response {
+    /**
+     * The response of an action that changes the part [changed], in the [state]: an event that patches the signals, and an
+     * event that replaces the element `shaking`.
+     */
+    private fun act(state: PageState, changed: Changed): Response {
         val model = ShakingModel.of(state, bundles) ?: return notFound(state)
-        return patch(model.state) { shaking(components, model) }
+        return patch(model.state) { shaking(components, model, changed) }
     }
 
     /**

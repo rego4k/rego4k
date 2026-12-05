@@ -72,8 +72,8 @@
 :where(#debugger) main.editing.explorer-closed { grid-template-columns: 40px minmax(0, 1fr); }
 :where(#debugger) main.replaying.explorer-closed { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr); }
 @media (max-width: 900px) {
-  /* While the page edits, the explorer has the actions on the files above the tree, so it gets more height. */
-  :where(#debugger) main.editing > nav { max-height: 240px; }
+  /* The explorer of the debugger closes, so it can have more height while it is open. */
+  :where(#debugger) main.ide > nav { max-height: 300px; }
 }
 
 :where(#debugger) input, :where(#debugger) textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -208,7 +208,7 @@
   :where(#debugger) main.replaying :is(.sources, .source-bar) { display: contents; }
   :where(#debugger) main.replaying .code { flex: none; height: 55vh; max-height: none; }
   :where(#debugger) main.replaying .controls { position: sticky; top: 0; z-index: 2; flex-wrap: nowrap; justify-content: space-between; }
-  :where(#debugger) main.replaying .controls button { min-width: 44px; min-height: 44px; justify-content: center; }
+  :where(#debugger) main.replaying .controls button { min-width: 44px; justify-content: center; }
   :where(#debugger) main.replaying .query { flex: none; }
   /* The closed explorer is one row with a name. */
   :where(#debugger) main.explorer-closed > .explorer .collapse { display: flex; align-items: center; gap: 6px; }

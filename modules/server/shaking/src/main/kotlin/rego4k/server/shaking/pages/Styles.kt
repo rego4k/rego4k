@@ -57,5 +57,9 @@ const val STYLES = """
 #shaking .legend { max-height: none; margin-bottom: 6px; }
 #shaking .legend .line { white-space: normal; }
 #shaking .panel .files li { cursor: default; }
-@media (max-width: 900px) { #shaking .explorer { max-height: 240px; } }
+@media (max-width: 900px) {
+  #shaking .explorer, #shaking .code { max-height: none; }
+  /* The page scrolls to the dry run, with the status line above it. */
+  #shaking main { scroll-margin-top: 96px; }
+}
 """

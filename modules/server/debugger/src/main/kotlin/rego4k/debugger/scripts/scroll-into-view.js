@@ -4,7 +4,8 @@
 // scroll the page or the other boxes around it, as `Element.scrollIntoView` does, so the toolbar of the page stays in view.
 //
 // With the attribute `page`, the component scrolls the page (see `scrollPageIntoView` in components/Datastar.kt): its parent
-// then starts at the top of the window. If the whole parent is in view, the page does not scroll.
+// then starts at the top of the window. If the whole parent is in view, the page does not scroll. Then the component removes
+// itself, so that the next response of the server puts it in the page again, and the page scrolls again.
 
 import { rocket } from "./datastar.js";
 
@@ -29,6 +30,12 @@ rocket("scroll-into-view", {
     mode: "light",
     setup({ host }) {
         // The server patches the page in one pass. The next frame has the layout of the whole patch.
-        requestAnimationFrame(() => { if (host.parentElement) (host.hasAttribute("page") ? scrollPage : scrollItsBox)(host.parentElement); });
+        requestAnimationFrame(() => {
+            const parent = host.parentElement;
+            if (!parent) return;
+            if (!host.hasAttribute("page")) return scrollItsBox(parent);
+            scrollPage(parent);
+            host.remove();
+        });
     },
 });

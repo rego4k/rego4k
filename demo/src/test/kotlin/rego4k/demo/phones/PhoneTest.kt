@@ -71,6 +71,49 @@ class PhoneTest {
         }
     }
 
+    @Test
+    fun `the page of the decisions opens with Decide in view and no hint of a key, and scrolls to each decision`() {
+        follow("Decisions")
+        assertEquals(emptyList<String>(), hidden(listOf("decide")))
+        assertEquals("0", browser.text("[...document.querySelectorAll('.key-hint')].filter(e => e.offsetHeight > 0).length"))
+        repeat(2) {
+            browser.eval("scrollTo(0, 0); document.getElementById('decide').click()")
+            browser.waitUntil("scrollY > 0 && ${inView("#decision h2")}")
+        }
+        browser.eval("scrollTo(0, 0); document.querySelectorAll('#explorer .example')[1].click()")
+        browser.waitUntil("document.querySelectorAll('#explorer .example')[1].classList.contains('focused')")
+        assertEquals("0", browser.text("scrollY"))
+        assertEquals("", browser.errors())
+    }
+
+    @Test
+    fun `the tree shaking page scrolls to the dry run after Shake, and to the file after a click on a file`() {
+        follow("Tree shaking")
+        assertEquals(emptyList<String>(), hidden(listOf("shake")))
+        browser.eval("document.getElementById('shake').click()")
+        browser.waitUntil("scrollY > 0 && ${inView("#status")} && ${inView("#explorer .file")}")
+        browser.eval("document.querySelector('#explorer .file').click()")
+        browser.waitUntil(inView("#file-title"))
+        assertEquals("", browser.errors())
+    }
+
+    @Test
+    fun `the link Debugger opens an example with Debug in view, and Debug stops in its policy`() {
+        follow("Debugger")
+        assertEquals(emptyList<String>(), hidden(listOf("start")))
+        assertEquals("decision := data.httpapi.authz.decision", browser.text("document.getElementById('query').value"))
+        browser.click("start", "document.querySelector('main.replaying') !== null")
+        browser.waitUntil(inView("#code .line.current .number"))
+        assertEquals("", browser.errors())
+    }
+
+    /** Opens the page of the [link] in the menu, from the list of the policies. */
+    private fun follow(link: String) {
+        browser.open(base, "/")
+        browser.click("menu-button", inView("#menu a"))
+        browser.open(base, browser.text("[...document.querySelectorAll('#menu a')].find(a => a.textContent === '$link').getAttribute('href')"))
+    }
+
     /** The element that the button of the menu controls, and if it is open, as a screen reader says it. */
     private fun menuButton() = browser.text("(b => b.getAttribute('aria-controls') + ' ' + b.getAttribute('aria-expanded'))(document.getElementById('menu-button'))")
 

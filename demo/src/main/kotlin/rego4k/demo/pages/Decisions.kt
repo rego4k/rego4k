@@ -15,6 +15,7 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import rego4k.demo.verifications.verification
 import rego4k.debugger.colours.jsonSpans
+import rego4k.debugger.components.scrollPageIntoView
 import rego4k.debugger.components.spans
 import rego4k.debugger.models.Action
 import rego4k.demo.bundles.PureDecision
@@ -108,8 +109,13 @@ internal fun FlowContent.decision(policy: DemoPolicy, input: EditorText, calls: 
         id = "decision"
         when {
             input.errors.isNotEmpty() -> for (error in input.errors) p("text-error") { +error }
-            calls.isEmpty() -> p("hint") { +"Click Decide or press ${DECIDE_KEY.label} to ask the decision server." }
+            calls.isEmpty() -> p("hint") {
+                +"Click Decide"
+                span("key-hint") { +" or press ${DECIDE_KEY.label}" }
+                +" to ask the decision server."
+            }
         }
+        if (calls.isNotEmpty()) scrollPageIntoView()
         for (call in calls) {
             h2 { +call.title }
             // The signed decision links to the page of its format.

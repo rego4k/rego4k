@@ -28,6 +28,7 @@ import rego4k.bundles.shaking.dryruns.DryRunFile
 import rego4k.bundles.shaking.dryruns.KeptRule
 import rego4k.debugger.components.DebuggerComponents
 import rego4k.debugger.components.on
+import rego4k.debugger.components.scrollPageIntoView
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Explorer
 import rego4k.debugger.pages.explorerRows
@@ -36,8 +37,20 @@ import rego4k.debugger.signals.SourceFile
 // The HTML of the tree shaking page. The explorer and the code view are the components of the debugger. Each button
 // sends a Datastar `@post` to a path relative to the page, and the response replaces the element `shaking`.
 
-/** The element with the id `shaking`: the form, the status line, and the explorer, the code view and the summary of the dry run. */
-fun FlowContent.shaking(components: DebuggerComponents, model: ShakingModel) {
+/** The part of the page that an action of the user changes. On a narrow screen, the page scrolls to it. */
+enum class Changed {
+    /** The dry run, below the status line. */
+    DRY_RUN,
+
+    /** The file in the code view. */
+    FILE,
+}
+
+/**
+ * The element with the id `shaking`: the form, the status line, and the explorer, the code view and the summary of the
+ * dry run. [changed] is the part that the last action changed, or null for a new page.
+ */
+fun FlowContent.shaking(components: DebuggerComponents, model: ShakingModel, changed: Changed?) {
     div {
         id = "shaking"
         header {
@@ -49,8 +62,12 @@ fun FlowContent.shaking(components: DebuggerComponents, model: ShakingModel) {
         model.dryRun?.let { dryRun ->
             val index = model.state.file.coerceIn(0, maxOf(0, dryRun.files.size - 1))
             main("ide") {
+                if (changed == Changed.DRY_RUN) scrollPageIntoView()
                 nav("explorer") { explorer(components, dryRun, index) }
-                section("sources") { dryRun.files.getOrNull(index)?.let { source(components, it, model.state.view) } }
+                section("sources") {
+                    if (changed == Changed.FILE) scrollPageIntoView()
+                    dryRun.files.getOrNull(index)?.let { source(components, it, model.state.view) }
+                }
                 section("panels") {
                     dryRun.files.getOrNull(index)?.let { keptRules(it, model.keptRules) }
                     summary(dryRun)

@@ -511,8 +511,11 @@ The modules are:
     of the debugger (`--bg`, `--panel`, `--tok-keyword`, `--mono` and so on) to the tokens on the `body`. Code is on
     the green block. `BrowserTest` checks each page at 390 and 1440 px in both themes, and `./gradlew :demo:shots`
     saves the screenshots to `.scratch/demo-shots/`. See "The look" in the README of the demo. `BrowserTest` sends
-    more than 300 requests in 10 s, so its demo has only `SecurityHeaders` as its limits. With the rate limit, the
-    demo rejected a script of a web component with 429, and `<theme-switch>` did not start (2026-12-04).
+    more than 300 requests in 10 s, so its demo has no limits. The static files of the demo never go through the limits:
+    the rate limit once rejected a script of a web component with 429, and `<theme-switch>` did not start (2026-12-04).
+  - On a phone (2026-12-05): at 900 px and less, the parts of each IDE stack, and the page scrolls. The navigation is a menu.
+    `PhoneTest` uses the pages at 390 x 750 px. The link **Debugger** goes to `/debug`, which opens the first bundle with its
+    first example, at each width, because the server does not know the width of the window.
   - On 2026-12-03, the WebKit of JavaFX in the devcontainer drew no glyph for the characters U+0070 to U+007F (`p` to
     `z`, `{`, `|`, `}`), in each font, also on a page with no styles. The screenshots of the debugger have the same
     fault. The layout checks still work, but read the text of the screenshots on the Mac.

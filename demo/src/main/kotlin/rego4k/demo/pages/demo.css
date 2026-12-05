@@ -140,7 +140,14 @@ body {
 .decisions .example-description code { font: var(--text-xs) var(--font-mono); }
 .decisions .input .text-editor { flex: 1 1 auto; min-height: var(--space-24); }
 .decisions .input textarea.text { height: 100%; resize: none; }
-@media (max-width: 900px) { .decisions .input .text-editor { flex: none; height: 30vh; } }
+@media (max-width: 900px) {
+  .decisions .ide > nav { max-height: none; }
+  /* The button Decide is in view when the page opens: it stays at the bottom of the window until the page scrolls to it.
+     The box around it goes away, so that it sticks in all the height of the IDE. */
+  .decisions .ide > .input { display: contents; }
+  .decisions .input .text-editor { flex: none; height: 30vh; }
+  .decisions .input .actions { position: sticky; bottom: 0; z-index: 2; padding: var(--space-2) 0; background: var(--color-bg); border-top: var(--line) solid var(--color-border); }
+}
 .decisions .input textarea.signed-input { font: var(--text-xs)/var(--leading-code) var(--font-mono); padding: var(--space-2) var(--space-3); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); resize: vertical; }
 .decisions .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: var(--space-2) 0 0; font-size: var(--text-sm); }
 .decisions .hint, .decisions .time { color: var(--color-muted); }
