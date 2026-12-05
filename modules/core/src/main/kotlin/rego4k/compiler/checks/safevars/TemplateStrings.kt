@@ -99,14 +99,16 @@ import rego4k.compiler.checks.safevars.vars.allVars
      * The errors of the parts of the call of a template string. A part that is not a var is a set comprehension
      * `{x | x = part}` at the location of the part. The names of the vars that [Expansion] makes start with `$`. Only a
      * wildcard of the source has such a name too. A part that calls a [generative] builtin has only the error for the
-     * call, without a location, as in OPA.
+     * call, without a location, as in OPA. If the vars of a part are bound, the check examines the template strings in
+     * the closures of the part, for example `$"{ [y | y := $"{x}"] }"`.
      */
-    private fun parts(call: Call, safe: (String) -> Boolean): List<RegoException> =
+    private suspend fun parts(call: Call, safe: (String) -> Boolean): List<RegoException> =
         (call.args[0] as ArrayTerm).items.filterIsInstance<SetCompr>().flatMap { part ->
             val relation = calledBuiltin(part)?.takeIf { it in generative }
             if (relation != null) listOf(RegoException(RegoException.COMPILE, "illegal call to relation built-in '$relation' that may cause multiple outputs", null))
             else part.body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }.filter { !safe(it) && (isWildcard(it) || !it.startsWith('$')) }.sorted()
                 .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", part.location) }
+                .ifEmpty { closure(part.body, emptyList(), safe, safe) }
         }
 
     /**

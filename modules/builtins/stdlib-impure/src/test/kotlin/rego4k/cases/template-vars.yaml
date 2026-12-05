@@ -132,3 +132,19 @@ cases:
   query: "x := $\"{walk(1)}\""
   want_error_code: rego_compile_error
   want_error: "illegal call to relation built-in 'walk' that may cause multiple outputs"
+- note: "template strings/a template string in a comprehension of a part has its own check"
+  modules:
+  - |
+    package p
+
+    r if { e := $"{ {1: m | m := $"{[1, n]}" } }" }
+  query: "x := data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "var n is undeclared"
+- note: "template strings/a template string in a comprehension of a part of a query has its own check"
+  query: "e := $\"{ {1: m | m := $\"{[1, n]}\" } }\""
+  want_error_code: rego_compile_error
+  want_error: "var n is undeclared"
+- note: "template strings/a template string in a comprehension of a part can use an outer var"
+  query: "x := 1; e := $\"{ [y | y := $\"{[x]}\"] }\""
+  want_result: [{"x": 1, "e": "[\"[1]\"]"}]
