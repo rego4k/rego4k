@@ -357,9 +357,9 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             li {
                 strong { +"30 million" }
                 p {
-                    +"generated cases compared with OPA, plus "
+                    +"generated cases compared with OPA. Each commit compares 30,142 cases. Each night runs 50,000 more programs, and "
                     a("https://pitest.org") { +"PIT" }
-                    +" mutation testing on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "
+                    +" mutation tests on a part of the code. "
                     a("/verification/") { +"How we test rego4k" }
                     +"."
                 }

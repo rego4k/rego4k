@@ -214,8 +214,8 @@ ideas that are not designed yet.
 Coding agents wrote most of the engine code of rego4k. The verification compares rego4k with OPA: OPA's conformance
 suite, about 2400 more cases with results from the OPA binary, and differential fuzzing against the OPA binary before
 each commit. Mutation testing finds the gaps in the tests. A soak run compared 30 million generated cases
-with OPA, and ran [PIT](https://pitest.org) on each package of the library. The build runs a fuzz gate of 25,642 cases on
-each commit, and each night it runs 50,000 more programs and a part of the mutation tests. Benchmark thresholds fail the build when rego4k gets much
+with OPA. The build runs a fuzz gate of 30,142 cases on each commit. Each night it runs 50,000 more programs, and a part of
+the mutation tests with [PIT](https://pitest.org). Benchmark thresholds fail the build when rego4k gets much
 slower than native OPA. The modules are in
 [`verification`](verification/README.md). [Testing and verification](https://rego4k.dev/verification/) describes each
 layer, when it runs, the GitHub Actions build, and how to update the pinned version of OPA.
