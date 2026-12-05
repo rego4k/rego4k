@@ -323,7 +323,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             ) { +"Each difference is listed and explained" }; +"."
             }
             }
-            li { strong { +"4× faster" }; p { +"than native OPA on the benchmark's policies: 3.4 to 3.6 µs against 13.6 to 15.7 µs per evaluation." } }
+            li { strong { +"3× faster" }; p { +"than native OPA: 2.8 times on average, over 225 cases of OPA's conformance suite." } }
             // The numbers of the soak run of 2026-12-04 (verification/soak/state/report.md of that run).
             li {
                 strong { +"30 million" }

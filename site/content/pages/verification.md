@@ -35,6 +35,9 @@ On 2026-12-02, after the fixes, three runs of `benchGate` gave a **ratio** of 0.
 (rego4k 3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs): rego4k is about 4 times as fast. Before the fixes, the ratio
 was 0.67. See "Finding" in [HANDOFF.md](HANDOFF.md).
 
+On 2026-12-04, one run of `benchGate` on an **idle machine** gave a **ratio** of 0.363: rego4k is about 2.8 times as
+fast. The home page gives this number.
+
 These policies are **small** (microseconds for each evaluation), so the **fixed cost** of each evaluation is the
 largest part of the time. The results do not show the performance of large policies.
 
