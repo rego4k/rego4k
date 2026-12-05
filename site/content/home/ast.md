@@ -1,4 +1,4 @@
-rego4k, parses Rego source code as **Kotlin data classes** that are easy to work with. Rules, expressions and terms are 
+rego4k parses Rego source code as **Kotlin data classes** that are easy to work with. Rules, expressions and terms are 
 sealed interfaces, so a `when` over them is exhaustive, and the compiler tells you about the case that you forgot.
 
 **Analyse:** find the rules that read a part of the input, the builtins that a bundle calls, or the rules that break
