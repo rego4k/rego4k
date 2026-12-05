@@ -8,6 +8,7 @@ import kotlinx.html.HtmlBlockTag
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.article
+import kotlinx.html.button
 import kotlinx.html.code
 import kotlinx.html.dd
 import kotlinx.html.div
@@ -184,17 +185,17 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             { +"Tree shaking: smaller bundles to audit that only version for real changes" }) {
             div("band-example") {
                 unsafe { +shake.html("Deploy.kt", "rego4k-bundles-core") }
-                div("before-after") {
-                    div {
-                        p("label") { +"Before" }
-                        unsafe { +beforePolicy.html("authz/policy.rego", "the service's policy") }
-                        unsafe { +beforeRoles.html("lib/roles.rego", "shared by each service") }
+                div("shake-files") {
+                    attributes["data-signals:shaken"] = "false"
+                    attributes["data-class:shaken"] = "\$shaken"
+                    div("switch") {
+                        attributes["role"] = "group"
+                        attributes["aria-label"] = "The files before or after the shake"
+                        shakeButton("Before", "!\$shaken", pressed = true, click = "\$shaken = false")
+                        shakeButton("After the shake for authz/allow", "\$shaken", pressed = false, click = "\$shaken = true")
                     }
-                    div {
-                        p("label") { +"After the shake for authz/allow" }
-                        unsafe { +afterPolicy.html("authz/policy.rego", "audit is gone") }
-                        unsafe { +afterRoles.html("lib/roles.rego", "can_audit is gone") }
-                    }
+                    unsafe { +beforePolicy.html("authz/policy.rego", "the service's policy", shorter = afterPolicy) }
+                    unsafe { +beforeRoles.html("lib/roles.rego", "shared by each service", shorter = afterRoles) }
                 }
             }
         }
@@ -411,6 +412,15 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             attributes["aria-hidden"] = "true"; +"→"
         }; +link
         }
+    }
+
+    /** A button of the switch of the shaken files. It is pressed while the Datastar expression [isPressed] is true. */
+    private fun FlowContent.shakeButton(label: String, isPressed: String, pressed: Boolean, click: String) = button {
+        attributes["type"] = "button"
+        attributes["aria-pressed"] = pressed.toString()
+        attributes["data-attr:aria-pressed"] = "String($isPressed)"
+        attributes["data-on:click"] = click
+        +label
     }
 
     /** The name of the module [artifactId] as a chip: a link to its section of the docs. */

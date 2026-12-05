@@ -16,14 +16,27 @@ class CodeBlock private constructor(val language: String, val code: String, val 
      * caption is `build.gradle.kts` for a Gradle build file, and the name of the file of an example in the language of
      * the block, for example `authz.rego`. Else the caption is the language, for example `rego` for Rego in a Kotlin
      * test. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home
-     * page. Below the code of an example, a link goes to its lines in the file on GitHub.
+     * page. Below the code of an example, a link goes to its lines in the file on GitHub. If the block has a [shorter]
+     * version, each line that the shorter version does not have is marked as deleted.
      */
-    fun html(caption: String = defaultCaption, note: String? = null, layoutClass: String? = null): String =
+    fun html(caption: String = defaultCaption, note: String? = null, layoutClass: String? = null, shorter: CodeBlock? = null): String =
         "<figure class=\"${listOfNotNull("code", layoutClass).joinToString(" ")}\"><figcaption><span>${Colours.escape(caption)}</span>" +
             (note?.let { "<span>${Colours.escape(it)}</span>" } ?: "") +
-            "</figcaption><pre><code>${Colours.html(language, code)}</code></pre>" +
+            "</figcaption><pre><code>${if (shorter == null) Colours.html(language, code) else linesOf(shorter)}</code></pre>" +
             (example?.let { "<a class=\"code-source\" href=\"${it.url}\">${Colours.escape(it.file.name)}, lines ${it.lines.first} to ${it.lines.last}, on GitHub</a>" } ?: "") +
             "</figure>"
+
+    /** The HTML of each line of the code. The lines of [shorter] are lines of this block, in the same order. */
+    private fun linesOf(shorter: CodeBlock): String {
+        val kept = ArrayDeque(shorter.code.lines())
+        val html = code.lines().joinToString("") { line ->
+            val deleted = line != kept.firstOrNull()
+            if (!deleted) kept.removeFirst()
+            "<span class=\"line${if (deleted) " deleted" else ""}\">${Colours.html(language, line)}\n</span>"
+        }
+        require(kept.isEmpty()) { "The shorter version has lines that the block does not have: $kept" }
+        return html
+    }
 
     private val defaultCaption get() = when {
         language == "gradle" -> "build.gradle.kts"

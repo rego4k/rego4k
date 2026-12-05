@@ -112,6 +112,27 @@ class BrowserTest {
         assertEquals(emptyList<String>(), console(browser))
     }
 
+    /** The files of the tree shaking band: first with the deleted lines marked, and without them after a click on After. */
+    @Test
+    fun `the switch of the tree shaking band hides the deleted lines, and shows them again`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.resize(1440, HEIGHT)
+        browser.open("http://localhost:${server.address.port}/")
+        fun lines() = browser.text("Array.from(document.querySelectorAll('.shake-files .line')).filter(e => e.offsetHeight > 0 && e.textContent.trim()).map(e => e.textContent.split(/[ (]/)[0] + (e.classList.contains('deleted') ? ' deleted' : '')).join()")
+        fun pressed() = browser.text("document.querySelector('.shake-files [aria-pressed=true]').textContent")
+        fun click(label: String) = browser.eval("Array.from(document.querySelectorAll('.shake-files button')).find(e => e.textContent.startsWith('$label')).click()")
+        val before = "package,import,allow,audit deleted,package,is_admin,can_audit deleted"
+        assertEquals(listOf(before, "Before"), listOf(lines(), pressed()))
+        assertEquals("true", browser.text("Array.from(document.querySelectorAll('.shake-files pre')).every(e => e.scrollWidth <= e.clientWidth)"))
+        click("After")
+        browser.waitUntil("document.querySelector('.shake-files').classList.contains('shaken')")
+        assertEquals(listOf("package,import,allow,package,is_admin", "After the shake for authz/allow"), listOf(lines(), pressed()))
+        click("Before")
+        browser.waitUntil("!document.querySelector('.shake-files').classList.contains('shaken')")
+        assertEquals(listOf(before, "Before"), listOf(lines(), pressed()))
+        assertEquals(emptyList<String>(), console(browser))
+    }
+
     /**
      * Loads the page at [url], and waits until the web component `<theme-switch>` runs: Rocket removes `data-ignore`
      * from it when Datastar has applied the attributes of its button.

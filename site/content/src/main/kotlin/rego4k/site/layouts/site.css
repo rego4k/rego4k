@@ -233,10 +233,15 @@ a.chip:hover { border-color: var(--color-accent); }
 .prose blockquote p:last-child { margin-bottom: 0; }
 .prose .screenshot { margin-block: var(--space-6) var(--space-8); }
 
-/* Tree shaking on the home page: the files before the shake, and after it. One column, and two from 60rem. A column
-   has a minimum width of 0, so that a long line of code scrolls in its block and the page does not scroll sideways. */
-.before-after { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
-.before-after .label { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); }
-@media (min-width: 60rem) {
-  .before-after { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+/* Tree shaking on the home page: two files, with the lines that the shake deletes on dark red, as in the demo. The switch
+   hides these lines. A long line wraps, so that the files have no scrollbars. */
+.shake-files { margin-top: var(--space-4); }
+.shake-files .switch { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.shake-files .switch button { font: var(--weight-medium) var(--text-sm)/var(--leading-tight) var(--font-body); padding: var(--space-2) var(--space-4); border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); cursor: pointer; }
+.shake-files .switch button:hover { color: var(--color-text); }
+.shake-files .switch button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-text); }
+.shake-files pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shake-files .line { display: block; }
+.shake-files .line.deleted { background: color-mix(in srgb, var(--color-error) 45%, black); }
+.shake-files .line.deleted span { color: inherit; }
+.shake-files.shaken .line.deleted { display: none; }
