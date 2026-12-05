@@ -63,5 +63,6 @@ dependencies {
     implementation(project(":builtins-stdlib"))
     implementation(project(":builtins-re2"))
     implementation(project(":bundles-core"))
+    implementation(project(":signing-signer"))
     implementation(libs.snakeyaml.engine)
 }

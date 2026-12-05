@@ -15,6 +15,7 @@ import rego4k.fuzz.shaking.ManyEntrypoints
 import rego4k.fuzz.shaking.ShakenResults
 import rego4k.fuzz.shaking.ShakenResultsInOpa
 import rego4k.fuzz.shaking.UnreachableCode
+import rego4k.fuzz.signing.SignedDecisions
 import rego4k.fuzz.suite.suiteCases
 import rego4k.fuzz.targets.Target
 import rego4k.re2.Re2Engine
@@ -38,6 +39,7 @@ fun targets(tools: Tools): List<Target<*>> = with(tools) {
         OpaTarget("partial/forms", listOf("rego4k.partial"), gateCount = 1000, builtins, { OpaEval(opa) }) { seed, index ->
             listOf(PolicyCase.of("g$seed-$index/forms", programs.partial(seed, index)))
         },
+        SignedDecisions(),
     )
 }
 

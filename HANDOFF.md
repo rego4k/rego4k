@@ -1907,7 +1907,9 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
     `Targets.kt`, and gets the gate, the nightly run, the soak run, the findings and the reports (see "Add a target" in
     its README). Partial evaluation and tree shaking are its first targets after the comparison with OPA. Add these
     targets, each in its own task, in this order:
-    1. Signature checking: random changes to valid attestations and to certificate chains must never verify.
+    1. Done (`signing/tampering`): the target signs a decision, then mutates the DSSE envelope (the payload, the
+       signature, a digest, a field or the certificate chain). The verifier must reject each tamper or give the same
+       decision, never a different one. It found a crash on a tampered certificate (now fixed, see item above).
     2. Reading bundles: archives that expand to a large size, odd and duplicate paths, and broken manifests, compared with
        OPA. `BundleArchive.read` has no limit of size today.
     3. The budget of an evaluation: each builtin with very large arguments must stop in time.

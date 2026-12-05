@@ -48,6 +48,7 @@ some properties need no oracle at all. Thus the fuzzer makes random combinations
 | `shaking/many-entrypoints` | a second shake changes nothing, the order of the entrypoints changes nothing, and a shake for two entrypoints gives each one the result of its own shake. | 500 programs |
 | `partial/soundness` | the residual queries and the support modules give the result of a normal evaluation, when the unknowns have their values. | 1500 programs |
 | `partial/forms` | rego4k gives the residual queries of `opa eval --partial`, with random unknowns and options. | 1000 programs |
+| `signing/tampering` | a signed decision verifies before a tamper, and after a change to the payload, the signature, a digest or the certificate chain the verifier rejects it or gives the same decision, never a different one. | 60 decisions |
 
 ### Tree shaking
 
