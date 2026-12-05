@@ -20,6 +20,7 @@ a reader can copy a working program, and not only a fragment.
 | `rego4k.examples.decision` | [The format of a signed decision](https://rego4k.dev/decision/v3/) | The in-toto statement of a signed decision. `StatementTest` holds the statement of the page, and compares its fields with a signed statement. |
 | `rego4k.examples.divergences` (tests) | [Divergences from OPA](https://rego4k.dev/divergences/) | Each fragment of Rego of the page, in a test that evaluates it with rego4k and checks the result that the page states. |
 | `rego4k.examples.docs.*` | [The docs](https://rego4k.dev/docs/) | One package for each page of the docs, for example `docs.engine` for "Rego and its parts". A test of each package runs its programs. |
+| `rego4k.examples.java` | Java ergonomics appraisal | Java demonstrations of what works well and what is hard or blocked when Java code calls rego4k (`EngineAndQueries`, `ValuesAndJson`, `CustomBuiltins`, `BundlesAndLazySources`, `SigningAndServer`, `TestingAndTools`). `JavaErgonomicsTest` runs them. |
 
 Each code block of Kotlin or Rego of a page is the lines of a program or a test between `// example <name>` and
 `// example end` (`#` in Rego). The generator of the site ([`site/content`](../content/README.md)) reads them from the
