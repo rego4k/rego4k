@@ -1910,8 +1910,11 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
     1. Done (`signing/tampering`): the target signs a decision, then mutates the DSSE envelope (the payload, the
        signature, a digest, a field or the certificate chain). The verifier must reject each tamper or give the same
        decision, never a different one. It found a crash on a tampered certificate (now fixed, see item above).
-    2. Reading bundles: archives that expand to a large size, odd and duplicate paths, and broken manifests, compared with
-       OPA. `BundleArchive.read` has no limit of size today.
+    2. Done (`bundles/reading`): the target makes hostile `.tar.gz` archives (a header that claims a huge size, paths
+       with `..`, an absolute start or odd characters, duplicate paths, many entries, deep nesting, a truncated
+       archive, a pax or GNU long name, and a signed or a delta bundle). `BundleArchive.read` and `Bundle.read` must
+       read each one without a crash and with bounded memory, and reject it with a `BundleException` or an
+       `IOException`. A clean bundle has the same acceptance as `opa build`.
     3. The budget of an evaluation: each builtin with very large arguments must stop in time.
     4. One compiled policy on many threads gives the same results as on one thread.
     5. The REST API: random and broken requests to rego4k and to `opa run --server`.
