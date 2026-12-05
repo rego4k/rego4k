@@ -1915,7 +1915,11 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
        archive, a pax or GNU long name, and a signed or a delta bundle). `BundleArchive.read` and `Bundle.read` must
        read each one without a crash and with bounded memory, and reject it with a `BundleException` or an
        `IOException`. A clean bundle has the same acceptance as `opa build`.
-    3. The budget of an evaluation: each builtin with very large arguments must stop in time.
+    3. Done (`budget/limits`): the target makes a pathological query whose smallest amount of work is more than the
+       steps of the budget: a square iteration over the input, or a builtin that makes a large value from small
+       arguments (`numbers.range`, `numbers.range_step`, `net.cidr_expand`). The query must stop with
+       `eval_cancel_error`. The sizes are bounded, so a query that does not stop uses bounded memory. The step budget
+       does not depend on the speed of the machine, so the target is deterministic.
     4. One compiled policy on many threads gives the same results as on one thread.
     5. The REST API: random and broken requests to rego4k and to `opa run --server`.
     6. The formatter compared with `opa fmt` on generated programs. The formatted text must also parse to the same AST.

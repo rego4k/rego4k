@@ -3,6 +3,7 @@ package rego4k.fuzz
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.full.stdlib
+import rego4k.fuzz.budget.EvaluationBudget
 import rego4k.fuzz.bundles.BundleArchives
 import rego4k.fuzz.differential.OpaTarget
 import rego4k.fuzz.engines.Opa
@@ -42,6 +43,7 @@ fun targets(tools: Tools): List<Target<*>> = with(tools) {
         },
         SignedDecisions(),
         BundleArchives(opa),
+        EvaluationBudget(),
     )
 }
 

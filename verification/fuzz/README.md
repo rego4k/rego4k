@@ -50,6 +50,7 @@ some properties need no oracle at all. Thus the fuzzer makes random combinations
 | `partial/forms` | rego4k gives the residual queries of `opa eval --partial`, with random unknowns and options. | 1000 programs |
 | `signing/tampering` | a signed decision verifies before a tamper, and after a change to the payload, the signature, a digest or the certificate chain the verifier rejects it or gives the same decision, never a different one. | 60 decisions |
 | `bundles/reading` | `BundleArchive.read` and `Bundle.read` read a hostile `.tar.gz` without a crash and with bounded memory, and a clean bundle has the same acceptance as `opa build`. | 150 archives |
+| `budget/limits` | a pathological query (a square iteration over the input, or a builtin that makes a large value from small arguments) stops with `eval_cancel_error` within the steps of the budget. | 120 queries |
 
 ### Tree shaking
 
