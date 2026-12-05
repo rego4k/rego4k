@@ -206,12 +206,12 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             a("https://slsa.dev") { +"SLSA" }
         }) {
             ol("steps band-example") {
-                li { span { +"You app runs a rego policy to make a "; strong { +"decision" }; +" about a provided input" } }
+                li { span { +"Your app runs a Rego policy to make a "; strong { +"decision" }; +" about a provided input" } }
                 li {
                     span {
                         +"rego4k "
                         strong { +"records" }
-                        +" everything the decision depended on- input, data, policy, time, etc."
+                        +" everything the decision depended on: input, data, policy, time, etc."
                     }
                 }
                 li {

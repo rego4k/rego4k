@@ -1,5 +1,5 @@
 A **CVE** in any of the **84 Go modules** of OPA's binary will trigger an alert in your supply chain scanning. Because 
-OPA is a single binary, it's not possible to swap out a single dependency. This quickly gets tedious in a highly-regulated
+OPA is a single binary, it's not possible to swap out a single dependency. This quickly gets tedious in a highly regulated
 or security-conscious environment.
 
 OPA v0.47.2 was a release only to update `golang.org/x/net` for CVE-2022-41717.

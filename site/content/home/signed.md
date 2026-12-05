@@ -1,4 +1,4 @@
-rego4k can sign the hash of everything that went in to a decision- its inputs, data, any values provided by the runtime 
+rego4k can sign the hash of everything that went into a decision: its inputs, data, any values provided by the runtime 
 like the current time, and the policy itself.
 
 This means we can issue a signed attestation that can be trusted by any consumer that trusts your rego4k app's signing key.

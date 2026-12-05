@@ -1,4 +1,4 @@
-We ship a batteries-included, OPA-compatible http server and command line jar that work on their own. 
+We ship a batteries-included, OPA-compatible HTTP server and command-line jar that work on their own. 
 
 But primarily we are a **toolkit** you can use to build applications that require policy-as-code as one part of a larger 
 offering.
