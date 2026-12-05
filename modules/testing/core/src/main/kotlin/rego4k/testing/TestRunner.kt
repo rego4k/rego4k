@@ -41,9 +41,17 @@ interface TestRunner {
          * - [strictBuiltinErrors]: if it is true, an error of a builtin stops the test, and its outcome is
          *   [Outcome.ERROR], as with `opa test --strict-builtin-errors`. If it is false, the call is undefined.
          * - [traced]: if it is true, each result has the trace of its test, as with `opa test -v`.
+         * - [parallel]: the maximum number of tests that run at the same time, at least 1, as with `opa test --parallel`.
+         *   The default is the number of processors (`Runtime.getRuntime().availableProcessors()`). With `1`, the runner
+         *   runs the tests one after the other on the current thread.
          */
-        operator fun invoke(rego: Rego, filter: Regex? = null, strictBuiltinErrors: Boolean = false, traced: Boolean = false): TestRunner =
-            RegoTestRunner(rego, filter, strictBuiltinErrors, traced)
+        operator fun invoke(
+            rego: Rego,
+            filter: Regex? = null,
+            strictBuiltinErrors: Boolean = false,
+            traced: Boolean = false,
+            parallel: Int = Runtime.getRuntime().availableProcessors(),
+        ): TestRunner = RegoTestRunner(rego, filter, strictBuiltinErrors, traced, parallel)
     }
 }
 
