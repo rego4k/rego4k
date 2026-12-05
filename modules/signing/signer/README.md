@@ -87,6 +87,12 @@ The format of a signed input, and how to make one in another language or with co
 
 ## Provided values and impure queries
 
+**The runtime.** A decision holds the value of `opa.runtime` if the query read it, and an application can put
+environment variables or a configuration in it. So the signer gives the query only the keys `version` and `commit` of
+the runtime, or the keys of `runtimeKeys`. A read of another key by name stops the query. `dangerouslyRecordWholeRuntime`
+gives the query the whole runtime. **The danger:** each reader of a decision then sees each key of the runtime, for
+example a password in an environment variable. Turn it on only if the runtime holds nothing secret.
+
 A decision records the provided values that the query read (see
 [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)). `Decision.reproduce` gives the recorded time, local zone and runtime to the query again.
 The time zone data cannot be given again. Thus `reproduce` refuses a decision that read another version of the data:

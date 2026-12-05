@@ -9,7 +9,7 @@ import rego4k.values.Value
  * the key is not absent: if it looked absent, `not resp.headers["x-revoked"]` would allow a request. A read of a key
  * that [content] does not have gives no value, as for each object. [failed] gets the error too, because a builtin can catch it.
  */
-class HiddenKeys internal constructor(
+class HiddenKeys(
     private val content: Obj,
     private val kept: Set<Value>,
     private val failed: (RegoException) -> Unit,

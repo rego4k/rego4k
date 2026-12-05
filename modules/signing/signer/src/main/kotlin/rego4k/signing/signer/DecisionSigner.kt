@@ -10,6 +10,10 @@ import rego4k.signing.verifier.errors.DecisionException
 import rego4k.signing.verifier.inputs.SignedInput
 import rego4k.builtins.calls.CallFilter
 import rego4k.builtins.calls.CallRecorder
+import rego4k.builtins.calls.HiddenKeys
+import rego4k.errors.RegoException
+import rego4k.values.Obj
+import rego4k.values.Str
 import rego4k.builtins.contexts.ImpureCalls
 import rego4k.signing.verifier.Decision
 import rego4k.sources.Source
@@ -33,6 +37,12 @@ import rego4k.signing.verifier.inclusions.Inclusion
  * filter of [callFilters] for the name of a builtin, or the filter of the builtin. The policy then gets only what the
  * record holds, also when a decision does not include the record. Thus a caller cannot change what the policy sees
  * with [Inclusion.CALLS]. A decision includes the record if [sign] gets [Inclusion.CALLS], and if each call was recorded.
+ *
+ * A decision holds the value of `opa.runtime` if the query read it, and an application can put environment variables or
+ * a configuration with secrets in it. Thus the query gets only the keys of the runtime in [runtimeKeys], and a read of
+ * another key by name stops the query. [dangerouslyRecordWholeRuntime] gives the query the whole runtime, and each
+ * reader of a decision then sees each key of it: for example a password in an environment variable. Turn it on only if
+ * the runtime holds nothing secret.
  * If [bundleName] is not null, each decision names the bundle, for example in a server that hosts more than one bundle.
  *
  * A decision always has the SHA-256 of the input, of the data and of the policy. The argument `include` of [sign]
@@ -55,6 +65,8 @@ class DecisionSigner(
     private val bundleName: BundleName? = null,
     private val recordCalls: Boolean = false,
     private val callFilters: Map<String, CallFilter> = emptyMap(),
+    private val runtimeKeys: Set<String> = setOf("version", "commit"),
+    private val dangerouslyRecordWholeRuntime: Boolean = false,
 ) {
     private val compiled = bundle.compile(rego)
     private val policy = bundle.policyHash()
@@ -78,9 +90,10 @@ class DecisionSigner(
             policySource = if (Inclusion.POLICY in include) policySource else null,
         )
         val recorder = recorder(include)
-        val decision = compiled.decide(policy, bundleName, policySource.sha256, query, input, data, principal, rego.clock.instant(), rego.localZone, rego.runtime, recorder)
+        val runtime = SignerRuntime()
+        val decision = compiled.decide(policy, bundleName, policySource.sha256, query, input, data, principal, rego.clock.instant(), rego.localZone, runtime.value, recorder)
             .copy(signedInput = signedInput, included = included.withCalls(recorder, include))
-        return signed(decision, recorder)
+        return signed(decision, recorder, runtime)
     }
 
     /**
@@ -95,11 +108,23 @@ class DecisionSigner(
             policySource = if (Inclusion.POLICY in include) policySource else null,
         )
         val recorder = recorder(include)
+        val runtime = SignerRuntime()
         val decision = compiled.decide(
-            policy, bundleName, policySource.sha256, query, input, data, principal, rego.clock.instant(), rego.localZone, rego.runtime,
+            policy, bundleName, policySource.sha256, query, input, data, principal, rego.clock.instant(), rego.localZone, runtime.value,
             withValues = Inclusion.INPUT in include, impureCalls = recorder,
         ).copy(included = included.withCalls(recorder, include))
-        return signed(decision, recorder)
+        return signed(decision, recorder, runtime)
+    }
+
+    /**
+     * The runtime of one query: the runtime of [rego] with only the [runtimeKeys], or the whole runtime with
+     * [dangerouslyRecordWholeRuntime]. It keeps the first read of a key that the query cannot read.
+     */
+    private inner class SignerRuntime {
+        var failure: RegoException? = null
+        val value: Value = rego.runtime.let { runtime ->
+            if (dangerouslyRecordWholeRuntime || runtime !is Obj) runtime else HiddenKeys(runtime, runtimeKeys.map(::Str).toSet()) { if (failure == null) failure = it }
+        }
     }
 
     /** The recorder of the calls of one query, or [ImpureCalls.LIVE] if the signer records no calls. */
@@ -114,8 +139,9 @@ class DecisionSigner(
         if (Inclusion.CALLS in include && recorder is CallRecorder && recorder.complete) copy(calls = recorder.calls.toList()) else this
 
     /** The signed [decision]. A read of a part that the record of a call does not hold stops the query, even if a builtin caught it. */
-    private fun signed(decision: Decision, recorder: ImpureCalls): SignedDecision {
+    private fun signed(decision: Decision, recorder: ImpureCalls, runtime: SignerRuntime): SignedDecision {
         (recorder as? CallRecorder)?.failure?.let { throw it }
+        runtime.failure?.let { throw it }
         if (pure && decision.calledImpureBuiltin && decision.included.calls == null) {
             throw DecisionException("the query called an impure builtin, and a pure signer signs its decision only with a complete record of the calls")
         }
