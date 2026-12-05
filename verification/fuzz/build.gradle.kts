@@ -65,5 +65,6 @@ dependencies {
     implementation(project(":bundles-core"))
     implementation(project(":signing-signer"))
     implementation(project(":server-policies"))
+    implementation(project(":formatter"))
     implementation(libs.snakeyaml.engine)
 }

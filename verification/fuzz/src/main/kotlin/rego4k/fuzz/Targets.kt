@@ -8,6 +8,7 @@ import rego4k.fuzz.bundles.BundleArchives
 import rego4k.fuzz.differential.OpaTarget
 import rego4k.fuzz.engines.Opa
 import rego4k.fuzz.engines.OpaEval
+import rego4k.fuzz.formatter.FormatPrograms
 import rego4k.fuzz.generation.Programs
 import rego4k.fuzz.generation.indexes.IndexGenerator
 import rego4k.fuzz.generation.changes.transformations
@@ -48,6 +49,7 @@ fun targets(tools: Tools): List<Target<*>> = with(tools) {
         EvaluationBudget(),
         ConcurrentResults(programs),
         RestApi(opa),
+        FormatPrograms(programs, opa),
     )
 }
 

@@ -53,6 +53,7 @@ some properties need no oracle at all. Thus the fuzzer makes random combinations
 | `budget/limits` | a pathological query (a square iteration over the input, or a builtin that makes a large value from small arguments) stops with `eval_cancel_error` within the steps of the budget. | 120 queries |
 | `threads/results` | one prepared query gives the same result on many threads as on one thread, and the shared cache never returns the policy of another key. | 60 programs |
 | `rest/opa` | rego4k's REST API never gives a server error for a request that OPA answers with a client error, and copies OPA's error body shape. | 100 requests |
+| `formatter/opa-fmt` | the formatter gives the text of `opa fmt`, byte for byte, and a second format agrees with `opa fmt` (see [The formatter](#the-formatter-formatteropa-fmt)). | no |
 
 ### Tree shaking
 
@@ -350,6 +351,27 @@ keeps first. In 10000 programs of seed 7, rego4k and OPA give the same outcome f
 The operands of `and` and `or` read only the input and the base data. With an arg of a function that an operand
 compares with a constant, the type checker of rego4k does not agree with OPA's (for example
 `f(x, y) := 1 if { y == true or input.b == "a"; endswith(y, "/b") }`: rego4k gives a `rego_type_error`).
+
+### The formatter (`formatter/opa-fmt`)
+
+`FormatPrograms.kt` formats each module of a generated program with the formatter of rego4k (`rego4k-formatter`) and with
+`opa fmt`. It uses the plain program and the program with line breaks (the transformation `layout`). It examines three properties:
+- The text of rego4k is the text of `opa fmt`, byte for byte.
+- A second format of rego4k gives the text of a second format of `opa fmt`. `opa fmt` is not always idempotent, for
+  example it moves a comment after `:=` to the end of the line.
+- Where the two texts differ, they parse to the same rules (`LAYOUT`) or to other rules (`MEANING`). This is the
+  equivalence that the AST comparison gives: rego4k must not change the meaning of a module that `opa fmt` keeps.
+
+The target does not compare the formatted text with the source, because `opa fmt` itself does not keep the source AST:
+it folds a constant placeholder of a template string into the text (`$"a{0}"` becomes `$"a0"`), and it keeps a
+duplicate key of a constant object. It skips a case where the parser of rego4k normalizes a module that `opa fmt` keeps,
+for example a duplicate object key: the AST of rego4k cannot hold the module, so `opa fmt` of the text of rego4k is not
+`opa fmt` of the source. This is a difference of the parsers, not of the formatters.
+
+The target does not run in the gate (`gateCount` is 0). The fuzzer found a crash of the formatter on a value in
+parentheses at the end of the source, without a line break after it (`r := (1 < 3)`); the fix of `Source.loc` removed
+it. On 2000 cases of seed 1, the remaining differences are one gap: `opa fmt` writes a keyword in a rule head key as a
+ref in brackets (`r[data.d["in"]]`), but rego4k keeps the dot. The nightly run and the soak run surface it.
 
 ## Comparison
 
