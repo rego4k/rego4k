@@ -319,7 +319,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
     private fun FlowContent.proof() = section("wrap proof") {
         id = "proof"
         attributes["aria-labelledby"] = "proof-title"
-        h2 { id = "proof-title"; +"Measured against OPA 1.23.0" }
+        h2 { id = "proof-title"; +"Correctness: measured against OPA 1.23.0" }
         ul("facts") {
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
             li {
