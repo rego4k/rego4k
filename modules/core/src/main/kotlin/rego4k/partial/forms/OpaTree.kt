@@ -91,14 +91,15 @@ class OpaNode {
             val pkgRef = listOf<Term>(Var("data")) + pkg.map { Scalar(Str(it)) }
             val branches = chain.map { branch ->
                 val head = branch.head
-                val ref = listOf<Term>(Var("data")) + head.ref.path.map(form::term)
+                val moved = ArrayList<Expr>()
+                val ref = listOf<Term>(Var("data")) + head.ref.path.map { form.headTerm(it, moved) }
                 val kind = rule.kind
                 OpaRule(
                     ref, pkgRef, kind,
-                    key = head.key?.let(form::term),
-                    value = head.value?.let(form::term) ?: if (kind == RuleKind.MULTI) null else OpaRule.TRUE,
+                    key = head.key?.let { form.headTerm(it, moved) },
+                    value = head.value?.let { form.headTerm(it, moved) } ?: if (kind == RuleKind.MULTI) null else OpaRule.TRUE,
                     args = head.args?.map(form::term),
-                    body = form.headBody((branch as? Rule.Defined)?.body.orEmpty()).ifEmpty { listOf(Expr(TermExpr(OpaRule.TRUE))) },
+                    body = form.headBody((branch as? Rule.Defined)?.body.orEmpty(), moved).ifEmpty { listOf(Expr(TermExpr(OpaRule.TRUE))) },
                     isDefault = branch is Rule.Default,
                     elses = emptyList(),
                 )

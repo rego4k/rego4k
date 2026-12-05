@@ -64,20 +64,20 @@ import rego4k.optins.Rego4kVolatile
             else -> t
         }
     }
+}
 
-    /**
-     * True if a term has a ref, a call, a comprehension or a template string. `input` and `data` alone are refs in OPA.
-     * It is deep-recursive, so a deep term does not overflow the stack.
-     */
-    private val needsEvaluation = DeepRecursiveFunction<Term, Boolean> { t ->
-        when (t) {
-            is Var -> isRootDocument(t)
-            is Scalar -> false
-            is ArrayTerm -> t.items.any { callRecursive(it) }
-            is SetTerm -> t.items.any { callRecursive(it) }
-            is ObjectTerm -> t.entries.any { (k, v) -> callRecursive(k) || callRecursive(v) }
-            else -> true
-        }
+/**
+ * True if a term has a ref, a call, a comprehension or a template string. `input` and `data` alone are refs in OPA.
+ * It is deep-recursive, so a deep term does not overflow the stack.
+ */
+@Rego4kVolatile val needsEvaluation = DeepRecursiveFunction<Term, Boolean> { t ->
+    when (t) {
+        is Var -> isRootDocument(t)
+        is Scalar -> false
+        is ArrayTerm -> t.items.any { callRecursive(it) }
+        is SetTerm -> t.items.any { callRecursive(it) }
+        is ObjectTerm -> t.entries.any { (k, v) -> callRecursive(k) || callRecursive(v) }
+        else -> true
     }
 }
 

@@ -24,6 +24,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.TemplateString
 import rego4k.ast.terms.TEMPLATE_STRING
+import rego4k.compiler.resolution.needsEvaluation
 import rego4k.evaluator.rules.indexes.OpaRewrites
 import rego4k.partial.terms.bodyVars
 import rego4k.partial.terms.transform
@@ -132,20 +133,35 @@ class OpaForm(private val rewrites: OpaRewrites, private val renames: OpaNames.R
         is ArrayTerm -> arrayOf(t.items.map(::term))
         is SetTerm -> setOf(t.items.map(::term))
         is ObjectTerm -> objectOf(t.entries.map { (k, v) -> term(k) to term(v) })
-        is ArrayCompr -> t.copy(head = term(t.head), body = headBody(t.body))
-        is SetCompr -> t.copy(head = term(t.head), body = headBody(t.body))
-        is ObjectCompr -> t.copy(key = term(t.key), value = term(t.value), body = headBody(t.body))
+        is ArrayCompr -> ArrayList<Expr>().let { moved -> t.copy(head = headTerm(t.head, moved), body = headBody(t.body, moved)) }
+        is SetCompr -> ArrayList<Expr>().let { moved -> t.copy(head = headTerm(t.head, moved), body = headBody(t.body, moved)) }
+        is ObjectCompr -> ArrayList<Expr>().let { moved ->
+            t.copy(key = headTerm(t.key, moved), value = headTerm(t.value, moved), body = headBody(t.body, moved))
+        }
         else -> t
     }
 
     /**
-     * The OPA form of the [body] of a rule or a comprehension. The compiler of rego4k moves the terms of the head into
-     * expressions at the end of the body. If the body without them is only `true`, OPA's compiler replaces the `true`
-     * with them (`appendToBody`).
+     * The term [t] of the head of a rule or a comprehension. OPA resolves the names of rules before it moves the terms
+     * that need an evaluation out of a head. The compiler of rego4k moves them first, so the name of a rule can stay in
+     * a head: `r := [x]`, with a rule `x`. Such a term moves into a new expression in [moved].
      */
-    fun headBody(body: Body): Body {
-        val replaced = body.size > 1 && body[0].with.isEmpty() && body[0].kind == TermExpr(OpaRule.TRUE) && body.drop(1).all(::movesHead)
-        return body(if (replaced) body.drop(1) else body)
+    fun headTerm(t: Term, moved: MutableList<Expr>): Term {
+        if (!needsEvaluation(t)) return term(t)
+        val v = rewrites.local()
+        moved += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t))), location = t.location, generated = true)
+        return term(v)
+    }
+
+    /**
+     * The OPA form of the [body] of a rule or a comprehension, with the [moved] expressions of its head. The compiler of
+     * rego4k moves other terms of the head into expressions at the end of the body. If the body without all of them is
+     * only `true`, OPA's compiler replaces the `true` with them (`appendToBody`).
+     */
+    fun headBody(body: Body, moved: List<Expr>): Body {
+        val replaced = body.size + moved.size > 1 && body.isNotEmpty() && body[0].with.isEmpty() && body[0].kind == TermExpr(OpaRule.TRUE) &&
+            body.drop(1).all(::movesHead)
+        return body(if (replaced) body.drop(1) else body) + body(moved)
     }
 
     /** True if [e] moves a term of a head into the body: `$termN = t`, or a call with the output `$termN`. */
