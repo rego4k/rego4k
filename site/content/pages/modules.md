@@ -1,11 +1,12 @@
 # Modules
 
-rego4k is a group of modules. Each module is a **Maven artifact** in the group `dev.rego4k`.
+rego4k is split into many small modules, so that you only add the ones that you need. Each one that we publish is a
+**Maven artifact** in the group `dev.rego4k`, and the **BOM** [`rego4k-bom`](/docs/modules/#rego4k-bom) gives them all
+the same version.
 
-The **BOM** [`rego4k-bom`](/docs/modules/#rego4k-bom) gives each module the same version. Choose the modules with the **dependencies** of your
-application.
-
-Each module has a **README** in the repository that explains its bounded context.
+If you're choosing **dependencies** for your application, [the docs](/docs/modules/) might be more useful, because they
+tell you what each module needs and what you can leave out. This page is a map of the repository. Each module has a
+**README** there that explains what problem it solves, and why it's separate.
 
 | Module | Artifact | Contents |
 |---|---|---|
@@ -14,7 +15,7 @@ Each module has a **README** in the repository that explains its bounded context
 | [`modules/builtins/stdlib-pure`](modules/builtins/stdlib-pure/README.md) | [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure) | The pure builtins of OPA's standard library: `Builtins.Pure.stdlib(regex)`, with the regex engine that you give. No dependencies except core. |
 | [`modules/builtins/stdlib-provided`](modules/builtins/stdlib-provided/README.md) | [`rego4k-builtins-stdlib-provided`](/docs/modules/#rego4k-builtins-stdlib-provided) | The provided builtins of OPA's standard library: `Builtins.Provided.stdlib`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
 | [`modules/builtins/stdlib-impure`](modules/builtins/stdlib-impure/README.md) | [`rego4k-builtins-stdlib-impure`](/docs/modules/#rego4k-builtins-stdlib-impure) | The impure builtins of OPA's standard library: `Builtins.Impure.stdlib`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
-| [`modules/builtins/yaml`](modules/builtins/yaml/README.md) | [`rego4k-builtins-yaml`](/docs/modules/#rego4k-builtins-yaml) | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
+| [`modules/builtins/yaml`](modules/builtins/yaml/README.md) | [`rego4k-builtins-yaml`](/docs/modules/#rego4k-builtins-yaml) | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml-engine. |
 | [`modules/builtins/re2`](modules/builtins/re2/README.md) | [`rego4k-builtins-re2`](/docs/modules/#rego4k-builtins-re2) | `Re2Engine`: the regex engine of OPA (RE2, with re2j), for `Builtins.Pure.stdlib(Re2Engine)`. The only module that uses re2j. |
 | [`modules/builtins/http4k-send`](modules/builtins/http4k-send/README.md) | [`rego4k-builtins-http4k-send`](/docs/modules/#rego4k-builtins-http4k-send) | `Builtins.httpSend(handler)`: `http.send` on an [http4k](https://www.http4k.org/) `HttpHandler`, the HTTP handler of the http4k Kotlin library, with the results of OPA. |
 | [`modules/http4k-json`](modules/http4k-json/README.md) | [`rego4k-http4k-json`](/docs/modules/#rego4k-http4k-json) | Conversion between the nodes of an http4k `Json` (Moshi, Kondor, Gson, ...) and Values. |
@@ -28,11 +29,11 @@ Each module has a **README** in the repository that explains its bounded context
 | [`modules/signing/verifier`](modules/signing/verifier/README.md) | [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier) | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
 | [`modules/signing/signer`](modules/signing/signer/README.md) | [`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) | Signed decisions: the output of a query as an [in-toto](https://in-toto.io/) attestation (a format for software attestations) in a [DSSE](https://github.com/secure-systems-lab/dsse) envelope (a format for signatures), and its verification by a new evaluation. |
 | [`modules/server/core`](modules/server/core/README.md) | [`rego4k-server-core`](/docs/modules/#rego4k-server-core) | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`modules/server`](modules/server/README.md). |
-| [`modules/server/policies`](modules/server/policies/README.md) | [`rego4k-server-policies`](/docs/modules/#rego4k-server-policies) | OPA's Data API, Query API, Compile API and health check for the bundles of the server. |
+| [`modules/server/policies`](modules/server/policies/README.md) | [`rego4k-server-policies`](/docs/modules/#rego4k-server-policies) | OPA's Data API, Query API, Compile API, read-only Policy API and health check for the bundles of the server. |
 | [`modules/testing/core`](modules/testing/core/README.md) | [`rego4k-testing-core`](/docs/modules/#rego4k-testing-core) | The Rego tests of policies, as `opa test` runs them: `TestRunner`, the results of the tests and test cases, and the text of `opa test` (`PrettyReport`). |
 | [`modules/testing/junit`](modules/testing/junit/README.md) | [`rego4k-testing-junit`](/docs/modules/#rego4k-testing-junit) | `RegoTests.junit`: the Rego tests as JUnit 5 dynamic tests, with the file and the line of each test rule. |
 | [`modules/cli/core`](modules/cli/core/README.md) | [`rego4k-cli-core`](/docs/modules/#rego4k-cli-core) | The base of the command line: `Command`, `Flags` (read as OPA reads them) and `Cli`, the dispatch to the commands. |
-| [`modules/cli/opa`](modules/cli/opa/README.md) | [`rego4k-cli-opa`](/docs/modules/#rego4k-cli-opa) | The commands of `opa` with rego4k: `eval`, `check`, `fmt`, `parse`, `test` and `build`, with OPA's flags, output and exit codes. A test runs 216 command lines through `opa` and `rego4k`, and compares them. |
+| [`modules/cli/opa`](modules/cli/opa/README.md) | [`rego4k-cli-opa`](/docs/modules/#rego4k-cli-opa) | The commands of `opa` with rego4k: `eval`, `check`, `fmt`, `parse`, `test` and `build`, with OPA's flags, output and exit codes. A test runs 244 command lines through `opa` and `rego4k`, and compares them. |
 | [`modules/cli/decision-signing`](modules/cli/decision-signing/README.md) | [`rego4k-cli-decision-signing`](/docs/modules/#rego4k-cli-decision-signing) | The commands of signed decisions: `sign-decision`, `verify-decision`, `reproduce-decision` and `sign-input`. |
 | [`modules/cli/shaking`](modules/cli/shaking/README.md) | [`rego4k-cli-shaking`](/docs/modules/#rego4k-cli-shaking) | `rego4k shake`: the tree shaking of a bundle for its entrypoints, its dry run, and with `--wasm`, the build of its wasm modules by `opa build -t wasm`. |
 | [`modules/cli/server`](modules/cli/server/README.md) | [`rego4k-cli-server`](/docs/modules/#rego4k-cli-server) | `rego4k run --server`: the decision server, with the flags of `opa run --server` that it can honour, and flags for the debugger, tree shaking, the docs and signed decisions. A test compares its Data API with `opa run --server`. |
@@ -42,6 +43,7 @@ Each module has a **README** in the repository that explains its bounded context
 | [`modules/server/debugger`](modules/server/debugger/README.md) | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
 | [`modules/server/signing`](modules/server/signing/README.md) | [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
 | [`modules/server/shaking`](modules/server/shaking/README.md) | [`rego4k-server-shaking`](/docs/modules/#rego4k-server-shaking) | The dry run of tree shaking for the bundles of the decision server: for a bundle and its entrypoints, the lines that tree shaking keeps, deletes and adds in each file, as JSON (`/v1/shaking`) and as a page in the browser below `/shaking`, with the explorer and the code view of the debugger. |
+| [`modules/server/docs`](modules/server/docs/README.md) | [`rego4k-server-docs`](/docs/modules/#rego4k-server-docs) | An HTML page with the OpenAPI descriptions of the decision server, with no JavaScript. |
 | [`modules/bom`](modules/bom/README.md) | [`rego4k-bom`](/docs/modules/#rego4k-bom) | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |

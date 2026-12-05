@@ -1,28 +1,28 @@
 # Gaps
 
-These features of [OPA](https://www.openpolicyagent.org) are not in rego4k, on purpose.
+There are a few features of [OPA](https://www.openpolicyagent.org) that rego4k doesn't have. We've left these out on
+purpose, so if you depend on one of them, rego4k might not be for you.
 
 ## Delta bundles
 
-In OPA, a **delta bundle** is not a complete bundle: it is a set of changes to the data of a bundle that a running OPA
-already has. A **bundle server** sends delta bundles to OPA when the data changes often, so that OPA does not download
-the whole bundle again.
+If a running OPA gets its data from a **bundle server**, and the data changes often, it'd be a waste to download the
+whole bundle each time. So OPA can also download a **delta bundle**, which only has the changes to the data.
 
-rego4k is a **library**, not a server: it has no bundle service and no store of activated bundles. An application that
-uses rego4k loads a **complete bundle**, and it can change its data before the evaluation. Thus delta bundles have no
-use in rego4k.
+rego4k is a **library**. It has no bundle service that downloads anything, and no store of activated bundles that a
+delta could change. Your application loads a **complete bundle**, and can change the data itself before each evaluation,
+so delta bundles wouldn't help you here.
 
 ## v0 Rego
 
-rego4k reads only **Rego v1**. A bundle with `rego_version: 0` causes a `BundleException`.
+rego4k only reads **Rego v1**. If your bundle has `rego_version: 0`, you'll get a `BundleException`.
 
 ## Deprecated builtins
 
-rego4k does not have the builtins that OPA marks as **deprecated**: `any`, `all`, `cast_array`, `cast_boolean`,
-`cast_null`, `cast_object`, `cast_set`, `cast_string`, `set_diff`, `re_match` and `net.cidr_overlap`.
+OPA marks some of its builtins as **deprecated**, and rego4k doesn't have those: `any`, `all`, `cast_array`,
+`cast_boolean`, `cast_null`, `cast_object`, `cast_set`, `cast_string`, `set_diff`, `re_match` and `net.cidr_overlap`.
 
-Use their **replacements**, for example:
+You can use something else instead. For example:
 
-- `true in xs` for `any(xs)`,
-- `a - b` for `set_diff`,
-- `regex.match` for `re_match`.
+- `true in xs` for `any(xs)`
+- `a - b` for `set_diff`
+- `regex.match` for `re_match`
