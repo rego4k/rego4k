@@ -5,6 +5,7 @@ import rego4k.ast.Expr
 import rego4k.ast.exprkinds.*
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
+import rego4k.ast.traversals.isRootDocument
 import java.util.IdentityHashMap
 import rego4k.optins.Rego4kVolatile
 
@@ -143,22 +144,22 @@ import rego4k.optins.Rego4kVolatile
     /** An operand of `=`, or a term alone (`rewriteDynamicsInTerm`): a ref stays, but the refs of its path move. */
     private fun inOperand(t: Term, moved: MutableList<Expr>, origin: Expr): Term = when (t) {
         is Ref -> t.copy(path = t.path.map { dynamic(it, moved, origin) })
-        is Var -> if (isRoot(t)) Ref(t, emptyList(), t.location) else dynamic(t, moved, origin)
+        is Var -> if (isRootDocument(t)) Ref(t, emptyList(), t.location) else dynamic(t, moved, origin)
         is ArrayCompr, is SetCompr, is ObjectCompr -> if (nested) comprehension(t) else t
         else -> dynamic(t, moved, origin)
     }
 
     /**
      * [t] with each ref and each comprehension in it moved into a new expression in [moved] (`rewriteDynamicsOne`). The
-     * entries of an object and the items of a set move in the order of their keys. It is deep-recursive, so a deep term
-     * does not overflow the stack.
+     * entries of an object and the items of a set move in the order of their keys. A set has each item one time, as in
+     * OPA's AST. It is deep-recursive, so a deep term does not overflow the stack.
      */
     private fun dynamic(t: Term, moved: MutableList<Expr>, origin: Expr): Term = DeepRecursiveFunction<Term, Term> { x ->
         when (x) {
             is Ref -> move(x.copy(path = x.path.map { callRecursive(it) }), moved, origin)
-            is Var -> if (isRoot(x)) move(Ref(x, emptyList(), x.location), moved, origin) else x
+            is Var -> if (isRootDocument(x)) move(Ref(x, emptyList(), x.location), moved, origin) else x
             is ArrayTerm -> x.copy(items = x.items.map { callRecursive(it) })
-            is SetTerm -> x.copy(items = x.items.sortedWith(::compareTerms).map { callRecursive(it) })
+            is SetTerm -> x.copy(items = x.items.distinct().sortedWith(::compareTerms).map { callRecursive(it) })
             is ObjectTerm -> x.copy(entries = x.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
                 .map { (k, v) -> callRecursive(k) to callRecursive(v) })
             is ArrayCompr, is SetCompr, is ObjectCompr -> move(if (nested) comprehension(x) else x, moved, origin)
@@ -180,6 +181,3 @@ import rego4k.optins.Rego4kVolatile
 }
 
 private fun eq(a: Term, b: Term) = Call(Ref(Var("eq"), emptyList()), listOf(a, b))
-
-/** Returns true if [v] is `input` or `data`, a ref of OPA. */
-private fun isRoot(v: Var) = v.name == "input" || v.name == "data"

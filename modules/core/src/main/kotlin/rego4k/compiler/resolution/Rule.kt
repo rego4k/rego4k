@@ -8,6 +8,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.values.Str
 import rego4k.ast.traversals.collectVars
+import rego4k.ast.traversals.isRootDocument
 import rego4k.trampolines.Trampoline
 import rego4k.parser.body
 import rego4k.optins.Rego4kVolatile

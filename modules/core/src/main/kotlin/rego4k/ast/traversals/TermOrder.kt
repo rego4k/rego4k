@@ -1,6 +1,9 @@
 package rego4k.ast.traversals
 
 import rego4k.ast.terms.*
+import rego4k.values.Arr
+import rego4k.values.Obj
+import rego4k.values.SetV
 
 // OPA's order of terms. The evaluator uses it to evaluate the items of sets and objects. The type checker uses it to
 // find the dynamic type of an object.
@@ -58,9 +61,17 @@ class TermOrder(private val vars: Comparator<Var>) : Comparator<Term> {
     }
 }
 
-/** The rank of the kind of [t] in OPA's order of terms (`valueSortOrder`). A constant has the rank of its value type. */
+/**
+ * The rank of the kind of [t] in OPA's order of terms (`valueSortOrder`). A constant array, object or set, for example
+ * the value of `rego.metadata.rule()`, has the rank of its kind of term.
+ */
 private fun termRank(t: Term): Int = when (t) {
-    is Scalar -> 0
+    is Scalar -> when (t.value) {
+        is Arr -> 7
+        is Obj -> 8
+        is SetV -> 9
+        else -> 0
+    }
     is TemplateString -> 4
     is Var -> if (isRootDocument(t)) REF_RANK else 5
     is Ref -> REF_RANK
@@ -75,8 +86,8 @@ private fun termRank(t: Term): Int = when (t) {
 
 private const val REF_RANK = 6
 
-/** True for `input` or `data` alone. */
-private fun isRootDocument(v: Var) = v.name == "input" || v.name == "data"
+/** True for `input` or `data` alone. OPA's AST has a ref for each of them. */
+fun isRootDocument(v: Var) = v.name == "input" || v.name == "data"
 
 /** The ref [t], or `input` or `data` alone as a ref without a path. */
 private fun asRef(t: Term): Ref = t as? Ref ?: Ref(t, emptyList())

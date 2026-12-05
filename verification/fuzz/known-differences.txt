@@ -22,18 +22,15 @@ g1-1219/partial	VALUES	f6be3ed311b1
 g1-1221/partial	VALUES	08c67fecdc66
 g1-1230/partial	VALUES	a555b53c9a6d
 g1-1238/partial	VALUES	06f272b6f552
-g1-1245/partial	VALUES	25474406eb92
 g1-1281/partial	VALUES	270fd1c60312
 g1-1297/partial	VALUES	4eb462decef3
 g1-1319/partial	VALUES	d712ae7de110
 g1-1326/partial	VALUES	16263227bd6c
 g1-1330/partial	VALUES	87fd6e815a6b
-g1-1335/partial	DUPLICATES	6e1f223d9550
 g1-1361/partial	VALUES	7e7c8a94dda8
 g1-1365/partial	VALUES	11ec7575d72a
 g1-1367/partial	VALUES	cbc51e448dfc
 g1-1375/partial	VALUES	a448580a6f25
-g1-1376/partial	VALUES	234e39ccbf6e
 g1-1387/partial	VALUES	ce722b97993f
 g1-1388/reversed	OPA_ERROR	39a644bfe435
 g1-1398/partial	VALUES	155d1b6d72b7
@@ -59,7 +56,6 @@ g1-1771/partial	VALUES	f7f33f29c8e9
 g1-1798/partial	VALUES	d5aa53087068
 g1-181/partial	VALUES	a767fda99741
 g1-1841/partial	VALUES	3ea715f0c884
-g1-185/partial	VALUES	5c71e179ccc9
 g1-1858/withs-reversed	VALUES	ba4b499d0fa2
 g1-1861/partial	VALUES	16706847f3aa
 g1-1862/partial	VALUES	808178c79f1c
@@ -99,7 +95,6 @@ g1-2270/partial	VALUES	ee40c9ce0aaa
 g1-2279/partial	VALUES	7860a3c96e53
 g1-2289/reversed	ERROR_CODES	001930b10562
 g1-2304/partial	VALUES	44bb6d90df60
-g1-231/partial	VALUES	025ec555c0f7
 g1-2324/partial	VALUES	58b8173b9ebd
 g1-235/partial	VALUES	8f0943b46605
 g1-2370/partial	VALUES	29ef5b84f778
@@ -111,7 +106,6 @@ g1-2478/partial	OPA_ERROR	9af0f9f0526c
 g1-2506/partial	OPA_ERROR	8333d1e18896
 g1-2517/partial	VALUES	cd2dd5359486
 g1-2525/partial	REGO4K_ERROR	fbf775222a0a
-g1-2547/partial	VALUES	2ff812c9a2e1
 g1-2555/partial	VALUES	0d1fb27d4689
 g1-2564/partial	VALUES	a1340f50e81d
 g1-2565/partial	VALUES	b2405417d2a7
@@ -125,7 +119,6 @@ g1-2741/partial	VALUES	688af76019a7
 g1-2767/partial	VALUES	0ecb2f8e9db6
 g1-2778/partial	VALUES	f8676fd63017
 g1-2847/partial	VALUES	44ad6d6bb29f
-g1-288/partial	VALUES	1f23433f6679
 g1-2907/partial	VALUES	8bcaf59c95bc
 g1-2926/partial	VALUES	8d0be72556ed
 g1-2931/partial	VALUES	fb3df4576e01
@@ -188,13 +181,12 @@ g1-3890/partial	VALUES	99eab7b55374
 g1-3905/partial	VALUES	efc8b8334877
 g1-3927/partial	VALUES	09a4afdc4129
 g1-3929/partial	VALUES	6e7aa4e52928
-g1-3930/partial	VALUES	95c40597c0c3
 g1-3935/partial	VALUES	7b44bdf5a4e4
 g1-3948/partial	VALUES	aa011106083c
 g1-4008/partial	REGO4K_ERROR	3a788342b452
 g1-4010/partial	VALUES	99f562c07448
 g1-4031/partial	VALUES	0560e1fdf71d
-g1-4034/partial	VALUES	25d9f294cf78
+g1-4034/partial	VALUES	f0f1bb0e2140
 g1-4041/partial	VALUES	a0ef51b1636d
 g1-4060/partial	VALUES	b34ebdcb125d
 g1-4076/partial	VALUES	e08429cfefa9
@@ -219,7 +211,6 @@ g1-4303/partial	VALUES	8b01c0e3b9ca
 g1-4321/partial	VALUES	c2746230de99
 g1-4356/partial	VALUES	28f9715407ea
 g1-4358/partial	VALUES	4ac4d95b1893
-g1-4377/partial	VALUES	9dccfc519d19
 g1-4436/partial	VALUES	57ff7afb829c
 g1-4475/partial	VALUES	ab958a9ae8c8
 g1-449/partial	VALUES	19bd289328d2
@@ -233,13 +224,12 @@ g1-5/partial	VALUES	7f76d7eb6d86
 g1-507/partial	VALUES	8047774beda8
 g1-533/partial	VALUES	c86b6c30e98e
 g1-534/partial	VALUES	563133ac6874
-g1-546/partial	VALUES	a4c4bdee4f7c
+g1-546/partial	VALUES	a2867906dd53
 g1-55/partial	VALUES	327fc52610a0
 g1-560/partial	REGO4K_ERROR	fbf775222a0a
 g1-561/partial	VALUES	ec456b4ff46e
 g1-576/partial	VALUES	612fcdfc810d
 g1-58/partial	VALUES	d78855cc1c1e
-g1-581/partial	VALUES	72c0d285b993
 g1-584/partial	VALUES	9d1524ab973a
 g1-585/partial	VALUES	07e6b1fbb602
 g1-587/partial	VALUES	699b85a08e79
@@ -260,7 +250,6 @@ g1-800/partial	VALUES	4fe824358836
 g1-801/partial	VALUES	1be43c7dce55
 g1-809/partial	VALUES	5529d17d9c89
 g1-825/partial	VALUES	4dca34b7f2da
-g1-856/partial	VALUES	1f604caf1fef
 g1-860/partial	OPA_ERROR	8333d1e18896
 g1-885/partial	VALUES	10e3182771ef
 g1-886/partial	VALUES	9efa6b2a940d

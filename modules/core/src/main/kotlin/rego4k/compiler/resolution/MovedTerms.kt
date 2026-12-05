@@ -6,6 +6,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
+import rego4k.ast.traversals.isRootDocument
 import rego4k.optins.Rego4kVolatile
 
 /**
@@ -124,6 +125,3 @@ import rego4k.optins.Rego4kVolatile
     val moved = if (term is Call) Call(term.op, term.args.map { move(it) }, term.location) else move(term)
     return if (before.isEmpty()) listOf(e) else before + e.copy(kind = TermExpr(moved))
 }
-
-/** True if [v] is `input` or `data`. OPA's AST has a ref for each of them, and a ref of a head or a `with` value moves. */
-@Rego4kVolatile fun isRootDocument(v: Var): Boolean = v.name == "input" || v.name == "data"
