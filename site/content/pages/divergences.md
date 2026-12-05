@@ -31,8 +31,9 @@ The best thing to do is to keep your data and your rules at different paths.
 
 ## The depth of nesting of JSON and YAML
 
-OPA gives an error for JSON or YAML with more than **10000 levels** of nesting (`exceeded max depth`). We read, compare
-and write values **without recursion**, so a deep value can't overflow the stack, and rego4k needs **no limit**.
+This is a niche case, but OPA gives an error for JSON or YAML with more than **10000 levels** of nesting
+(`exceeded max depth`). We read, compare and write values **without recursion**, so a deep value can't overflow the
+stack, and rego4k needs **no limit**.
 
 ## ML-DSA signatures in a certificate chain
 
