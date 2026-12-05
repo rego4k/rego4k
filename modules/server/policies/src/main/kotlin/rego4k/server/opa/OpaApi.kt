@@ -24,6 +24,7 @@ import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.server.ServerModule
 import rego4k.server.api.DocumentPaths
+import rego4k.server.api.UnsafeBuiltins
 import rego4k.server.api.bundleName
 import rego4k.server.api.dataRequest
 import rego4k.server.api.document
@@ -46,6 +47,7 @@ import rego4k.values.Value
  * - The Compile API: `POST /v1/compile` with the body `{"query": "...", "input": ..., "unknowns": [...], "options": {...}}`.
  *   The response is `{"result": {"queries": [...], "support": [...]}}`, the partial evaluation of the query (see [compile]).
  * - The Policy API, read only: `GET /v1/policies` and `GET /v1/policies/{id}`. A write gets OPA's error (see [Policies]).
+ * - A query of the Query API or the Compile API cannot use an unsafe builtin (see [UnsafeBuiltins]).
  * - The parameters of OPA: `pretty`, `metrics`, `instrument`, `provenance` and `strict-builtin-errors` (see
  *   [Options]), and `explain` (see [Explanations]). With `provided=true`, a response of the Data API or
  *   the Query API also has the provided values that the query read. OPA has no such parameter, and ignores it.
@@ -140,6 +142,7 @@ object OpaApi {
 
         private fun query(name: BundleName, request: Request, text: String, input: Value?): Response {
             val responses = Responses(Options(request))
+            UnsafeBuiltins.check(bundles.rego.parser.parseQuery(text))
             val result = evaluate(policy(name), text, input, responses)
             return responses.query(result.solutions, result.provided)
         }
@@ -154,12 +157,12 @@ object OpaApi {
         private fun compile(name: BundleName, request: Request): Response {
             val responses = Responses(Options(request))
             val body = responses.metrics.timed("timer_rego_query_parse_ns") { compileRequest(request) }
-            if (body.query.isBlank() || bundles.rego.parser.parseQuery(body.query).isEmpty()) {
-                throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "missing required 'query' value")
-            }
+            val query = if (body.query.isBlank()) emptyList() else bundles.rego.parser.parseQuery(body.query)
+            if (query.isEmpty()) throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "missing required 'query' value")
             body.unknowns?.forEach { ref(it) { message -> ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "error(s) occurred while parsing unknowns: $message") } }
             body.options.disableInlining.forEach { ref(it) { message -> ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, message) } }
             val result = try {
+                UnsafeBuiltins.check(query)
                 responses.metrics.timed("timer_rego_partial_eval_ns") { policy(name).partial(body.query, body.input, body.unknowns ?: listOf("input"), body.options) }
             } catch (e: RegoException) {
                 if (e.code.startsWith("rego_") && e.code != RegoException.PARSE) {

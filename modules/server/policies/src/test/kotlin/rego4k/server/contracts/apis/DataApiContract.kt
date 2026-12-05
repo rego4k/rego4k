@@ -61,6 +61,14 @@ object DataApiContract {
         json("provided=false", post("/v1/data/authz/allow?provided=false", """{"input": {"user": "alice"}}"""), OK, """{"result": true}"""),
         json("provided=yes", post("/v1/data/authz/allow?provided=yes", """{"input": {"user": "alice"}}"""), OK, """{"result": true}"""),
 
+        // A part of a path that is an integer is a number. No part can add Rego to the query (GHSA-6m8w-jc87-6cr7).
+        json("an index of an array", get("/v1/data/admins/1"), OK, """{"result": "bob"}"""),
+        json("an index with zeros", get("/v1/data/admins/01"), OK, """{"result": "bob"}"""),
+        json("an index of the array of a rule", get("/v1/data/authz/epoch_date/0"), OK, """{"result": 1970}"""),
+        json("a negative index", get("/v1/data/admins/-1"), OK, "{}"),
+        json("a part with Rego", get("/v1/data/authz/allow%5D;true;data%5B0"), OK, "{}"),
+        json("a part with a backslash", get("/v1/data/authz/allow%5C"), OK, "{}"),
+
         // The GET form: the input is the parameter input, and no input gives no warning.
         json("GET with an input", get("/v1/data/authz/allow?input=$ALICE"), OK, """{"result": true}"""),
         json("GET with no input", get("/v1/data/authz/allow"), OK, """{"result": false}"""),

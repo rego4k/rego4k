@@ -206,11 +206,21 @@ class SignedBundleTest {
         assertEquals("file(s) [data.json] specified in bundle signatures but not found in the target bundle", e.message)
     }
 
+    /** GHSA-g2pf-6v5v-qcc8: OPA accepted an unsigned bundle when the config had no key ID. */
     @Test
-    fun `a bundle with no signature fails, unless the signature is optional`() {
+    fun `a bundle with no signature fails with a key ID and without one, unless the signature is optional`() {
         val files = files("RS256").without("/${SignedBundle.SIGNATURES_FILE}")
-        assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+        for (config in listOf(VerificationConfig(emptyMap()), verification("RS256"), verification("RS256").copy(keyId = "default"))) {
+            assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, config, rego) }.message)
+        }
         SignedBundle.verify(files, verification("RS256").copy(signatureRequired = false), rego)
+    }
+
+    /** GHSA-g2pf-6v5v-qcc8: OPA accepted an unsigned delta bundle in the place of a signed bundle. */
+    @Test
+    fun `a delta bundle is an error`() {
+        val delta = listOf("/patch.json" to """{"data": [{"op": "upsert", "path": "/admins", "value": ["mallory"]}]}""".toByteArray())
+        assertEquals("delta bundles are not supported: /patch.json", assertThrows<BundleException> { SignedBundle.verify(delta, verification("RS256"), rego) }.message)
     }
 
     @Test

@@ -13,16 +13,21 @@ sealed interface Query {
 
     /**
      * The value of the rule at a [path] of `data`, as an OPA entrypoint: `authz/allow` is `data.authz.allow`. The
-     * empty path is all of `data`, as in OPA's Data API.
+     * empty path is all of `data`, as in OPA's Data API. As there, a part that is an integer is a number: `lists/names/0`
+     * is the first item of `data.lists.names`.
      * The output is the value, or undefined.
      */
     data class Entrypoint(val path: String) : Query {
-        override val source = "$OUTPUT = data" + path.split('/').filter { it.isNotEmpty() }.joinToString("") { "[${JsonWriter.write(Str(it))}]" }
+        override val source = "$OUTPUT = data" + path.split('/').filter { it.isNotEmpty() }.joinToString("") { "[${JsonWriter.write(key(it))}]" }
 
         override fun output(solutions: List<Map<String, Value>>): Value? = solutions.firstOrNull()?.get(OUTPUT)
 
         private companion object {
             const val OUTPUT = "__output__"
+            val INTEGER = Regex("[+-]?[0-9]+")
+
+            /** The key of a [part] of a path: a number if Go's `strconv.Atoi` reads it, or else a string. */
+            fun key(part: String): Value = (if (INTEGER.matches(part)) part.toLongOrNull() else null)?.let { Num(it) } ?: Str(part)
         }
     }
 

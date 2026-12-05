@@ -56,6 +56,14 @@ object CompileApiContract {
             val query = (((body["result"] as Obj)["queries"] as Arr).items.single() as Arr).items.single() as Obj
             check(((query["terms"] as Arr).items[1] as Obj)["type"] == Str("call")) { "the query is $query" }
         },
+        error(
+            "http.send (GHSA-f524-rf33-2jjr)", post("""{"query": "http.send({})"}"""), BAD_REQUEST, "invalid_parameter",
+            "error(s) occurred while compiling module(s)", setOf("rego_type_error"),
+        ),
+        error(
+            "http.send in the place of a builtin (GHSA-f524-rf33-2jjr)", post("""{"query": "is_object({}) with is_object as http.send"}"""), BAD_REQUEST,
+            "invalid_parameter", "error(s) occurred while compiling module(s)", setOf("rego_compile_error"),
+        ),
         members("metrics", post("""{"query": "1 == 1"}""", "?metrics"), OK) { body ->
             check((body["metrics"] as Obj)["timer_rego_partial_eval_ns"] is Num) { "the metrics are ${body["metrics"]}" }
         },

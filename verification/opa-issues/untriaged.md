@@ -3,19 +3,16 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1018, of which **1018 are not triaged**.
-- **Security advisories:** 5, of which **5 are not triaged**.
+- **Bug reports:** 1019, of which **1019 are not triaged**.
+- **Security advisories:** 5, of which **0 are not triaged**.
 
 ## Security advisories
 
-- [GHSA-hcw3-j74m-qc58](https://github.com/open-policy-agent/opa/security/advisories/GHSA-hcw3-j74m-qc58) Formatting generated code can change ordering of array literals (medium, 2022-02-09)
-- [GHSA-f524-rf33-2jjr](https://github.com/open-policy-agent/opa/security/advisories/GHSA-f524-rf33-2jjr) Compiler: Bypass of WithUnsafeBuiltins using "with" keyword to mock functions (high, 2022-09-07)
-- [GHSA-6m8w-jc87-6cr7](https://github.com/open-policy-agent/opa/security/advisories/GHSA-6m8w-jc87-6cr7) OPA server Data API HTTP path injection of Rego (high, 2025-05-01)
-- [GHSA-g2pf-6v5v-qcc8](https://github.com/open-policy-agent/opa/security/advisories/GHSA-g2pf-6v5v-qcc8) Unsigned bundles are accepted when signature verification is configured without a keyid (high, 2026-10-19)
-- [GHSA-pf4h-74fx-87r6](https://github.com/open-policy-agent/opa/security/advisories/GHSA-pf4h-74fx-87r6) Decimal numbers with trailing zeros are compared incorrectly (high, 2026-11-16)
+None.
 
 ## Bug reports
 
+- [#9702](https://github.com/open-policy-agent/opa/issues/9702) `graph.reachable` is exponential in the number of paths on graphs with shared nodes (open)
 - [#9700](https://github.com/open-policy-agent/opa/issues/9700) ast: Don't leak go types in error messages (open; usability)
 - [#9694](https://github.com/open-policy-agent/opa/issues/9694) topdown: with on a nested path edits existing values in place (open)
 - [#9685](https://github.com/open-policy-agent/opa/issues/9685) Diagnostic listener handler chain has no request body limit (decodingLimits missing) (closed)

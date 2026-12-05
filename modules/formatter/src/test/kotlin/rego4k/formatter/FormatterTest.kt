@@ -67,6 +67,13 @@ class FormatterTest {
         assertEquals("package a\n\np := [\n\t1, # one\n\t2,\n]\n", Formatter.format("package a\np := [1, # one\n2]\n"))
     }
 
+    /** GHSA-hcw3-j74m-qc58: OPA's formatter moved a wildcard, which has no location in a generated AST, to the start. */
+    @Test
+    fun `the elements of an array keep their order`() {
+        val source = "package a\n\np if {\n\t[\"foo\", _] = split(input.resource, \"/\")\n\t[x, \"b\", _, 1] = input.path\n}\n"
+        assertEquals(source, Formatter.format(source))
+    }
+
     @Test
     fun `the options of a module tell if it needs ref heads, and give its keywords`() {
         val parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS)

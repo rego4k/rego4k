@@ -6,6 +6,7 @@ import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
+import rego4k.encodings.JsonWriter
 import rego4k.server.contracts.ContractCase.Companion.error
 import rego4k.server.contracts.ContractCase.Companion.events
 import rego4k.server.contracts.ContractCase.Companion.explanation
@@ -17,6 +18,13 @@ import rego4k.values.*
 object QueryApiContract {
     private fun post(body: String? = null, parameters: String = "") =
         Request(POST, "/v1/query$parameters").let { if (body == null) it else it.body(body) }
+
+    private const val SEND = "http.send({\"method\": \"get\", \"url\": \"http://127.0.0.1:1\"})"
+
+    /** OPA refuses the [query], with an error of Rego with the [code]. */
+    private fun unsafe(name: String, query: String, code: String) = error(
+        name, post("${JsonWriter.write(Obj.of("query" to Str(query)))}"), BAD_REQUEST, "invalid_parameter", "error(s) occurred while compiling query", setOf(code),
+    )
 
     private const val DECODING = "error(s) occurred while decoding request"
 
@@ -41,6 +49,18 @@ object QueryApiContract {
         error("a body that is not an object", post("[1]"), BAD_REQUEST, "invalid_parameter", "$DECODING: json: cannot unmarshal array into Go value of type types.QueryRequestV1"),
         error("no body", post(), BAD_REQUEST, "invalid_parameter", "$DECODING: EOF"),
         json("the health check of the bundles and the plugins", Request(GET, "/health?bundles&plugins&exclude-plugin=decision_logs"), OK, "{}"),
+
+        // A query of a client cannot send requests from the server (GHSA-f524-rf33-2jjr). The request would go to a port that is not open.
+        unsafe("a call of http.send", "x := $SEND", "rego_type_error"),
+        unsafe("a call of http.send in a comprehension", "x := [y | y := $SEND]", "rego_type_error"),
+        unsafe("a call of http.send by its string name", "x := http[\"send\"]({})", "rego_type_error"),
+        unsafe("http.send in the place of a builtin", "x := is_object({}) with is_object as http.send", "rego_compile_error"),
+        unsafe("http.send in the place of a rule", "x := data.authz.allow with data.authz.allow as $SEND", "rego_type_error"),
+        unsafe("a replacement of http.send", "data.authz.allow with http.send as {}", "rego_compile_error"),
+        error(
+            "GET with a call of http.send", Request(GET, "/v1/query?q=http.send(%7B%7D)"), BAD_REQUEST, "invalid_parameter",
+            "error(s) occurred while compiling query", setOf("rego_type_error"),
+        ),
 
         // The GET form: the query is the parameter q. OPA reads no input.
         json("GET of a query", Request(GET, "/v1/query?q=x%20%3A%3D%20data.admins%5B_%5D"), OK, """{"result": [{"x": "alice"}, {"x": "bob"}]}"""),

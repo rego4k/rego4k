@@ -5,3 +5,8 @@
 #   tests it), or irrelevant (the bug cannot occur in rego4k, for example a bug of OPA's server, CLI flags that rego4k
 #   does not have, or Go code).
 # - note: the case that tests it (its file and note), or why it is irrelevant.
+GHSA-f524-rf33-2jjr	fixed	The Query API and the Compile API ran http.send, also through `with`. QueryApiContract, CompileApiContract and UnsafeBuiltinsTest
+GHSA-6m8w-jc87-6cr7	tested	DataApiContract: a part with Rego, and a part with a backslash
+GHSA-hcw3-j74m-qc58	tested	FormatterTest: the elements of an array keep their order
+GHSA-g2pf-6v5v-qcc8	tested	SignedBundleTest: a bundle with no signature fails with a key ID and without one, and a delta bundle is an error
+GHSA-pf4h-74fx-87r6	tested	trailing-zeros.yaml
