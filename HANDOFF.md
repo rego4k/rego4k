@@ -843,8 +843,8 @@ The modules are:
     each difference is fixed or documented. See `verification/opa-latest/README.md`, and "The latest release of OPA"
     and "Update the pinned version of OPA" in `site/content/pages/verification.md`.
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
-    Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
-    the job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.
+    Heroku. If the variable `HEROKU_APP` is not set, the job does not run.
+    The job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.
   - `workflows/site.yml`: on a push to `main` that changes the site, the tests of the site, `./gradlew :site-content:site`, and
     the deployment of `site/content/build/site` to GitHub Pages. The owner sets the source "GitHub Actions" and the domain
     `rego4k.dev` in the settings of Pages.
@@ -856,6 +856,9 @@ The modules are:
     does not know `buildscript-gradle.lockfile`. Thus a person runs `just lock` on the branch of a Gradle pull request.
   - `workflows/scorecard.yml`: on each push to `main` and each week, the OpenSSF Scorecard. `SECURITY.md` explains how to
     report a vulnerability.
+  - `workflows/zizmor.yml`: on each push, each pull request and each week, zizmor examines the workflows. Each action has
+    its full SHA, with the version in a comment. A checkout keeps no token (`persist-credentials: false`), and a step that
+    pushes logs in with `gh auth setup-git`.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no

@@ -36,17 +36,18 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# The job pushes the tag of the release (`contents`). The attestation needs a token of the OIDC provider of GitHub
-# for Sigstore (`id-token`), and it writes to the attestations of the repository (`attestations`).
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+permissions: {}
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # The owner can require an approval for this environment, and keep the secrets in it.
+    environment: maven-central
+    permissions:
+      contents: write # to push the tag of the release
+      id-token: write # to get a certificate of Sigstore for the attestation
+      attestations: write # to write the attestation to the repository
     steps:
       # The job stops before the checks if a secret is missing.
       - name: Check the secrets
@@ -76,6 +77,7 @@ jobs:
       # All the history, so that the job sees all the tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       # `gradle.properties` keeps `<version>-SNAPSHOT` for the other builds. A release version has no `-SNAPSHOT`.
@@ -98,7 +100,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # No cache: a release does not take an output or a dependency from an earlier run.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
 
       # The checks of the build workflow. The fuzz gate needs the opa binary in `.bench-tools`.
       - name: Check
@@ -142,7 +147,9 @@ jobs:
       - name: Push the tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh auth setup-git # gives the token of GH_TOKEN to this step only
           git tag "v$VERSION"
           git push origin "v$VERSION"
           echo "### Uploaded $VERSION. Publish it at https://central.sonatype.com/publishing/deployments" >> "$GITHUB_STEP_SUMMARY"

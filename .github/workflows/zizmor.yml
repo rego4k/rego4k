@@ -1,0 +1,35 @@
+# Searches the workflows and the actions of this repository for security problems: permissions that are too wide, an
+# action without its full SHA, script injection, and a token that a checkout leaves. The job fails if it finds one. It also
+# runs each week, because a known vulnerability of an action can be new. See https://docs.zizmor.sh/audits/.
+#
+# Run it on your computer with `zizmor .github`.
+name: zizmor
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: zizmor-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the workflows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github
+          # With this option, the findings go to the code scanning page and the job passes. Without it, the job fails.
+          advanced-security: false
+          annotations: true

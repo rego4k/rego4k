@@ -1,0 +1,5 @@
+# The settings of zizmor. The workflow `zizmor` uses them.
+rules:
+  # The rule wants `uses: $/...` for an action of this repository. `actionlint` 1.7.12 does not know this syntax.
+  self-repository:
+    disable: true

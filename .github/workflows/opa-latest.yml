@@ -24,7 +24,9 @@ jobs:
       version: ${{ steps.versions.outputs.latest }}
       pinned: ${{ steps.versions.outputs.pinned }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: versions
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,9 +56,10 @@ jobs:
       OPA_VERSION: ${{ needs.latest.outputs.version }}
       OPA_BIN: ${{ github.workspace }}/.bench-tools/opa
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # The full history, so that the step commit can rebase its commit onto a newer main.
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # The opa binary of the release, with its published checksum, and the suite of the pinned version for the report.
@@ -83,10 +86,14 @@ jobs:
         id: report
         if: "!cancelled()"
         continue-on-error: true
+        env:
+          TESTS: ${{ steps.tests.outcome }}
+          FUZZ_GATE: ${{ steps.fuzz-gate.outcome }}
+          FUZZ: ${{ steps.fuzz.outcome }}
         run: |
           status=0
           python3 -I verification/opa-latest/report.py "$OPA_VERSION" \
-            ${{ steps.tests.outcome }} ${{ steps.fuzz-gate.outcome }} ${{ steps.fuzz.outcome }} || status=$?
+            "$TESTS" "$FUZZ_GATE" "$FUZZ" || status=$?
           cat site/content/pages/opa-latest.md >> "$GITHUB_STEP_SUMMARY"
           exit $status
       # Commits the record and the page to main, if they changed. A run on another branch does not commit.
@@ -110,6 +117,7 @@ jobs:
           fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "opa-latest: record the differences of OPA $OPA_VERSION from the pinned version"
+          gh auth setup-git # gives the token of GH_TOKEN to this step only
           git pull --rebase --autostash origin main
           git push origin HEAD:main
           gh workflow run site.yml --ref main
@@ -120,7 +128,7 @@ jobs:
           echo "See site/content/pages/opa-latest.md and verification/opa-latest/README.md."
           exit 1
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opa-latest
           path: |

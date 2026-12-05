@@ -24,17 +24,15 @@ jobs:
     if: vars.HEROKU_APP != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The owner can limit this environment to `main`, and keep the secret in it.
+    environment: demo
     env:
       IMAGE: registry.heroku.com/${{ vars.HEROKU_APP }}/web
     steps:
-      # This job holds the API key of Heroku, so each action has a full commit SHA. The comment gives the tag. The job
-      # does the steps of `.github/actions/setup` itself, because that action uses tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup
 
       - name: Test the demo
         run: ./gradlew :demo:test
