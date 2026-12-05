@@ -36,6 +36,11 @@ dependencies {
     testImplementation(libs.findLibrary("junit-jupiter").get())
     testRuntimeOnly(libs.findLibrary("junit-platform-launcher").get())
 }
+// The Kotlin plugin 2.4.21 uses a version of Bouncy Castle with known vulnerabilities for its signing tasks. The plugin
+// makes the configuration after this script runs.
+configurations.matching { it.name == "kotlinBouncyCastleConfiguration" }.configureEach {
+    dependencyConstraints.add(project.dependencies.constraints.create("org.bouncycastle:bcprov-jdk18on:1.85"))
+}
 
 // --- OPA conformance suite: the YAML test cases of OPA `opaVersion` (gradle.properties) ---------------
 val opaVersion = providers.gradleProperty("opaVersion").get()
