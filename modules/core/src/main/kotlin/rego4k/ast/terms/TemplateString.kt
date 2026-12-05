@@ -20,7 +20,7 @@ import rego4k.values.Str
  * Each item of [parts] is a literal String, a Term or an [rego4k.ast.Expr].
  * An [rego4k.ast.Expr] item is a placeholder with `with` modifiers.
  */
-data class TemplateString(
+data class TemplateString @JvmOverloads constructor(
     val parts: List<Any /* String | Term | Expr */>,
     override val location: Location? = null,
     /**

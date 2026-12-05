@@ -56,6 +56,8 @@ object SignedDecisions {
      * it is null, the module ignores a signed input. The [inclusions] say which values a decision can include. By
      * default, a decision includes no values.
      */
+    @JvmStatic
+    @JvmOverloads
     fun module(
         bundles: HostedBundles,
         signingKey: SigningKey,

@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.nanoseconds
  * it runs the tests one after the other on the current thread. The results stay in the order of the names of the
  * modules and then of the rules. OPA stops a test after 5 s.
  */
-class RegoTestRunner(
+class RegoTestRunner @JvmOverloads constructor(
     override val rego: Rego,
     private val filter: Regex?,
     private val strictBuiltinErrors: Boolean,

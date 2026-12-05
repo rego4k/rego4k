@@ -38,7 +38,7 @@ import rego4k.ast.sources.Span
  * - A call has the form `op(args)`, where `op` is the operator name. For example, `a + b` is `plus(a, b)`.
  * - Each other node shows the name of its class.
  */
-data class Module(
+data class Module @JvmOverloads constructor(
     /** The package path without the `data.` prefix. For example, `package a.b` gives `a.b`. */
     val pkg: Ref,
     val imports: List<Import>,

@@ -3,6 +3,7 @@ package rego4k.budgets
 import rego4k.errors.RegoException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.toJavaDuration
 
 /**
  * Counts the steps of one evaluation against its [budget], from the time [start] (a value of [System.nanoTime]).
@@ -23,7 +24,7 @@ import kotlin.time.Duration.Companion.nanoseconds
  * }
  * ```
  */
-class BudgetMeter(val budget: Budget, private val start: Long = System.nanoTime()) {
+class BudgetMeter @JvmOverloads constructor(val budget: Budget, private val start: Long = System.nanoTime()) {
     /** The steps that the evaluation spent. */
     var used = 0L
         private set
@@ -32,6 +33,7 @@ class BudgetMeter(val budget: Budget, private val start: Long = System.nanoTime(
     private var next = minOf(CLOCK_STEPS, budget.steps)
 
     /** Spends [steps]. If the evaluation used more than its budget, it throws a [RegoException] with the code [CANCEL]. */
+    @JvmOverloads
     fun spend(steps: Long = 1) {
         used += steps
         if (used >= next) examine()
@@ -42,6 +44,10 @@ class BudgetMeter(val budget: Budget, private val start: Long = System.nanoTime(
      * and then calls [examine].
      */
     val remaining: Duration get() = if (budget.time.isInfinite()) Duration.INFINITE else (budget.time - (System.nanoTime() - start).nanoseconds)
+
+    /** The remaining time as a [java.time.Duration], or null if this budget has no time limit. */
+    val remainingTime: java.time.Duration?
+        get() = if (budget.time.isInfinite()) null else remaining.toJavaDuration()
 
     /**
      * Examines the steps and the time now. If the evaluation used more than its budget, it throws a [RegoException] with

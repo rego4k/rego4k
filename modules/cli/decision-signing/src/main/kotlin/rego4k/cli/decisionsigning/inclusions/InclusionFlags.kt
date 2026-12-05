@@ -54,7 +54,7 @@ object InclusionFlags {
      * throws a [UsageException]. The data and the policy need their flags of [flags]. If [inputFlag] is not null, the
      * input needs that flag. Else the input is always allowed.
      */
-    fun items(line: CommandLine, flag: String, inputFlag: String? = null): Set<Inclusion> {
+    @JvmOverloads fun items(line: CommandLine, flag: String, inputFlag: String? = null): Set<Inclusion> {
         val items = try {
             Inclusion.parse(line.texts(flag).joinToString(","))
         } catch (e: IllegalArgumentException) {

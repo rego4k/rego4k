@@ -10,4 +10,4 @@ import rego4k.ast.Import
  * If the name is the name of an [import], the occurrence has the import: an alias in its import, or a var that refers to
  * the import. The last key of the path of an import without an alias is a key of the path, so it does not have the import.
  */
-data class Occurrence(val uri: String, val range: Range, val target: Target, val declaration: Boolean, val import: Import? = null)
+data class Occurrence @JvmOverloads constructor(val uri: String, val range: Range, val target: Target, val declaration: Boolean, val import: Import? = null)

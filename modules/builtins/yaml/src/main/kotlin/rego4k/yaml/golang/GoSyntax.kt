@@ -1,3 +1,5 @@
+@file:OptIn(rego4k.optins.Rego4kVolatile::class)
+
 package rego4k.yaml.golang
 
 import rego4k.optins.Rego4kVolatile
@@ -6,7 +8,7 @@ import rego4k.optins.Rego4kVolatile
  * The text of [value] in Go syntax, as Go's `fmt` writes it with `%#v`, for example `[]interface {}{1, "a"}`.
  * In a slice or a map, a nil value is `interface {}(nil)`. go-yaml and OPA put this text in some error messages.
  */
-fun goSyntax(value: GoValue, nested: Boolean = false): String = when (value) {
+@JvmOverloads fun goSyntax(value: GoValue, nested: Boolean = false): String = when (value) {
     GoValue.Nil -> if (nested) "interface {}(nil)" else "<nil>"
     is GoValue.Bool -> value.value.toString()
     is GoValue.Int -> value.value.toString()

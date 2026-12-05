@@ -64,7 +64,7 @@ import rego4k.signing.verifier.bundles.BundleName
  *
  * The page sends each action and its script to paths relative to its own, so its URL must end with `/`.
  */
-class ShakingPage(
+class ShakingPage @JvmOverloads constructor(
     private val bundles: HostedBundles,
     private val frame: PageFrame = PageFrame.DEFAULT,
     private val tokens: Tokens = Tokens.DEFAULT,

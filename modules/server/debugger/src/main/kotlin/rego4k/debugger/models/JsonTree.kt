@@ -26,7 +26,7 @@ class JsonTree(val toggle: Toggle, val rows: List<TreeRow>)
  * is open: the toggles of the collections that hold it. The [title] is a note on the row, or null, for example the name
  * of a var after the compiler.
  */
-class TreeRow(
+class TreeRow @JvmOverloads constructor(
     val depth: Int,
     val key: String?,
     val text: String,

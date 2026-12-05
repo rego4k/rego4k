@@ -27,6 +27,8 @@ object TreeShaking {
      * shows the [firstBundle], and shakes it for the [firstEntrypoints]. If these are empty, it shakes the default
      * entrypoint of the bundle.
      */
+    @JvmStatic
+    @JvmOverloads
     fun module(
         bundles: HostedBundles,
         path: String = "/shaking",

@@ -1,5 +1,7 @@
 package rego4k.yaml.golang
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A value that go-yaml decodes into a Go `interface{}`. OPA converts YAML to such a value, then the value to JSON.
  *
@@ -24,6 +26,7 @@ sealed class GoValue {
     }
 
     /** A Go `uint64`. go-yaml makes a `uint64` from an integer that is too large for an `int`. */
+    @Rego4kVolatile
     data class Uint(val value: ULong) : GoValue() {
         override val typeName = "uint64"
     }

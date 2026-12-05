@@ -16,7 +16,7 @@ import rego4k.optins.Rego4kVolatile
  * An error of OPA's REST API: the HTTP [status], the [code] and the [message], and the [errors] of Rego that caused it.
  * The response body is `{"code": ..., "message": ..., "errors": [...]}`.
  */
-class ApiError(val status: Status, val code: String, override val message: String, val errors: List<RegoException> = emptyList()) :
+class ApiError @JvmOverloads constructor(val status: Status, val code: String, override val message: String, val errors: List<RegoException> = emptyList()) :
     RuntimeException(message) {
 
     companion object {

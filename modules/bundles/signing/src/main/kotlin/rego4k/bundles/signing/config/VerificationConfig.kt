@@ -10,7 +10,7 @@ package rego4k.bundles.signing.config
  * - [verifiers]: the verifier plugins, by the name in the `plugin` field of `.signatures.json`.
  *   A bundle with no plugin uses OPA's JWT verifier.
  */
-data class VerificationConfig(
+data class VerificationConfig @JvmOverloads constructor(
     val publicKeys: Map<String, KeyConfig>,
     val keyId: String = "",
     val scope: String = "",

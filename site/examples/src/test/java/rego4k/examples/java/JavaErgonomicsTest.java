@@ -8,6 +8,7 @@ import org.junit.jupiter.api.TestFactory;
 import rego4k.Rego;
 import rego4k.RegoKt;
 import rego4k.budgets.Budget;
+import rego4k.budgets.BudgetMeter;
 import rego4k.builtins.Builtins;
 import rego4k.builtins.contexts.ImpureCalls;
 import rego4k.caches.RegoCache;
@@ -30,6 +31,7 @@ import rego4k.stdlib.PureBuiltins;
 import rego4k.yaml.YamlBuiltins;
 import rego4k.testing.Outcome;
 import rego4k.testing.junit.RegoTests;
+import rego4k.testing.reports.GoDuration;
 import rego4k.values.Bool;
 import rego4k.values.Num;
 import rego4k.values.Obj;
@@ -137,6 +139,8 @@ class JavaErgonomicsTest {
         assertNull(stepOnly.getTimeLimit());
         assertEquals(100L, stepOnly.getSteps());
         assertNull(Budget.UNLIMITED.getTimeLimit());
+        assertNull(new BudgetMeter(Budget.UNLIMITED).getRemainingTime());
+        assertTrue(new BudgetMeter(new Budget(Duration.ofSeconds(1))).getRemainingTime().toNanos() > 0);
 
         CacheStatistics stats = EngineAndQueries.cacheStatistics(POLICIES);
         assertEquals(1L, stats.getMisses());
@@ -291,6 +295,8 @@ class JavaErgonomicsTest {
         TestingAndTools.TestRunSummary run = TestingAndTools.runRegoTests(POLICIES);
         assertFalse(run.results().isEmpty());
         assertTrue(run.results().stream().allMatch(r -> r.getOutcome() == Outcome.PASS));
+        assertTrue(run.results().stream().allMatch(r -> !r.getElapsed().isNegative()));
+        assertEquals("25ms", GoDuration.text(Duration.ofMillis(25)));
         assertTrue(run.report().contains("PASS"));
 
         assertTrue(TestingAndTools.evaluateWithToolchain(POLICIES, ValuesAndJson.inputFromJavaCollections()));

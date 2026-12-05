@@ -62,7 +62,7 @@ class LayoutToggles(val explorer: Toggle, val bundles: Toggle, val variables: To
  * - [text]: a text in a code view, for example the AST of a module. If [json], the code view colours it as JSON.
  * - [tests]: the result of each test, for the tool that runs the tests.
  */
-class ToolOutput(
+class ToolOutput @JvmOverloads constructor(
     val label: String,
     val summary: String,
     val failed: Boolean,

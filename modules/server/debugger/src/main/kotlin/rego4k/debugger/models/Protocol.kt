@@ -36,7 +36,7 @@ enum class Field(val signal: String) {
  * `/policies/default/files/policy.rego`. A component gives an action to an element with `on`, and `textEditor` gives
  * [text] to an editor (see `rego4k.debugger.components`).
  */
-class Action(val path: String, val key: Key? = null) {
+class Action @JvmOverloads constructor(val path: String, val key: Key? = null) {
     companion object {
         /** The paths of the routes of the actions, relative to the page. */
         const val COMMANDS = "api/commands"
@@ -143,7 +143,7 @@ val Command.pathName: String get() = name.lowercase()
  * A key of the keyboard, as the `key` of a JavaScript `KeyboardEvent`, with the [shift] and [ctrl] modifiers. On a Mac,
  * the Command key is also [ctrl].
  */
-data class Key(val key: String, val shift: Boolean = false, val ctrl: Boolean = false) {
+data class Key @JvmOverloads constructor(val key: String, val shift: Boolean = false, val ctrl: Boolean = false) {
     /** The name of the key for a person, for example `Shift+F11`. */
     val label: String get() = listOfNotNull("Ctrl".takeIf { ctrl }, "Shift".takeIf { shift }, key).joinToString("+")
 }

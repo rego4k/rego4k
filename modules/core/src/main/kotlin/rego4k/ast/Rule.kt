@@ -58,7 +58,7 @@ sealed interface Rule {
      * # Rule.Default(Head(ref = limit, args = [_], value = 10, assign = true))
      * ```
      */
-    data class Default(
+    data class Default @JvmOverloads constructor(
         override val head: Head,
         override val location: Location? = null,
         override val annotations: List<Annotation> = emptyList(),
@@ -80,7 +80,7 @@ sealed interface Rule {
      * #         elseRule = Rule.Defined(Head(ref = grade, args = [score], value = "C", assign = true), body = [])))
      * ```
      */
-    data class Defined(
+    data class Defined @JvmOverloads constructor(
         override val head: Head,
         val body: Body,
         /**

@@ -129,7 +129,7 @@ val Term.typeName: String
  * The term as Rego text, as OPA prints a term in an error, for example `input.users[0]` or `count(xs)`.
  * [varText] gives the text of each var. A comprehension shows only its head, for example `[x | ...]`.
  */
-fun Term.text(varText: (Var) -> String = { it.name }): String = when (this) {
+@JvmOverloads fun Term.text(varText: (Var) -> String = { it.name }): String = when (this) {
     is Var -> varText(this)
     is Scalar -> RegoText.format(value)
     is Ref -> head.text(varText) + path.joinToString("") { p ->

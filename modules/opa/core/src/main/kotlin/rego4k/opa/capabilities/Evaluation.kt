@@ -36,10 +36,10 @@ data class EvalOptions(val strictBuiltinErrors: Boolean = false, val explain: Ex
  * The response of a query, as OPA's `QueryResponseV1`: the bindings of each solution in [result], and the lines of OPA's
  * text of the trace in [explanation] (`--format pretty`). The [explanation] is empty if the request asks for none.
  */
-data class QueryResponse(val result: List<Map<String, Value>>, val explanation: List<String> = emptyList())
+data class QueryResponse @JvmOverloads constructor(val result: List<Map<String, Value>>, val explanation: List<String> = emptyList())
 
 /**
  * The response of the Data API, as OPA's `DataResponseV1`: the document in [result], or null if it is undefined, and the
  * lines of OPA's text of the trace in [explanation].
  */
-data class DataResponse(val result: Value?, val explanation: List<String> = emptyList())
+data class DataResponse @JvmOverloads constructor(val result: Value?, val explanation: List<String> = emptyList())

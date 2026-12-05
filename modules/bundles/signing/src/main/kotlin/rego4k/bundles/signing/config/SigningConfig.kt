@@ -11,7 +11,7 @@ import rego4k.values.Obj
  *   If there are claims, the signer does not add a `keyid` claim.
  * - [signer]: a signer plugin. If it is null, the signer is OPA's JWT signer.
  */
-data class SigningConfig(
+data class SigningConfig @JvmOverloads constructor(
     val key: String,
     val algorithm: String = "RS256",
     val keyId: String = "",

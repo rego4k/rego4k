@@ -14,7 +14,7 @@ import rego4k.values.Value
  * The output of `opa eval`, as OPA's `presentation.Output`: the [results] of the query, or the [errors], and the lines
  * of the [explanation] (`--explain`). With `--partial`, [partial] holds the residual queries and the support modules.
  */
-class EvalOutput(val results: List<EvalResult>, val errors: List<OutputError>, val explanation: List<String>, val partial: PartialResult? = null) {
+class EvalOutput @JvmOverloads constructor(val results: List<EvalResult>, val errors: List<OutputError>, val explanation: List<String>, val partial: PartialResult? = null) {
     /** OPA's JSON of the output (`--format json`): the members `errors`, `result` and `partial`, if they are not empty. */
     fun json(): JsonStruct = JsonStruct(
         listOfNotNull(

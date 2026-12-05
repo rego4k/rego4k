@@ -1,3 +1,5 @@
+@file:OptIn(rego4k.optins.Rego4kVolatile::class)
+
 package rego4k.yaml.encoding
 
 import rego4k.yaml.golang.GoValue

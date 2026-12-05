@@ -22,7 +22,7 @@ import java.util.Objects
  *
  * As in OPA, the [location] of a call is the start of its term: the operator of `count(xs)`, and the left operand of `a + b`.
  */
-data class Call(val op: Ref, val args: List<Term>, override val location: Location? = null) : Term {
+data class Call @JvmOverloads constructor(val op: Ref, val args: List<Term>, override val location: Location? = null) : Term {
     private val hash = Objects.hash(op, args) // The parts computed their hashes when they were made, so this needs no recursion.
 
     override fun equals(other: Any?) = other is Call && equalNodes(this, other)

@@ -16,4 +16,4 @@ import org.http4k.core.NoOp
  *
  * The [name] identifies the module, for example `signing`. Two modules of a server cannot have the same name.
  */
-class ServerModule(val name: String, val routes: List<ContractRoute>, val filter: Filter = Filter.NoOp)
+class ServerModule @JvmOverloads constructor(val name: String, val routes: List<ContractRoute>, val filter: Filter = Filter.NoOp)

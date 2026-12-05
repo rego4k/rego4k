@@ -5,4 +5,4 @@ package rego4k.signing.verifier.errors
  * not sign it.
  * [cause] is the error that found the problem, if there is one.
  */
-class DecisionException(override val message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+class DecisionException @JvmOverloads constructor(override val message: String, cause: Throwable? = null) : RuntimeException(message, cause)

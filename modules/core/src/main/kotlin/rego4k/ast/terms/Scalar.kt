@@ -16,7 +16,7 @@ import rego4k.values.Value
  * ```
  * Refs also use a Scalar for each string key. For example, `input.user` has the path `[Scalar(Str("user"))]`.
  */
-data class Scalar(val value: Value, override val location: Location? = null) : Term {
+data class Scalar @JvmOverloads constructor(val value: Value, override val location: Location? = null) : Term {
     override fun equals(other: Any?) = other is Scalar && other.value == value
     override fun hashCode() = value.hashCode()
 }

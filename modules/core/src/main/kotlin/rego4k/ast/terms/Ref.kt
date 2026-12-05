@@ -16,7 +16,7 @@ import java.util.Objects
  * ```
  * Call operators are also refs, for example `count` and `data.lib.check`.
  */
-data class Ref(val head: Term, val path: List<Term>, override val location: Location? = null) : Term {
+data class Ref @JvmOverloads constructor(val head: Term, val path: List<Term>, override val location: Location? = null) : Term {
     private val hash = Objects.hash(head, path) // The parts computed their hashes when they were made, so this needs no recursion.
 
     override fun equals(other: Any?) = other is Ref && equalNodes(this, other)

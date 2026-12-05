@@ -34,7 +34,7 @@ import rego4k.values.Value
  *
  * OPA's Query API ignores the parameter `strict-builtin-errors`, so a builtin error in a query is undefined.
  */
-class OpaServer(private val http: HttpHandler, private val activation: BundleActivation = PolicyApiActivation(http)) : Evaluation, PartialEvaluation {
+class OpaServer @JvmOverloads constructor(private val http: HttpHandler, private val activation: BundleActivation = PolicyApiActivation(http)) : Evaluation, PartialEvaluation {
     /** `POST /v1/query`. With an explanation, the parameters `explain` and `pretty` ask for OPA's text of the trace. */
     override fun query(bundle: Bundle, query: String, input: Value?, options: EvalOptions): QueryResponse {
         val response = activated(bundle) { post("/v1/query" + parameters(options), body("query" to Str(query), "input" to input)) }

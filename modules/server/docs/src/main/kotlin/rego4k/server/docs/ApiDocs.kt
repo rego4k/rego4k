@@ -28,6 +28,8 @@ object ApiDocs {
      * for example `/openapi.json` or `/debugger/openapi.json`. The [tokens] give the colours, the fonts and the radius
      * of the page (see [Tokens]).
      */
+    @JvmStatic
+    @JvmOverloads
     fun module(
         descriptions: List<String> = listOf("/openapi.json"),
         path: String = "/openapi",

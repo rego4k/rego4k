@@ -83,7 +83,7 @@ import rego4k.debugger.tools.opa.OPA_TOOLS
  * The [tools] run on the files, the query and the input, for example the tests (see [DebuggerTool]). By
  * default, they are the tools of OPA's command line ([OPA_TOOLS]). Give another list to leave out a tool or to add one.
  */
-class Debugger(
+class Debugger @JvmOverloads constructor(
     rego: Rego,
     components: DebuggerComponents = DefaultComponents(),
     catalog: BundleCatalog? = null,

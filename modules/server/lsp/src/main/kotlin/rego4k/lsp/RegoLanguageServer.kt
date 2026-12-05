@@ -36,6 +36,7 @@ import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.toKotlinDuration
 import rego4k.optins.Rego4kVolatile
 import rego4k.re2.Re2Engine
 
@@ -61,6 +62,14 @@ class RegoLanguageServer(
     private val onExit: () -> Unit = {},
 ) : LanguageServer, LanguageClientAware {
     private val rego = Rego(builtins)
+
+    /** Creates a language server from Java with a [java.time.Duration] [debounce] delay and an optional [onExit] callback. */
+    @JvmOverloads
+    constructor(
+        builtins: Builtins,
+        debounce: java.time.Duration = java.time.Duration.ofMillis(200),
+        onExit: Runnable = Runnable { },
+    ) : this(builtins, debounce.toKotlinDuration(), onExit::run)
     @Rego4kVolatile val workspace = Workspace(rego)
     private val debouncer = Debouncer(debounce)
     private lateinit var client: LanguageClient

@@ -25,7 +25,7 @@ class OutputError private constructor(
      * The members of the error in OPA's JSON, in the order of the fields of `OutputError`. If [locationText] is true, the
      * location has its text in base64, as with `opa parse --json-include locations`.
      */
-    fun json(locationText: Boolean = false): JsonStruct = JsonStruct(
+    @JvmOverloads fun json(locationText: Boolean = false): JsonStruct = JsonStruct(
         listOfNotNull(
             "message" to Str(message),
             code.takeIf { it.isNotEmpty() }?.let { "code" to Str(it) },
@@ -51,6 +51,7 @@ class OutputError private constructor(
             if (errors.size == 1) "1 error occurred: ${errors.single().text}" else "${errors.size} errors occurred:\n" + errors.joinToString("\n") { it.text }
 
         /** The JSON of [errors], as OPA writes it: an object with the member `errors`. For [locationText], see [OutputError.json]. */
+        @JvmOverloads
         fun json(errors: List<OutputError>, locationText: Boolean = false): JsonStruct = JsonStruct(listOf("errors" to errors.map { it.json(locationText) }))
     }
 }

@@ -5,7 +5,7 @@ package rego4k.cli.flags
  * [shorthand], for example `f`, and the [type] of its value. The usage shows the [help] after the flag. A flag whose
  * name starts with `dangerously` has a help that says what can go wrong, and when the flag is safe.
  */
-class Flag(val name: String, val shorthand: Char?, val type: FlagType, val help: String? = null) {
+class Flag @JvmOverloads constructor(val name: String, val shorthand: Char?, val type: FlagType, val help: String? = null) {
     /** The name of the flag in pflag's messages: `-f, --format`, or `--fail` if it has no shorthand. */
     val display: String get() = (shorthand?.let { "-$it, " } ?: "") + "--$name"
 }
