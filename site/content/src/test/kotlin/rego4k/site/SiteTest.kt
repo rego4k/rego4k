@@ -118,7 +118,7 @@ class SiteTest {
                 when {
                     example == null -> block.language !in ownText
                     block.language == "gradle" -> false
-                    else -> !example.path.startsWith("site/examples/")
+                    else -> !example.path.startsWith("site/examples/") && !example.path.startsWith("site/examples-spring-boot/")
                 }
             }.map { "$page: ${it.language} ${it.example?.name ?: it.code.lineSequence().first()}" }
         }
@@ -143,7 +143,7 @@ class SiteTest {
      */
     @Test
     fun `no line of a block of code has a comment after its code`() {
-        val marker = mapOf("kotlin" to "//", "gradle" to "//", "rego" to "#")
+        val marker = mapOf("kotlin" to "//", "java" to "//", "gradle" to "//", "rego" to "#")
         val strings = Regex("\"\"\".*?\"\"\"|\"(\\\\.|[^\"\\\\])*\"|`[^`]*`")
         val failures = site.codeBlocks.flatMap { (page, blocks) ->
             blocks.flatMap { block ->
@@ -165,7 +165,7 @@ class SiteTest {
     @Test
     fun `each line of a block of code fits the width of a block on a desktop`() {
         val failures = site.codeBlocks.flatMap { (page, blocks) ->
-            blocks.filter { it.language in setOf("kotlin", "gradle", "rego") }.flatMap { block ->
+            blocks.filter { it.language in setOf("kotlin", "java", "gradle", "rego") }.flatMap { block ->
                 block.code.lines().filter { it.replace("\t", "    ").length > CODE_COLUMNS }.map { "$page: ${block.example?.name}: $it" }
             }
         }

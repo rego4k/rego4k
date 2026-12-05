@@ -37,6 +37,18 @@ public final class EngineAndQueries {
     }
 
     /**
+     * Compiles a policy directory and evaluates {@code data.authz.allow} in one step.
+     */
+    public static boolean checkAccess(Path policies, Value input) {
+        // example java-start
+        Rego rego = StandardRego.create(Re2Engine.INSTANCE);
+        Rego.Policy policy = rego.compileFiles(policies);
+        boolean allowed = policy.allowed("data.authz.allow", input);
+        // example end
+        return allowed;
+    }
+
+    /**
      * Builds the standard engine from Java.
      */
     public static Rego standardEngine() {
@@ -47,14 +59,17 @@ public final class EngineAndQueries {
      * Builds a pure engine with a fixed clock, zone, and cache.
      */
     public static Rego reproducibleEngine(Instant fixedTime, RegoCache cache) {
+        // example java-builder
         Builtins builtins = PureBuiltins.stdlib(Re2Engine.INSTANCE)
             .plus(ProvidedBuiltins.stdlib());
-        return Rego.builder(builtins)
+        Rego rego = Rego.builder(builtins)
             .clock(InstantSource.fixed(fixedTime))
             .localZone(ZoneId.of("Europe/London"))
             .cache(cache)
             .pure(true)
             .build();
+        // example end
+        return rego;
     }
 
     /**
@@ -96,7 +111,8 @@ public final class EngineAndQueries {
         boolean strictBuiltinErrors,
         List<String> printed
     ) {
-        return policy.prepare(query)
+        // example java-prepared
+        QueryResult result = policy.prepare(query)
             .query()
             .input(input)
             .timestamp(timestamp)
@@ -104,6 +120,8 @@ public final class EngineAndQueries {
             .strictBuiltinErrors(strictBuiltinErrors)
             .printHook(printed::add)
             .execute();
+        // example end
+        return result;
     }
 
     /**

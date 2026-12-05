@@ -28,7 +28,8 @@ public final class ValuesAndJson {
      * Builds a nested {@link Value} from standard Java collections.
      */
     public static Value inputFromJavaCollections() {
-        return Value.of(Map.of(
+        // example java-values
+        Value input = Value.of(Map.of(
             "method", "GET",
             "user", Map.of(
                 "name", "alice",
@@ -37,6 +38,8 @@ public final class ValuesAndJson {
             ),
             "path", List.of("reports", 7)
         ));
+        // example end
+        return input;
     }
 
     /**
@@ -53,6 +56,7 @@ public final class ValuesAndJson {
     /**
      * Describes any {@link Value} with a Java 21 exhaustive {@code switch}.
      */
+    // example java-switch
     public static String describe(Value value) {
         return switch (value) {
             case Null ignored -> "null";
@@ -64,6 +68,7 @@ public final class ValuesAndJson {
             case SetV s -> "set:" + s.getSize();
         };
     }
+    // example end
 
     /**
      * Converts a {@link Value} to plain Java collections and scalars.
@@ -76,8 +81,11 @@ public final class ValuesAndJson {
      * Parses JSON text with core {@link JsonReader} and writes it back with {@link JsonWriter}.
      */
     public static String coreJsonRoundTrip(String json) {
+        // example java-json
         Value value = JsonReader.parse(json);
-        return JsonWriter.write(value).toString();
+        String text = JsonWriter.write(value).toString();
+        // example end
+        return text;
     }
 
     /**

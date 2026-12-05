@@ -119,7 +119,9 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             p("lede") {
                 +"rego4k is a "
                 strong { +"Kotlin library" }
-                +" (callable from Java) that compiles and evaluates Rego inside your JVM process, with the "
+                +" ("
+                a("/guides/java/") { +"callable from Java" }
+                +") that compiles and evaluates Rego inside your JVM process, with the "
                 strong { +"same results as OPA" }
                 +"."
             }

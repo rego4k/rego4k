@@ -28,6 +28,7 @@ repository holds no generated HTML.
 | `src/main/kotlin` | The generator. |
 | `src/test/kotlin` | The tests of the site, and the build files that the home page and the guides show (`BuildFilesTest`). |
 | `../examples` | The complete programs of each page (`:site-examples`). The pages show parts of them. See its [README](../examples/README.md). |
+| `../examples-spring-boot` | The Spring Boot application that mounts rego4k's http4k routes (`:site-examples-spring-boot`). See its [README](../examples-spring-boot/README.md). |
 
 The generator copies `tokens.css`, `assets/` and `fonts/` of the design system, `site.css` (next to `Layout.kt`) and the
 screenshots of the demo into the site, in `images/`. The task `screenshots` of the [demo](../../demo/README.md) takes them
@@ -46,9 +47,9 @@ image there. The tests write the site with a grey placeholder for each screensho
   ```kotlin library-compile
   ```
   ````
-- **Code block**: a fenced block of a page. A `kotlin` block, a `rego` block and a `gradle` block (a build file) must
-  name an example, or the generator stops. A block of another language, for example `sh`, `json` or `text`, can hold
-  its own text.
+- **Code block**: a fenced block of a page. A `kotlin` block, a `java` block, a `rego` block and a `gradle` block (a
+  build file) must name an example, or the generator stops. A block of another language, for example `sh`, `json` or
+  `text`, can hold its own text.
 - **Module facts**: the Maven coordinates, the dependencies and the README of a module on the page `/docs/modules/`.
   The generator reads them from the build files each time that it writes the site (`rego4k.site.modules`):
   `settings.gradle.kts` and the plugin `published` give the names, `build.gradle.kts` gives the `api` and

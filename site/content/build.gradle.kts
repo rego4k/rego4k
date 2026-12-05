@@ -18,6 +18,7 @@ val sources = mapOf(
     "designSystem" to "design-system",
     "buildFiles" to "src/test/kotlin",
     "examples" to "../examples/src",
+    "springBootExamples" to "../examples-spring-boot/src",
 )
 
 // The screenshots of the site: the task `screenshots` of the demo takes them with Playwright on each build.
