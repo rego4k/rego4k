@@ -25,7 +25,8 @@ import rego4k.optins.Rego4kVolatile
  * the compiler makes, and two vars of the same kind come in the order of N. Such a var comes before a var of the source
  * whose name comes after `__local` in the order of text.
  *
- * Limit: OPA compares the names as text, so `__local10__` comes before `__local9__`. rego4k compares the numbers.
+ * OPA compares the names as text, so `__local10__` comes before `__local9__`. Thus a var of another rule can change the
+ * result of OPA. rego4k compares the numbers, and does not copy this fault.
  */
 @Rego4kVolatile fun compareRewrittenVars(a: Var, b: Var): Int {
     val ra = rewrittenRank(a)

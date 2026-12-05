@@ -244,4 +244,22 @@ class OpaFaultsTest {
         val error = assertThrows<RegoException> { policy(module).eval("data.p.r") }
         assertTrue("rule data.p.z produced conflicting values" in error.message, error.message)
     }
+
+    @Test
+    fun `the type of an object term does not depend on the local vars of other rules`() {
+        val rule = """
+            r1 contains "q"
+
+            # example divergences-local-var-order
+            # rego4k: always a type error
+            # OPA: no error if a rule before it has 7 or 8 local vars
+            r3 if data.p.r1 in {data.z: r1, input: "p"}
+            # example end
+        """.trimIndent()
+        for (count in 0..12) {
+            val other = "other if { ${(0..count).joinToString("; ") { "v$it := $it" }} }"
+            val error = assertThrows<RegoException> { policy("package p\n\n$other\n\n$rule") }
+            assertTrue("match error" in error.message, error.message)
+        }
+    }
 }

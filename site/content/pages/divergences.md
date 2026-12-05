@@ -297,7 +297,8 @@ the argument of `print` in the result of the query. rego4k gives **no binding**.
 OPA's **query compiler** does not rewrite a `print` call in the domain of `every`. Its `rewritePrintCalls` does not
 walk into the domain of an `every`, and only the **rule compiler** walks each nested body again (`WalkBodies`).
 
-The same body in a rule has no error. rego4k gives the **result of the rule**.
+The same body in a rule has no error. rego4k gives the **result of the rule**. If the rule has an error, for example
+`var v is undeclared`, the query has the same error in rego4k.
 
 ```rego divergences-print-every
 ```
@@ -391,6 +392,17 @@ or of `every`. Then OPA also stops a call of `walk`, which gives more than one r
 of a rule, OPA does not see the **conflict** of the rule. rego4k gives `eval_conflict_error`.
 
 ```rego divergences-walk-early-exit
+```
+
+### The type of an object term depends on other rules
+
+OPA's type checker gives an object term the type of its **last key** that is not a constant. It sorts the keys by the
+names `__localN__` of the vars of the compiler, as **text**: `__local10__` comes before `__local9__`. Thus a local var
+in **another rule** can add or remove a type error.
+
+rego4k compares the **numbers**, so the result does not depend on other rules.
+
+```rego divergences-local-var-order
 ```
 
 ## Faults in OPA that rego4k copies

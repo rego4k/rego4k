@@ -10,6 +10,7 @@ import rego4k.ast.terms.*
  * object term in this order. Thus it evaluates them in this order, and if two keys of an object have the same value,
  * the object keeps the value of the last one. The order is: constants (in the order of their values), template
  * strings, vars (by name), refs, arrays, objects, sets, comprehensions and calls. Refs and arrays compare their terms.
+ * `input` and `data` alone are refs in OPA.
  *
  * ```rego
  * x := "a"
@@ -37,10 +38,17 @@ class TermOrder(private val vars: Comparator<Var>) : Comparator<Term> {
             rank != 0 -> rank
             a is Scalar && b is Scalar -> a.value.compareTo(b.value)
             a is Var && b is Var -> vars.compare(a, b)
-            a is Ref && b is Ref -> compareLists(listOf(a.head) + a.path, listOf(b.head) + b.path)
+            termRank(a) == REF_RANK -> compareRefs(asRef(a), asRef(b))
             a is ArrayTerm && b is ArrayTerm -> compareLists(a.items, b.items)
             else -> 0
         }
+    }
+
+    /** Compares the heads of two refs, then their paths. The head `input` or `data` is a var here, not a ref. */
+    private suspend fun DeepRecursiveScope<Pair<Term, Term>, Int>.compareRefs(a: Ref, b: Ref): Int {
+        val (x, y) = a.head to b.head
+        val heads = if (x is Var && y is Var) vars.compare(x, y) else callRecursive(x to y)
+        return if (heads != 0) heads else compareLists(a.path, b.path)
     }
 
     /** Compares two lists of terms item by item, then by their sizes. */
@@ -54,8 +62,8 @@ class TermOrder(private val vars: Comparator<Var>) : Comparator<Term> {
 private fun termRank(t: Term): Int = when (t) {
     is Scalar -> 0
     is TemplateString -> 4
-    is Var -> 5
-    is Ref -> 6
+    is Var -> if (isRootDocument(t)) REF_RANK else 5
+    is Ref -> REF_RANK
     is ArrayTerm -> 7
     is ObjectTerm -> 8
     is SetTerm -> 9
@@ -64,3 +72,11 @@ private fun termRank(t: Term): Int = when (t) {
     is SetCompr -> 12
     is Call -> 13
 }
+
+private const val REF_RANK = 6
+
+/** True for `input` or `data` alone. */
+private fun isRootDocument(v: Var) = v.name == "input" || v.name == "data"
+
+/** The ref [t], or `input` or `data` alone as a ref without a path. */
+private fun asRef(t: Term): Ref = t as? Ref ?: Ref(t, emptyList())

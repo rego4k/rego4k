@@ -73,3 +73,15 @@ cases:
   query: "data.p.r"
   want_error_code: rego_type_error
   want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.b\n\tx.b\n\t  ^\n\t  have: \"b\"\n\t  want (one of): [1 \"a\" [2]]"
+# `input` alone is a ref in OPA. Thus `data.z` comes before it, and `input` gives the dynamic type of the object.
+- note: "composite-keys/input alone comes after a data ref in the type of an object"
+  modules:
+  - |
+    package p
+
+    r1 contains "q"
+
+    r3 if data.p.r1 in {data.z: r1, input: "p"}
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"
