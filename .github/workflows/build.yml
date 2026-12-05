@@ -29,6 +29,8 @@ jobs:
         with:
           name: conformance-report
           path: modules/builtins/stdlib-impure/build/opa-report.tsv
+      - if: ${{ failure() && startsWith(github.head_ref, 'dependabot/') }}
+        uses: ./.github/actions/dependabot-note
 
   fuzz-gate:
     runs-on: ubuntu-latest
@@ -40,6 +42,8 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/bench-tools
       - run: ./gradlew fuzzGate
+      - if: ${{ failure() && startsWith(github.head_ref, 'dependabot/') }}
+        uses: ./.github/actions/dependabot-note
 
   benchmark:
     runs-on: ubuntu-latest
@@ -58,5 +62,7 @@ jobs:
           name: benchmark
           path: |
             build/bench/report.html
+      - if: ${{ failure() && startsWith(github.head_ref, 'dependabot/') }}
+        uses: ./.github/actions/dependabot-note
             build/bench/*.json
             build/bench/worker-*.log
