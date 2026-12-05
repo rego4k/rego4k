@@ -87,7 +87,7 @@ class OpaNode {
         /** The OPA form of [rule], with its `else` branches, in the package [pkg]. */
         private fun rule(rule: CompiledRule, pkg: List<String>, forms: Forms): OpaRule {
             val chain: List<Rule> = rule.elseChain.ifEmpty { listOf(rule.rule) }
-            val form = OpaForm(forms.rewrites, forms.names.renames(chain.map { (it as? Rule.Defined)?.body.orEmpty() }), forms.arity)
+            val form = OpaForm(forms.rewrites, forms.names.renames(chain.map { (it as? Rule.Defined)?.body.orEmpty() }, chain.flatMap { it.head.args.orEmpty() }), forms.arity)
             val pkgRef = listOf<Term>(Var("data")) + pkg.map { Scalar(Str(it)) }
             val branches = chain.map { branch ->
                 val head = branch.head

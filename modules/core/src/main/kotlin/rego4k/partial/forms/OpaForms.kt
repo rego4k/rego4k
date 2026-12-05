@@ -25,62 +25,13 @@ import rego4k.ast.terms.Var
 import rego4k.ast.terms.TemplateString
 import rego4k.compiler.TEMPLATE_STRING
 import rego4k.evaluator.rules.indexes.OpaRewrites
+import rego4k.partial.terms.bodyVars
 import rego4k.partial.terms.transform
 import rego4k.partial.terms.arrayOf
 import rego4k.partial.terms.objectOf
 import rego4k.partial.terms.setOf
 import rego4k.values.Bool
 import rego4k.values.Str
-
-/**
- * The names of the vars of OPA's compiler, for the bodies of one compile. OPA's compiler gives each var that it makes,
- * and each var that `:=` or `some` declares, the name `__localN__` in a module or `__localqN__` in a query. A wildcard
- * is `$N`. The compiler of rego4k keeps a declared var of a rule body or a query with its name, and gives the vars that
- * it makes a name with `$`. Thus the partial evaluator renames them, so that a residual query has OPA's vars, and the
- * vars of the query that are not OPA's generated vars stay in the result (see `copypropagation`). A new name is not
- * one of the [used] names of the source, as in OPA's `localVarGenerator`.
- */
-class OpaNames(private val prefix: String, private val used: Set<String>) {
-    private var next = 0
-
-    /** The next name that the source does not use. */
-    private fun next(): String = generateSequence { "$prefix${next++}__" }.first { it !in used }
-
-    /** The renames of the vars of one rule and its `else` branches, or of one query. */
-    inner class Renames(private val declared: Set<String>) {
-        private val names = HashMap<String, String>()
-
-        fun name(v: String): String = when {
-            v == "input" || v == "data" -> v
-            v.startsWith("\$_") && v.drop(2).all(Char::isDigit) -> "$" + v.drop(2)
-            v.contains('$') || v in declared -> names.getOrPut(v) { next() }
-            else -> v
-        }
-
-        /** A new var of the compiler, for example the key of `every` without a key. */
-        fun fresh(): Var = Var(next())
-    }
-
-    /** The renames for a body whose top-level declarations are [body]'s `:=` and `some` vars. */
-    fun renames(bodies: List<Body>): Renames = Renames(bodies.flatMap(::declared).toSet())
-
-    /** The vars that the top level of [body] declares with `:=`, `some` or `some ... in`. */
-    private fun declared(body: Body): List<String> = body.flatMap { e ->
-        when (val k = e.kind) {
-            is SomeDecl -> k.vars.map { it.name }
-            is SomeIn -> listOfNotNull(k.key, k.value).flatMap(::varNames)
-            is TermExpr -> (k.term as? Call)?.takeIf { it.opName == "assign" }?.let { varNames(it.args[0]) }.orEmpty()
-            else -> emptyList()
-        }
-    }
-
-    private fun varNames(t: Term): List<String> = when (t) {
-        is Var -> listOf(t.name)
-        is ArrayTerm -> t.items.flatMap(::varNames)
-        is ObjectTerm -> t.entries.flatMap { varNames(it.second) }
-        else -> emptyList()
-    }
-}
 
 /**
  * The OPA form of a body of rego4k for the partial evaluator: OPA's rewrites (see [OpaRewrites]), the vars of OPA
@@ -94,6 +45,13 @@ class OpaForm(private val rewrites: OpaRewrites, private val renames: OpaNames.R
     }
 
     fun body(body: Body): Body = rewrites.body(templates(body)).map(::expr)
+
+    /** The OPA form of the [body] of a query. The vars get their names in OPA's order (see [OpaNames.Renames.reserve]). */
+    fun query(body: Body): Body {
+        val rewritten = rewrites.body(templates(body))
+        renames.reserve(body, rewrites.someInKeys, bodyVars(rewritten))
+        return rewritten.map(::expr)
+    }
 
     /** [body] with each template string as OPA's call. A body without a template string stays the same body, for the rewrites. */
     private fun templates(body: Body): Body {

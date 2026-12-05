@@ -66,7 +66,7 @@ class PartialEvaluator(
     private fun run(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>, inlining: InliningControl): PartialResult {
         val names = OpaNames("__localq", query.body.flatMapTo(HashSet()) { e -> exprVars(e).map { it.name } })
         val arity = { name: String -> policy.functionArity(name) ?: builtins[name]?.arity ?: (if (name == TEMPLATE_STRING_NAME) 1 else null) }
-        val body = OpaForm(OpaRewrites(module = true, nested = true), names.renames(listOf(query.body)), arity).body(query.body)
+        val body = OpaForm(OpaRewrites(module = true, nested = true), names.renames(listOf(query.body), emptyList()), arity).query(query.body)
         val bindings = Bindings(0)
         val shared = Shared(OpaNode.of(policy, arity), data, builtins, arity, builtinContext, strict, SaveSet(unknowns, bindings), inlining) { compiler.passesTypeCheck(it, policy) }
         val root = Eval(shared, body, shared.queryId(), bindings, input?.let(::Scalar), null, null)

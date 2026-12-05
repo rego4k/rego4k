@@ -41,6 +41,9 @@ import rego4k.optins.Rego4kVolatile
 @Rego4kVolatile class OpaRewrites(private val module: Boolean, private val nested: Boolean) {
     private var locals = 0
 
+    /** The locals that the rewrites made for the keys of `some x in xs`, in the order of the rewrites. */
+    val someInKeys = ArrayList<Var>()
+
     /** The result of each body that the rewrites rewrote, by the identity of the body. A result is its own result. */
     private val results = IdentityHashMap<Body, List<Expr>>()
 
@@ -100,7 +103,7 @@ import rego4k.optins.Rego4kVolatile
 
     /** The ref that `some k, v in xs` iterates: `xs[k]`. Without a key, k is a new local. */
     private fun iterated(k: SomeIn): Ref {
-        val key = k.key ?: local()
+        val key = k.key ?: local().also { someInKeys += it }
         val collection = k.collection
         return if (collection is Ref) collection.copy(path = collection.path + key) else Ref(collection, listOf(key), collection.location)
     }
