@@ -18,7 +18,7 @@ package rego4k.debugger.models
  * data.json              FileRow, depth 0: data
  * ```
  */
-class Explorer(val rows: List<ExplorerRow>, val files: FileActions? = null, val save: Action? = null, val readOnly: String? = null, val bundle: String? = null)
+class Explorer @JvmOverloads constructor(val rows: List<ExplorerRow>, val files: FileActions? = null, val save: Action? = null, val readOnly: String? = null, val bundle: String? = null)
 
 /**
  * The actions of the explorer on the files. A component binds a text field to [Field.PATH]: each focus of a file puts

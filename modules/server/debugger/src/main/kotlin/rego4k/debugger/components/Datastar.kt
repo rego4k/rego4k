@@ -50,7 +50,7 @@ fun Tag.shownWhen(toggle: Toggle, open: Boolean = true) {
 }
 
 /** The element has the [cssClass] only while the [toggle] is [open], or only while it is closed. */
-fun Tag.classWhen(cssClass: String, toggle: Toggle, open: Boolean = true) {
+@JvmOverloads fun Tag.classWhen(cssClass: String, toggle: Toggle, open: Boolean = true) {
     attributes["data-class:$cssClass"] = if (open) signal(toggle) else "!${signal(toggle)}"
 }
 

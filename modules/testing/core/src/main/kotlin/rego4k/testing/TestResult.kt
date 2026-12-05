@@ -4,6 +4,8 @@ import rego4k.ast.sources.Location
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.TraceEvent
 import kotlin.time.Duration
+import kotlin.time.toJavaDuration
+import kotlin.time.toKotlinDuration
 
 /**
  * The result of one test rule, as OPA's `tester.Result`.
@@ -38,6 +40,22 @@ data class TestResult(
      */
     val cases: List<TestCase>,
 ) {
+    /** Creates a [TestResult] with a [java.time.Duration] [elapsed] time, for Java callers. */
+    constructor(
+        location: Location?,
+        pkg: String,
+        name: String,
+        outcome: Outcome,
+        elapsed: java.time.Duration,
+        error: RegoException?,
+        output: String,
+        trace: List<TraceEvent>,
+        cases: List<TestCase>,
+    ) : this(location, pkg, name, outcome, elapsed.toKotlinDuration(), error, output, trace, cases)
+
+    /** The elapsed time as a [java.time.Duration], for Java callers. */
+    val elapsed: java.time.Duration get() = duration.toJavaDuration()
+
     /** The name of the package and the name of the test, for example `data.authz_test.test_allow`. */
     val fullName: String get() = "$pkg.$name"
 }

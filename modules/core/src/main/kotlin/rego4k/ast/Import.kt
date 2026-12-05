@@ -16,7 +16,7 @@ import rego4k.ast.sources.Span
  * import future.keywords.in           # Import(future.keywords.in, alias = null)
  * ```
  */
-data class Import(
+data class Import @JvmOverloads constructor(
     val path: Ref,
     val alias: String?,
     /** The source text of the declaration. */

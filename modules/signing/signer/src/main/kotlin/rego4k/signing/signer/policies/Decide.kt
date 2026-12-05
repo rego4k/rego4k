@@ -25,7 +25,7 @@ import java.time.ZoneId
  * each call of an impure builtin, for example a `CallRecorder` or a `CallReplay`.
  * The principal and the name have no effect on the evaluation. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
  */
-fun Rego.Policy.decide(
+@JvmOverloads fun Rego.Policy.decide(
     policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Value, data: Value, principal: Principal?,
     timestamp: Instant = rego.clock.instant(), localZone: ZoneId = rego.localZone, runtime: Value = rego.runtime,
     impureCalls: ImpureCalls = ImpureCalls.LIVE,
@@ -40,7 +40,7 @@ fun Rego.Policy.decide(
  * `Prepared.recorded`). The decision has the [reads] of the input, with their values if [withValues] is true. The
  * subject of the decision is `reads`, with the digest of the reads.
  */
-fun Rego.Policy.decide(
+@JvmOverloads fun Rego.Policy.decide(
     policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Source?, data: Value, principal: Principal?,
     timestamp: Instant = rego.clock.instant(), localZone: ZoneId = rego.localZone, runtime: Value = rego.runtime,
     withValues: Boolean, impureCalls: ImpureCalls = ImpureCalls.LIVE,

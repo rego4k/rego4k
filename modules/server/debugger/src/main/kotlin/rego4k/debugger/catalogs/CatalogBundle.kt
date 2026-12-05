@@ -6,4 +6,4 @@ package rego4k.debugger.catalogs
  * `opa build -e` (see `Manifest.exampleEntrypoints` of `rego4k-bundles-core`). The debugger offers them first, and the
  * first one is the query of the bundle when the page opens it.
  */
-data class CatalogBundle(val name: String, val revision: String?, val hash: String, val entrypoints: List<String> = emptyList())
+data class CatalogBundle @JvmOverloads constructor(val name: String, val revision: String?, val hash: String, val entrypoints: List<String> = emptyList())

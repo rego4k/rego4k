@@ -12,7 +12,7 @@ import rego4k.ast.traversals.equalNodes
  * {1: "one", [1, 2]: "pair"}      # ObjectTerm([(1, "one"), (ArrayTerm([1, 2]), "pair")]): keys needn't be strings
  * ```
  */
-data class ObjectTerm(val entries: List<Pair<Term, Term>>, override val location: Location? = null) : Term {
+data class ObjectTerm @JvmOverloads constructor(val entries: List<Pair<Term, Term>>, override val location: Location? = null) : Term {
     private val hash = entries.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
 
     /** See [Term.isPattern]. The parts computed it when they were made, so this needs no recursion. */

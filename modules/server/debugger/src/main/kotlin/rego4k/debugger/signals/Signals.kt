@@ -25,7 +25,7 @@ import rego4k.optins.Rego4kVolatile
  * - [open]: the state of each toggle of the page (see `rego4k.debugger.models.Toggle`), by its name. The browser
  *   changes it with no request, and the page sends it, so that a response keeps what the user opened.
  */
-data class Signals(
+data class Signals @JvmOverloads constructor(
     val files: List<SourceFile>,
     val bundle: String,
     val hashes: Map<String, String>,

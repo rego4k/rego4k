@@ -16,7 +16,7 @@ import rego4k.optins.Rego4kVolatile
  * allow if input.admin            # this rule: Location("policy.rego", row = 3, col = 1)
  * ```
  */
-data class Location(val file: String, val row: Int, val col: Int, val text: CharSequence = "") {
+data class Location @JvmOverloads constructor(val file: String, val row: Int, val col: Int, val text: CharSequence = "") {
     override fun toString() = when {
         file.isNotEmpty() -> "$file:$row"
         text.isNotEmpty() -> text.toString()

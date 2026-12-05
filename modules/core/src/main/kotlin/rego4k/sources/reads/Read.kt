@@ -6,7 +6,7 @@ import rego4k.values.Value
  * One read of a lazy document: the [aspect] of the node at [path] in the document [root] (`input` or `data`), and the
  * [value] that the read gave (see [Aspect]). If the source failed and an `ErrorHandling` gave the node, it is [recovered].
  */
-data class Read(val root: String, val path: List<Value>, val aspect: Aspect, val value: Value?, val recovered: Boolean = false)
+data class Read @JvmOverloads constructor(val root: String, val path: List<Value>, val aspect: Aspect, val value: Value?, val recovered: Boolean = false)
 
 /** The part of a node that an evaluation read. It decides the value of the [Read]. */
 enum class Aspect {

@@ -16,7 +16,7 @@ import rego4k.parser.body
  * # every role anyone has
  * ```
  */
-data class SetCompr(val head: Term, val body: Body, override val location: Location? = null) : Term {
+data class SetCompr @JvmOverloads constructor(val head: Term, val body: Body, override val location: Location? = null) : Term {
     private val hash = Objects.hash(head, body) // The parts computed their hashes when they were made, so this needs no recursion.
 
     override fun equals(other: Any?) = other is SetCompr && equalNodes(this, other)

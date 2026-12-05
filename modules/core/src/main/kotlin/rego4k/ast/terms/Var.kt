@@ -12,7 +12,7 @@ import rego4k.ast.sources.Location
  * ```
  * The parser or the compiler generates the names that start with `$`. These names never clash with user names.
  */
-data class Var(val name: String, override val location: Location? = null) : Term {
+data class Var @JvmOverloads constructor(val name: String, override val location: Location? = null) : Term {
     override fun equals(other: Any?) = other is Var && other.name == name
     override fun hashCode() = name.hashCode()
 

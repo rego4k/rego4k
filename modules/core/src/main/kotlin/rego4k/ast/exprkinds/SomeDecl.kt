@@ -13,7 +13,7 @@ import rego4k.ast.sources.Location
  * input.matrix[i][j] > 0      # TermExpr(gt(input.matrix[i][j], 0)): i and j are then found by iteration
  * ```
  */
-data class SomeDecl(
+data class SomeDecl @JvmOverloads constructor(
     val vars: List<Var>,
     /** The location of the keyword `some`, as OPA's parser gives it. It does not take part in `equals`. */
     val location: Location? = null,

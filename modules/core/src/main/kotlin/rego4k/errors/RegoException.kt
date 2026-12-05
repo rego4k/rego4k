@@ -7,7 +7,7 @@ import rego4k.ast.sources.Location
  * [details] are the lines that OPA prints after the message, for example the types of a type error. A parse error also
  * has its [parserDetail]: OPA's JSON of the error gives it.
  */
-open class RegoException(
+open class RegoException @JvmOverloads constructor(
     val code: String,
     override val message: String,
     val location: Location? = null,

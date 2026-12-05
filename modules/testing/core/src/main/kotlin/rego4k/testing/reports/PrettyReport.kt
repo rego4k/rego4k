@@ -123,7 +123,7 @@ object PrettyReport {
     private fun outcome(case: TestCase) = if (case.passed) "PASS" else "FAIL"
 
     /** Each test case of [cases] and each test case below it, depth first, with the names of its path. */
-    fun cases(cases: List<TestCase>, path: List<String> = emptyList()): List<Pair<List<String>, TestCase>> =
+    @JvmOverloads fun cases(cases: List<TestCase>, path: List<String> = emptyList()): List<Pair<List<String>, TestCase>> =
         cases.flatMap { case -> listOf(path + case.name to case) + cases(case.cases, path + case.name) }
 
     /** The text of a report. [write] copies OPA's `indentingWriter`: it indents at the start of each write, and after each end of a line in the text but its last. */

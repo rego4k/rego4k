@@ -15,7 +15,7 @@ import rego4k.values.Value
  * has no more calls, the query stops with the error `replay_error`. After the query, [finish] checks that the query
  * made each call of the record.
  */
-class CallReplay(private val calls: List<RecordedCall>, private val filters: Map<String, CallFilter> = emptyMap()) : ImpureCalls {
+class CallReplay @JvmOverloads constructor(private val calls: List<RecordedCall>, private val filters: Map<String, CallFilter> = emptyMap()) : ImpureCalls {
     private var next = 0
 
     override fun call(builtin: Builtin.Impure, args: List<Value>, call: () -> List<Value>): List<Value> {

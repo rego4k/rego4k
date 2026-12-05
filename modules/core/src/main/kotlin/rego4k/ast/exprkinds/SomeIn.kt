@@ -16,7 +16,7 @@ import rego4k.ast.sources.Location
  * some [name, age] in people           # SomeIn(key = null, value = ArrayTerm([name, age]), collection = people): a pattern
  * ```
  */
-data class SomeIn(
+data class SomeIn @JvmOverloads constructor(
     val key: Term?,
     val value: Term,
     val collection: Term,

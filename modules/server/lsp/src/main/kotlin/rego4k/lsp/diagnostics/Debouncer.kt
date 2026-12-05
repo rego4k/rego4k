@@ -4,6 +4,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 /**
  * Runs a task after the changes stop for the time [delay]. Each [submit] cancels the task that waits, if one waits.
@@ -11,6 +12,8 @@ import kotlin.time.Duration
  * The tasks run one at a time, on one thread.
  */
 class Debouncer(private val delay: Duration) : AutoCloseable {
+    /** Creates a debouncer with a [java.time.Duration] [delay], for Java callers. */
+    constructor(delay: java.time.Duration) : this(delay.toKotlinDuration())
     private val executor = Executors.newSingleThreadScheduledExecutor { Thread(it, "rego4k-lsp-debouncer").apply { isDaemon = true } }
     private var waiting: ScheduledFuture<*>? = null
 

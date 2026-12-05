@@ -46,7 +46,7 @@ import rego4k.values.SetV
  * One propagator serves the residual queries of one partial evaluation, so the names of its placeholders
  * (`__localcpN__`) do not repeat.
  */
-class CopyPropagator(private val livevars: Set<Var>, private val arity: (String) -> Int?, private val ensureNonEmptyBody: Boolean = false) {
+class CopyPropagator @JvmOverloads constructor(private val livevars: Set<Var>, private val arity: (String) -> Int?, private val ensureNonEmptyBody: Boolean = false) {
     private val sorted = livevars.sortedBy { it.name }
     private var nextLocal = 0
 

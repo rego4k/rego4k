@@ -17,7 +17,7 @@ import rego4k.ast.sources.Location
  * allow with input.user as "bob"       # Expr(TermExpr(allow), with = [With(input.user, "bob")])
  * ```
  */
-data class Expr(
+data class Expr @JvmOverloads constructor(
     val kind: ExprKind,
     /** The `with target as value` modifiers. The evaluator applies them in order. */
     val with: List<With> = emptyList(),

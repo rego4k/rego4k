@@ -91,7 +91,7 @@ class Str : Value {
          * The string of the bytes of [parts], with the bytes of [separator] between them, as Go's `strings.Join` gives.
          * The result keeps each byte that is not UTF-8.
          */
-        fun join(parts: List<Str>, separator: Str = Str("")): Str =
+        @JvmOverloads fun join(parts: List<Str>, separator: Str = Str("")): Str =
             if (separator.isValidUtf8 && parts.all { it.isValidUtf8 }) Str(parts.joinToString(separator.value) { it.value })
             else Str(java.io.ByteArrayOutputStream().apply {
                 parts.forEachIndexed { i, part ->

@@ -21,7 +21,7 @@ import rego4k.parser.body
  * # Every(key = i, value = user, domain = input.users, body = [TermExpr(gte(user.age, 18))]): with the index (or object key)
  * ```
  */
-data class Every(
+data class Every @JvmOverloads constructor(
     val key: Term?,
     val value: Term,
     val domain: Term,

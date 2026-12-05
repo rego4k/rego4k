@@ -28,7 +28,7 @@ fun interface ErrorHandling {
         fun fallback(fallback: Source) = ErrorHandling { path, _ -> fallback.node(path) }
 
         /** The handling of the longest of the [paths] that the path starts with, or [otherwise]. */
-        fun byPath(paths: Map<List<Value>, ErrorHandling>, otherwise: ErrorHandling = FAIL) = ErrorHandling { path, error ->
+        @JvmOverloads fun byPath(paths: Map<List<Value>, ErrorHandling>, otherwise: ErrorHandling = FAIL) = ErrorHandling { path, error ->
             val handling = path.indices.reversed().firstNotNullOfOrNull { paths[path.take(it + 1)] } ?: paths[emptyList()] ?: otherwise
             handling.node(path, error)
         }

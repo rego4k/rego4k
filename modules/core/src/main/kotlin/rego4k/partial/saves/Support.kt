@@ -22,7 +22,7 @@ class SupportRule(
 )
 
 /** A support module: the ref of its package, from `data`, and its rules in the order of their inserts. */
-class SupportModule(val pkg: List<Term>, val rules: MutableList<SupportRule> = ArrayList())
+class SupportModule @JvmOverloads constructor(val pkg: List<Term>, val rules: MutableList<SupportRule> = ArrayList())
 
 /**
  * The support modules of a partial evaluation (OPA's `saveSupport`): the rules that the residual queries refer to. The

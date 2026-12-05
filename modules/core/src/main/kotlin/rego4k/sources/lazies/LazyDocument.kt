@@ -19,7 +19,7 @@ import rego4k.values.Value
  * The document keeps each node that it read. Thus one evaluation sees one snapshot of the source. Use a new document for
  * each evaluation, and only in one thread at a time.
  */
-class LazyDocument(
+class LazyDocument @JvmOverloads constructor(
     private val source: Source,
     private val root: String,
     private val recorder: ReadRecorder = ReadRecorder.NONE,

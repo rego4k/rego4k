@@ -12,7 +12,7 @@ import rego4k.values.Value
  * OPA or rego4k gave errors of Rego, or the engine could not run. [errors] holds the errors of Rego, in OPA's order.
  * It is empty if the engine could not run.
  */
-class OpaException(message: String, val errors: List<RegoException> = emptyList(), cause: Throwable? = null) : RuntimeException(message, cause) {
+class OpaException @JvmOverloads constructor(message: String, val errors: List<RegoException> = emptyList(), cause: Throwable? = null) : RuntimeException(message, cause) {
     companion object {
         /**
          * The errors of Rego in OPA's JSON: an array of objects with `code`, `message` and `location`. This is the member

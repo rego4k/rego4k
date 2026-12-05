@@ -18,7 +18,7 @@ import rego4k.parser.body
  * # ArrayCompr(head = u.name, body = [SomeIn(value = u, collection = input.users), TermExpr(u.active)])
  * ```
  */
-data class ArrayCompr(val head: Term, val body: Body, override val location: Location? = null) : Term {
+data class ArrayCompr @JvmOverloads constructor(val head: Term, val body: Body, override val location: Location? = null) : Term {
     private val hash = Objects.hash(head, body) // The parts computed their hashes when they were made, so this needs no recursion.
 
     override fun equals(other: Any?) = other is ArrayCompr && equalNodes(this, other)

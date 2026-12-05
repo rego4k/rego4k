@@ -13,10 +13,10 @@ import rego4k.values.Value
  * null while the page edits. The [notice] is a message of the last request that is not an error, for example the
  * files that a save wrote. The [tool] is the output of the tool that the last request ran, or null.
  */
-class PageState(val signals: Signals, val error: String?, val replayed: Replayed?, val notice: String? = null, val tool: ToolOutput? = null)
+class PageState @JvmOverloads constructor(val signals: Signals, val error: String?, val replayed: Replayed?, val notice: String? = null, val tool: ToolOutput? = null)
 
 /** The [snapshot] of a replay with the [input] and the [data], and the [reads] of the documents by the whole query. */
-class Replayed(val input: Value?, val data: Value, val snapshot: Snapshot, val reads: List<Read> = emptyList())
+class Replayed @JvmOverloads constructor(val input: Value?, val data: Value, val snapshot: Snapshot, val reads: List<Read> = emptyList())
 
 /**
  * The toggles of a page as the models make them. Each toggle has its state in [open], the signal `open` of the request,

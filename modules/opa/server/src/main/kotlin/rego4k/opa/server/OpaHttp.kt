@@ -16,7 +16,7 @@ object OpaHttp {
      * empty body is `{}`. If the status is not 2xx, the function throws an [OpaException] with the code and the
      * message of OPA's error, and its errors of Rego.
      */
-    fun send(http: HttpHandler, method: Method, path: String, body: String, contentType: String = "application/json"): Value {
+    @JvmOverloads fun send(http: HttpHandler, method: Method, path: String, body: String, contentType: String = "application/json"): Value {
         val response = http(Request(method, path).header("Content-Type", contentType).body(body))
         val text = response.bodyString()
         val json = if (text.isBlank()) Obj.EMPTY else JsonReader.parse(text)

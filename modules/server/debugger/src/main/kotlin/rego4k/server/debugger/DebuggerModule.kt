@@ -33,6 +33,8 @@ object DebuggerModule {
      * for example the tests (see `DebuggerTool`). Give another list to leave out a tool or to add one. The
      * [tokens] give the colours, the fonts and the radii of the page (see [Tokens]).
      */
+    @JvmStatic
+    @JvmOverloads
     fun module(
         bundles: HostedBundles,
         path: String = "/debugger",

@@ -28,6 +28,8 @@ interface DirtyCheck {
     fun dirty(reads: List<Read>, sources: Map<String, Source>, digest: (Value) -> Value = { it }): Boolean
 
     companion object {
+        @JvmStatic
+        @JvmName("create")
         operator fun invoke(): DirtyCheck = ReadsDirtyCheck
     }
 }

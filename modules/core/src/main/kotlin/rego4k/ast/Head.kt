@@ -15,7 +15,7 @@ import rego4k.ast.sources.Location
  * p = 1                            # Head(ref = p, value = 1, assign = false): the older `=` form, still accepted
  * ```
  */
-data class Head(
+data class Head @JvmOverloads constructor(
     /** The full ref of the head, for example `p` or `p.q[x]`. The compiler adds the prefix `data.<package>` to it. */
     val ref: Ref,
     /**

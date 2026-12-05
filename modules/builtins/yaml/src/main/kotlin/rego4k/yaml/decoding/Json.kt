@@ -1,3 +1,5 @@
+@file:OptIn(rego4k.optins.Rego4kVolatile::class)
+
 package rego4k.yaml.decoding
 
 import rego4k.builtins.BuiltinException

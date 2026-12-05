@@ -109,7 +109,7 @@ fun isComprehension(t: Term) = t is ArrayCompr || t is SetCompr || t is ObjectCo
  * The vars of [t], in the order of a walk. If [refHeads] is false, the walk skips the head of each ref. If [closures]
  * is false, it skips the bodies and the heads of comprehensions.
  */
-fun termVars(t: Term, refHeads: Boolean = true, closures: Boolean = true, out: MutableSet<Var> = LinkedHashSet()): MutableSet<Var> {
+@JvmOverloads fun termVars(t: Term, refHeads: Boolean = true, closures: Boolean = true, out: MutableSet<Var> = LinkedHashSet()): MutableSet<Var> {
     when (t) {
         is Var -> out += t
         is Scalar, is TemplateString -> {}
@@ -129,13 +129,13 @@ fun termVars(t: Term, refHeads: Boolean = true, closures: Boolean = true, out: M
 }
 
 /** The vars of [body], with the vars of its closures. The operator of a call is not a var of the body. */
-fun bodyVars(body: Body, refHeads: Boolean = true, out: MutableSet<Var> = LinkedHashSet()): MutableSet<Var> {
+@JvmOverloads fun bodyVars(body: Body, refHeads: Boolean = true, out: MutableSet<Var> = LinkedHashSet()): MutableSet<Var> {
     body.forEach { exprVars(it, refHeads, true, out) }
     return out
 }
 
 /** The vars of [e]: the vars of its terms and of its `with` values. If [closures] is false, the walk skips the closures. */
-fun exprVars(e: Expr, refHeads: Boolean = true, closures: Boolean = true, out: MutableSet<Var> = LinkedHashSet()): MutableSet<Var> {
+@JvmOverloads fun exprVars(e: Expr, refHeads: Boolean = true, closures: Boolean = true, out: MutableSet<Var> = LinkedHashSet()): MutableSet<Var> {
     when (val k = e.kind) {
         is TermExpr -> {
             val t = k.term

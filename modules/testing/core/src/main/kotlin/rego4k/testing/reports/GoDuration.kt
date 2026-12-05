@@ -1,12 +1,17 @@
 package rego4k.testing.reports
 
 import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 /**
  * The text of a duration, as Go's `time.Duration.String` gives it: `0s`, `500ns`, `858.843µs`, `1.438225ms`, `2.5s`,
  * `1m0.5s` or `1h2m3s`. The fraction has no zeros at its end.
  */
 object GoDuration {
+    /** Formats a [java.time.Duration] as Go's `time.Duration.String`, for Java callers. */
+    @JvmStatic
+    fun text(duration: java.time.Duration): String = text(duration.toKotlinDuration())
+
     fun text(duration: Duration): String {
         val nanos = duration.inWholeNanoseconds
         if (nanos == 0L) return "0s"

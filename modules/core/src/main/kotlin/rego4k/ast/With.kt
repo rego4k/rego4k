@@ -16,7 +16,7 @@ import rego4k.ast.sources.Location
  * allow with http.send as mock_send               # With(http.send, mock_send): ... or by another function
  * ```
  */
-data class With(
+data class With @JvmOverloads constructor(
     val target: Ref,
     val value: Term,
     /** The location of the modifier, from `with` to the end of the value. It does not take part in `equals`. */

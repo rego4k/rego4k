@@ -221,4 +221,4 @@ class CommandLineOpa(private val binary: String) : Opa {
 }
 
 /** The [Opa] that runs the `opa` binary at [binary] on the command line. The default finds `opa` on the `PATH`. See [CommandLineOpa]. */
-fun Opa.Companion.cli(binary: String = "opa"): Opa = CommandLineOpa(binary)
+@JvmOverloads fun Opa.Companion.cli(binary: String = "opa"): Opa = CommandLineOpa(binary)

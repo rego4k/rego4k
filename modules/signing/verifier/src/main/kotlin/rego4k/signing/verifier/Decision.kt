@@ -63,7 +63,7 @@ import java.time.Instant
  * The predicate type ends with the version of the format. A change that a verifier of the old version cannot read gets
  * a new version. This verifier rejects a statement whose predicate type is not [PREDICATE_TYPE].
  */
-data class Decision(
+data class Decision @JvmOverloads constructor(
     val query: Query,
     val output: Value?,
     val timestamp: Instant,

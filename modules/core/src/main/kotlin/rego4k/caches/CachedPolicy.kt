@@ -9,7 +9,7 @@ import rego4k.evaluator.rules.RuleIndexes
  * An evaluation of a query on the policy calls [used]. Then [onUse] tells the cache of the use, for example so that it
  * does not evict a policy that the application uses (see `LruCache`). A policy that no cache keeps does nothing.
  */
-class CachedPolicy(val compiled: CompiledPolicy, private val onUse: () -> Unit = {}) {
+class CachedPolicy @JvmOverloads constructor(val compiled: CompiledPolicy, private val onUse: () -> Unit = {}) {
     val ruleIndexes = RuleIndexes(compiled.root)
 
     /** Records an evaluation of a query on the policy. */

@@ -24,6 +24,9 @@ fun interface SeenIds {
          * first. Then a replay of that signed input is possible until it expires. Give a [maxIds] larger than the number
          * of signed inputs that the server accepts in two windows of time.
          */
+        @JvmStatic
+        @JvmOverloads
+        @JvmName("create")
         operator fun invoke(maxIds: Int = 100_000): SeenIds = RecentIds(maxIds)
     }
 }
