@@ -1,0 +1,37 @@
+# Dependabot opens a pull request each week for the newer versions of the actions, and one for the newer versions of the
+# dependencies of Gradle.
+#
+# Dependabot changes `gradle/libs.versions.toml`, but not the lock files and the checksums of this build. Thus the
+# checks of a Gradle pull request fail until a person writes them. See "Dependency locks" in HANDOFF.md:
+#
+#   gh pr checkout <number> && just lock && git commit -am "Write the lock files" && git push
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    # A new release waits 7 days, so that others can find a malicious one first. A security update does not wait.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        patterns: ['*']
+    ignore:
+      # JavaFX 24 and later need a newer JDK than 21.
+      - dependency-name: org.openjfx:*
+        update-types: [version-update:semver-major]
+      - dependency-name: org.testfx:openjfx-monocle
+        update-types: [version-update:semver-major]
