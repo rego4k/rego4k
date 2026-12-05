@@ -245,9 +245,10 @@ rego4k.testing              `TestRunner`, `TestResult`, `Outcome` and `TestCase`
 └── files                   `PolicyFiles`: the files of `opa test <path>` and of `opa test --bundle <path>`
 ```
 
-[`testing/junit`](testing/junit/README.md): the Rego tests as JUnit 5 dynamic tests.
+[`testing/junit`](testing/junit/README.md): the Rego tests as JUnit 5 dynamic tests and a JUnit Platform `TestEngine`.
 ```text
 rego4k.testing.junit        `RegoTests.junit`: a container for each package, and a dynamic test for each test rule
+└── engine                  `RegoTestEngine` and `RegoTestSuite`: a JUnit Platform `TestEngine` that discovers and runs Rego test suites
 ```
 
 [`cli/core`](cli/core/README.md): the base of the command line: a command, its flags, and the dispatch to the commands.

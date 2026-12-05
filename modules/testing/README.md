@@ -7,7 +7,7 @@ as `opa test` of OPA 1.23.0.
 | Module | Artifact | For |
 |---|---|---|
 | [`core`](core/README.md) | `rego4k-testing-core` | `TestRunner`: it finds the test rules, runs them and gives a `TestResult` for each. `PrettyReport` gives the text of `opa test` and `opa test -v`. `PolicyFiles` reads the files of `opa test <path>`. |
-| [`junit`](junit/README.md) | `rego4k-testing-junit` | `RegoTests.junit`: the tests as JUnit 5 dynamic tests, so that Gradle and an IDE show each Rego test. |
+| [`junit`](junit/README.md) | `rego4k-testing-junit` | `RegoTestEngine` (a JUnit Platform `TestEngine` for `RegoTestSuite` classes) and `RegoTests.junit` (JUnit 5 dynamic tests), so that Gradle and an IDE show each Rego test. |
 
 ## Why the modules are separate
 

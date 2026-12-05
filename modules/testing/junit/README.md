@@ -1,9 +1,35 @@
 # rego4k-testing-junit
 
-`rego4k-testing-junit` gives the Rego tests of policies to JUnit 5 as dynamic tests. Gradle, Maven and an IDE then show
-each Rego test with the tests of the application.
+`rego4k-testing-junit` runs the Rego tests of policies on JUnit Platform. Gradle, Maven and an IDE then show each Rego
+test with the tests of the application. It offers two ways to run them:
+
+- `RegoTestEngine` (package `rego4k.testing.junit.engine`): a JUnit Platform `TestEngine` that JUnit discovers through
+  `ServiceLoader`. It discovers the test rules of each `RegoTestSuite` before it evaluates them, runs them in parallel,
+  reports each test's real duration, and supports single-rule selection.
+- `RegoTests.junit`: JUnit 5 dynamic tests for a `@TestFactory`.
 
 ## Contents
+
+### JUnit Platform `TestEngine`
+
+Implement `RegoTestSuite` in a top-level or static class with a no-arg constructor, or in a Kotlin `object`:
+
+```kotlin
+class PolicySuite : RegoTestSuite {
+    override val rego = Rego.standard(Re2Engine)
+    override val bundle = PolicyFiles.read(Path.of("policies"))
+}
+```
+
+JUnit Platform discovers `RegoTestEngine` (ID `rego4k`) automatically when `rego4k-testing-junit` is on the test
+classpath. If no `RegoTestSuite` exists, the engine discovers zero tests and does nothing.
+
+- Each suite, package and test rule is a JUnit descriptor, with the file and line of each rule (`FileSource`).
+- During execution, the engine compiles each suite one time and runs its rules in parallel (up to `parallel` threads).
+- Dynamic test cases (`test_sums[tc.note]`) register as child tests during execution.
+- A failure or error fails the test with the text of `opa test -v`. A `todo_test_` rule is skipped.
+
+### JUnit 5 `@TestFactory`
 
 `RegoTests.junit(rego, File("policies"))` runs the tests of the files at the paths, as `opa test policies` does, and
 gives the dynamic nodes for a `@TestFactory`:
@@ -46,3 +72,4 @@ See the [README of `testing`](../README.md#why-the-modules-are-separate).
 
 - [`rego4k-testing-core`](../core/README.md) (`api`).
 - `org.junit.jupiter:junit-jupiter-api` (`api`).
+- `org.junit.platform:junit-platform-engine` (`api`).
