@@ -1,3 +1,5 @@
+@file:JvmName("HttpSendBuiltins")
+
 package rego4k.httpsend
 
 import org.http4k.core.HttpHandler
@@ -44,3 +46,6 @@ fun Builtins.Companion.httpSend(handler: HttpHandler): Builtins = Builtins.of(
         send(handler, args.obj(0))
     },
 )
+
+/** The `http.send` builtin backed by an http4k [handler], for callers that do not use Kotlin companion extensions. */
+fun httpSend(handler: HttpHandler): Builtins = Builtins.httpSend(handler)

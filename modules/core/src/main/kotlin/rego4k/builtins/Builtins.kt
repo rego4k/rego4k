@@ -97,9 +97,9 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
     object Impure
 
     companion object {
-        val NONE = Builtins(emptyMap())
+        @JvmField val NONE = Builtins(emptyMap())
 
-        fun of(builtins: Iterable<Builtin>) = Builtins(builtins.associateBy { it.name })
-        fun of(vararg builtins: Builtin) = of(builtins.asList())
+        @JvmStatic fun of(builtins: Iterable<Builtin>) = Builtins(builtins.associateBy { it.name })
+        @JvmStatic fun of(vararg builtins: Builtin) = of(builtins.asList())
     }
 }
