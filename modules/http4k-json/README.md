@@ -6,6 +6,9 @@
 
 The engine works on `Value`s. It does not read the JSON of the application. Convert the documents at the edge:
 - `Json<NODE>.toValue(node)` gives the `Value` of a JSON node. Use it for the input and the data.
+- `Json<NODE>.source(node)` gives a `Source` of a JSON tree, for a lazy input (see `Prepared.recorded`). A node becomes a
+  `Value` only when the policy reads it. `AutoMarshallingJson<NODE>.sourceOf(value)` writes an object with the converter of
+  the application first, for example Jackson or Kondor.
 - `Json<NODE>.parseValue(text)` gives the `Value` of JSON text, as the `Json` parses it.
 - `Json<NODE>.fromValue(value)` gives the JSON node of a `Value`. Use it for the results. Sets become arrays.
 
