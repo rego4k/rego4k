@@ -1858,3 +1858,7 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
        the paths that the policy read. `Decision.reproduce` builds a partial input from the values of the reads.
        Change the verifier and its README.
     9. Add the highlight of the reads to the debugger and the demo, with a test in `DatastarWebDriver`.
+    10. Add the record of impure calls (see "The record of impure calls" in the specification): `CallRecorder`,
+        `CallReplay` and the filter of each builtin in core and the modules of the builtins, then `calls` in the signed
+        decision and in `reproduce-decision`, then the options of the server and the command line, and the allowlist
+        of `opa.runtime`. Correct "impure" in the KDoc of `Builtin` and in the READMEs.

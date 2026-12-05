@@ -242,7 +242,7 @@ These are the records of the third test. "Fetches" is the number of calls of the
 | three rules on `input.method` (the rule index) | `method` (value) | 2 |
 | `not input.token` | `token` (absent) | 2 |
 
-In the last two rows with 1000 users, the policy did not fetch the 1000 `bio` fields of 100 characters.
+In the row with 1000 users, the policy did not fetch the 1000 `bio` fields of 100 characters.
 
 ### The decision: precision at each access
 
@@ -264,12 +264,12 @@ object records a read in the method that a caller uses:
 Thus a builtin gets the precision of the methods that it calls:
 
 - `count` reads the size, and `object.keys` reads the keys, with no change to the builtins.
-- `json.marshal`, `walk` and `json.match_schema` read the whole value, because they need it.
+- `json.marshal` and `walk` read the whole value, because they need it.
 - A builtin that copies an object, for example `object.remove`, reads each value that it copies.
 
 The evidence:
 
-- The 14 builtins of the table gave the precision that the owner listed, with no change to a builtin.
+- The 10 builtins of the table gave the precision that the owner listed, with no change to a builtin.
 - A declaration for each builtin would need a description of the reads for each of approximately 200 builtins. A wrong
   description makes the record incomplete, and nothing would find the fault. With precision at each access, a builtin
   cannot read a part without a record of it.
@@ -428,7 +428,7 @@ val recorded = prepared.evalRecorded(input = requestSource, data = baseData, mou
 - Two mounts must not have paths that start one with the other.
 
 The record **closes after the output**. If the output holds a lazy value, `evalRecorded` reads the output in full
-before it closes the record. The spike found this: in 8 cases of the suite the output was a part of the input, for
+before it closes the record. The spike found this: in 8 cases of the suite the output held a part of the input or the data, for
 example `x := input`.
 
 ### The builders
@@ -588,7 +588,7 @@ The record does not cover all the facts of a decision. A decision is always dirt
 - The policy or a plain (not lazy) data document changed.
 - The query read a provided value, for example the time of `time.now_ns`, unless the application gives the same value
   again.
-- The query called an impure builtin (`calledImpureBuiltin`).
+- The query called an impure builtin. A record of the call does not say that a new call gives the same result.
 
 ### Signed decisions
 
@@ -631,6 +631,79 @@ With reads, `Decision.reproduce` builds a **partial input** from the values of t
 the record names. The spike showed that each case of the suite gives the same outcome with such an input. For an
 unread value whose key the policy read, the partial input needs a key with a placeholder value. `reproduce-decision`
 then needs no `-i`. A decision with only the digests of its reads still needs the input from the caller.
+
+### The record of impure calls
+
+A policy can call `http.send`, `rand.intn` or `uuid.rfc4122`. Each result is one more thing that the decision depended on,
+next to the reads. If the decision has the results, it can be reproduced. OPA does this in its decision logs with
+`nd_builtin_cache`. **Impure** then means that a call reaches outside the query. It doesn't mean that nobody can give its
+result again.
+
+`ImpureCalls` already makes each impure call of a query, and the debugger records and replays with it. The record is
+two more implementations:
+
+```text
+/** One call: the builtin, the parts of the args that the record may hold, and what the call gave. */
+data class RecordedCall(val builtin: String, val args: List<Value>, val outcome: Outcome)
+sealed interface Outcome { Result(value), Undefined, Failed }
+
+/** What a record may hold of the calls of one builtin. The policy gets the same result as the record. */
+interface CallFilter {
+    fun args(args: List<Value>): List<Value>
+    fun result(result: Value): Value
+}
+
+class CallRecorder(filters: CallFilters) : ImpureCalls   // calls the builtin, and records the call
+class CallReplay(calls: List<RecordedCall>, filters: CallFilters) : ImpureCalls   // never calls the builtin
+```
+
+**The record is an allowlist.** A filter names what the record may hold. Everything else stays out, including a field
+that a later version adds. A builtin with no filter isn't recorded, and the decision is then not reproducible.
+
+| Builtin | Args in the record | Result in the record |
+|---|---|---|
+| `http.send` | the method, and the URL without its user, query and fragment | the status, the body, the code of an error, and the allowed headers |
+| `rand.intn` | `n` | the number |
+| `uuid.rfc4122` | none | the UUID |
+| `net.lookup_ip_addr` | the name | the addresses |
+| `io.jwt.encode_sign`, `io.jwt.encode_sign_raw` | not recorded | not recorded |
+
+**Headers.** The application allows request headers and response headers by name, and each name works. The docs warn
+about `Authorization`, `Cookie`, `Set-Cookie` and `Proxy-Authorization`, because they normally hold a secret. To record all the headers,
+the application sets `dangerouslyRecordAllHeaders`. An application can replace each filter, and a filter that records
+everything has a name that starts with `dangerously`.
+
+**The replay.** The evaluation is deterministic, so the calls come in the order of the record. `CallReplay` gives the
+next outcome if its builtin and its filtered args are the same. If they differ, if the record has no more calls, or if
+calls are left at the end, `reproduce` fails and names the call. It never falls back to a real call.
+
+**What an attacker would try:**
+
+- **Hide a fact from the policy.** The policy must see only what the record holds, so the filter also applies to the
+  result that the policy gets. But `allow if not resp.headers["x-revoked"]` allows if the filter removes the header. So
+  a removed part isn't absent. If a policy reads it by name, the query stops with `unrecorded_value_error`, and there's no decision.
+- **Choose the filter.** A caller selects the values of a decision with `include`. If `include=calls` turned the filter
+  on, the caller would choose what the policy sees. So the filter belongs to the signer and applies to each query. `include` only
+  selects whether the decision holds the record.
+- **Read the server's secrets.** The server sends its own credentials with `http.send`, and the caller would get the
+  response. So the option of the server is `dangerouslyAllowCallsInAttestations`.
+- **Find a secret in an error.** The message of a network error holds the whole URL. The record keeps the code of an
+  error, not its message.
+- **Use a recorded token.** `io.jwt.encode_sign` gives a token that works until it expires, so its result is as secret as
+  its key. An application that wants it in the record sets `dangerouslyRecordSignedTokens`. The key is never in a
+  record, whatever the filter says.
+- **Find a secret in free text.** A policy can put a token in the first argument of `rand.intn`. The order of the calls
+  identifies a call, so the record doesn't need that argument.
+- **Write a false record.** A replay shows that the output follows from the record. Only the signature says that the
+  record is what happened. Verify the decision before you reproduce it.
+
+**What the filters can't see.** The path of a URL can be a secret (a webhook of Slack), and so can a response body (an
+access token). A server can also send a request header back in its body. An application that calls such an address
+replaces the filter for it.
+
+**`opa.runtime`.** A signed decision holds the value of `opa.runtime` if the policy reads it, and an application can put
+environment variables in it. It gets the same treatment: the signer has an allowlist of its keys, the policy sees only those, and a
+read of another key by name stops the query.
 
 ### The debugger
 
