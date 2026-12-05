@@ -1,17 +1,14 @@
 package rego4k.fuzz
 
-import rego4k.fuzz.comparison.Difference
 import rego4k.fuzz.comparison.Json
-import rego4k.fuzz.comparison.Outcome
 
 /**
- * Writes a case that has a [Difference] in the YAML format of the OPA conformance suite. The expectation is the
- * outcome of OPA. Thus you can copy the case into a test. A comment gives the outcome of rego4k. For an error,
- * `want_error` holds the message of OPA.
+ * Writes a case in the YAML format of the OPA conformance suite, so that you can copy it into a test. The [comments]
+ * give what the engines did. The [expectation] has the lines of the expected result, for example `want_result: []`.
  */
-fun caseYaml(case: FuzzCase, difference: Difference): String = buildString {
+fun caseYaml(case: FuzzCase, comments: List<String>, expectation: List<String> = emptyList()): String = buildString {
     appendLine("- note: ${quoted(case.name)}")
-    appendLine("  # rego4k: ${difference.rego4k.toString().replace("\n", "\\n")}")
+    comments.forEach { appendLine("  # ${it.trimEnd().replace("\n", "\n  # ")}") }
     if (case.modules.isNotEmpty()) {
         appendLine("  modules:")
         for (m in case.modules) {
@@ -23,12 +20,9 @@ fun caseYaml(case: FuzzCase, difference: Difference): String = buildString {
     case.input?.let { appendLine("  input: $it") }
     appendLine("  query: ${quoted(case.query)}")
     if (case.strict) appendLine("  strict_error: true")
-    case.unknowns?.let { appendLine("  # the unknowns of the partial evaluation: ${it.joinToString(" ")}") }
-    when (val opa = difference.opa) {
-        is Outcome.Solutions -> appendLine("  want_result: ${opa.rows.joinToString(", ", "[", "]")}")
-        is Outcome.Failure -> appendLine("  want_error_code: ${opa.code}\n  want_error: ${quoted(opa.message)}")
-        is Outcome.Unsupported -> error("a difference has no unsupported outcome")
-    }
+    case.unknowns?.let { appendLine("  # the unknowns of the partial evaluation: ${it.joinToString(" ")}, with ${case.options}") }
+    expectation.forEach { appendLine("  $it") }
 }
 
-private fun quoted(s: String) = Json.Text(s).text()
+/** The [s] as a JSON string, which is also a YAML string. */
+fun quoted(s: String) = Json.Text(s).text()

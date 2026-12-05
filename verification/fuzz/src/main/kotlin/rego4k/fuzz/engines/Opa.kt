@@ -14,7 +14,7 @@ import java.io.File
  * rules. The `rego` package, `opa eval` and rego4k parse a query only as a body, so they accept
  * `not contains(x, "a")`. rego4k copies them, because they define the language of a query.
  */
-class Opa(opa: File) : Engine, AutoCloseable {
+class Opa(opa: File) : Engine {
     private val server = OpaServer(opa)
     private val eval = OpaEval(opa)
 

@@ -28,13 +28,14 @@ fun directory(id: String) = "mutation/" + id.replace(Regex("[^A-Za-z0-9.-]"), "_
  * - Packages and parts that follow each other in the order of their names make one batch, up to [MAX_BYTES]. Each run
  *   of PIT first runs all the tests for their coverage: for core and stdlib-pure, this took 6 min on a loaded machine.
  *   Thus a batch for each small package costs too much.
+ * - With a [focus], only the classes that its targets examine.
  */
-fun batches(targets: List<Target>): List<Batch> = targets.flatMap { target ->
+fun batches(targets: List<Target>, focus: Focus? = null): List<Batch> = targets.flatMap { target ->
     val sizes = sortedMapOf<String, Long>()
     for (dir in target.classes.filter { it.isDirectory }) {
         dir.walk().filter { it.isFile && it.extension == "class" }.forEach { file ->
             val outer = file.relativeTo(dir).invariantSeparatorsPath.removeSuffix(".class").replace('/', '.').substringBefore('$')
-            sizes[outer] = (sizes[outer] ?: 0) + file.length()
+            if (focus?.examines(outer) ?: true) sizes[outer] = (sizes[outer] ?: 0) + file.length()
         }
     }
     val parts = sizes.entries.groupBy { it.key.substringBeforeLast('.', "") }.flatMap { (pkg, classes) ->
@@ -52,6 +53,11 @@ fun batches(targets: List<Target>): List<Batch> = targets.flatMap { target ->
         if (last != null && last.bytes + part.bytes <= MAX_BYTES) batches.dropLast(1) + (last + part) else batches + part
     }
 }.sortedWith(compareBy({ it.bytes }, { it.id }))
+
+/** A selection of the [targets] of the fuzzer, and the packages that they examine ([code]). PIT mutates only these packages. */
+class Focus(val targets: Regex, val code: List<String>) {
+    fun examines(className: String) = code.any { className.startsWith("$it.") }
+}
 
 /**
  * The largest size of the bytecode of a batch. The package `rego4k.values` has 69 KB of bytecode, and PIT took 2 h 27 min

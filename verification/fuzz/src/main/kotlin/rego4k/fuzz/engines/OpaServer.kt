@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit
  * new OPA process and tries the case one more time. If it fails again, the outcome is [Outcome.Unsupported]. Thus each
  * run gives the same outcome for the case, and the later cases of the thread still run.
  */
-class OpaServer(private val opa: File) : Engine, AutoCloseable {
+class OpaServer(private val opa: File) : Engine {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
     private var port = 0
     private var base = ""

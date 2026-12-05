@@ -767,24 +767,32 @@ The modules are:
     `4f199c8` (the recursion check in each context) gave 0.98 against its parent: no cost.
   - Measure with free memory: on 2026-12-02 the machine used its swap (15 of 15 GB used), and the runs at that time
     were not valid. Examine `free -g` before a run, and give the load and the free memory with each result.
-- `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
-  evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
-  - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
-    Each line has a digest of both outcomes, so a known difference that changes also fails the gate.
-  - `./gradlew fuzzNightly` runs 50000 programs with the date as the seed, for a scheduled run.
-  - `./gradlew fuzz -Pmode=index` generates programs for the rule index. The gate seldom reaches its conditions.
-    `./gradlew check` does not run these two tasks, because they need the opa binary.
+- `verification/fuzz`: The fuzzer. It examines properties of rego4k (targets) on generated cases, for example "rego4k gives
+  the result of OPA" (`opa/programs`) or "the residual queries keep the meaning of the query" (`partial/soundness`).
+  `./gradlew fuzz -Ptargets=<regex> -Pseed=1 -Pcount=10000` writes `build/fuzz/report.md` and a reproduction of each
+  finding. See `verification/fuzz/README.md`, with "Add a target".
+  - The facility: `targets/` (`Target`, `Case`, `Examiner`, `Verdict`, `Fault`), `rounds/` (the threads, the time limit of a
+    case, the shrinker, the gate), and `records/` (the findings, the reports, the history of `verification/reports`). The
+    targets: `differential/` (OPA), `shaking/` (tree shaking), `partial/` (partial evaluation). `Targets.kt` registers them.
+  - `./gradlew fuzzGate` examines the first indexes of seed 1 of each target, and compares the broken cases with
+    `known-differences.txt`. Each line has a digest of the outcomes, so a known difference that changes also fails the gate.
+  - `./gradlew fuzzNightly` examines each target for 5 min, with the date as the seed. On `main`, the nightly workflow
+    commits its report to `verification/reports` only if the targets with findings changed.
+    `./gradlew check` runs only the tests of the fuzzer, because the runs need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
     A fixed difference needs a case in `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
-- `verification/soak`: The long run of fuzzing and mutation testing (`./gradlew soak -Phours=48`, `just soak 48`). See
-  `verification/soak/README.md`.
+- `verification/soak`: The long run of fuzzing and mutation testing (`./gradlew soak -Phours=48`, `just soak 48`, and
+  `just soak-focus 24 'partial|shaking'` for some targets). See `verification/soak/README.md`.
   - The fuzzing runs first (a quarter of the time), then PIT. Each round and each batch is a child JVM. The state and
-    the report are in `verification/soak/state/`, so the same command continues after a stop. `STOP` in that directory,
-    or Ctrl-C, stops the run.
-  - A round compares rego4k with `opa eval` and with `opa run --server` apart. A difference is a finding only if its key
-    (the signature, and the builtins of the shrunk case if rego4k gives no error) is not a key of `known-differences.txt`.
-  - PIT runs on each package of each module in `modules`, the smallest first. `core` and `stdlib-pure` use the tests of
-    `verification/mutation` and the fuzz gate. Each other module uses its own tests in its own directory.
+    the report are in `verification/soak/state/` (or `state-focus/`), so the same command continues after a stop or a
+    reboot. `STOP` in that directory, or Ctrl-C, stops the run.
+  - A round gives each target a new seed for 60 s. A finding is new only if its key is not the key of a known difference.
+  - PIT runs on each package of each module in `modules`, the smallest first. `core`, `stdlib-pure` and `bundles-core` use the
+    tests of `verification/mutation` and the gate of each target. Each other module uses its own tests in its own
+    directory. With `-Ptargets`, PIT mutates only the packages of the targets, with only their tests.
+  - The run waits for 3 GB free before a round and 6 GB before PIT, and stops a child if less than 1 GB is free.
+- `verification/reports`: The committed reports of the long runs, and a table of the runs, the newest first
+  (`./gradlew recordReport -Prun=<dir> -Ptitle=...`). See `verification/reports/README.md`.
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
@@ -1905,3 +1913,15 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
     Add a writer from the residual AST to Rego text that matches `opa eval --partial --format pretty` and `--format source`.
     Compare it with OPA in `OpaPartialEvaluationTest` and in `ComparisonWithOpaTest`. Then remove those two known-difference
     command lines and the note on the divergences page.
+12. **More targets of the fuzzer.** The fuzzer of `verification/fuzz` is a facility: each target is a class and a line in
+    `Targets.kt`, and gets the gate, the nightly run, the soak run, the findings and the reports (see "Add a target" in
+    its README). Partial evaluation and tree shaking are its first targets after the comparison with OPA. Add these
+    targets, each in its own task, in this order:
+    1. Signature checking: random changes to valid attestations and to certificate chains must never verify.
+    2. Reading bundles: archives that expand to a large size, odd and duplicate paths, and broken manifests, compared with
+       OPA. `BundleArchive.read` has no limit of size today.
+    3. The budget of an evaluation: each builtin with very large arguments must stop in time.
+    4. One compiled policy on many threads gives the same results as on one thread.
+    5. The REST API: random and broken requests to rego4k and to `opa run --server`.
+    6. The formatter compared with `opa fmt` on generated programs. The formatted text must also parse to the same AST.
+    7. The port of Go's X.509 parser, on damaged certificates.

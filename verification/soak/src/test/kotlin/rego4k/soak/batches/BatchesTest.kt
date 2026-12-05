@@ -33,6 +33,17 @@ class BatchesTest {
     }
 
     @Test
+    fun `a focus keeps only the classes of the packages that its targets examine, and PIT runs only their tests`() {
+        val core = target("core", "rego4k.partial.Eval" to 100, "rego4k.partial.forms.OpaForm" to 50, "rego4k.partialities.X" to 10, "rego4k.values.Num" to 10)
+        val focus = Focus(Regex("partial"), listOf("rego4k.partial"))
+        val batches = batches(listOf(core), focus)
+        assertEquals(listOf("rego4k.partial.Eval", "rego4k.partial.forms.OpaForm"), batches.flatMap { it.classes })
+        val command = pitCommand("java", Targets(emptyList(), emptyList(), listOf(core)), batches.first(), 1, File(dir, "out"), focus)
+        assertEquals("rego4k.partial.*,rego4k.mutation.*", command[command.indexOf("--targetTests") + 1])
+        assertEquals("-Xmx2g,-Dx=y,-Dfuzz.targets=partial", command[command.indexOf("--jvmArgs") + 1])
+    }
+
+    @Test
     fun `a large package has parts, and no class is in two parts`() {
         val big = MAX_BYTES / 2 + 1
         val core = target("core", "rego4k.evaluator.A" to big, "rego4k.evaluator.B" to big, "rego4k.evaluator.C" to MAX_BYTES * 2)

@@ -180,7 +180,7 @@ The checks of rego4k against OPA, and of its tests. The build does not publish t
 | Module | Contents |
 |---|---|
 | [`benchmark`](verification/benchmark/README.md) | The benchmark against native OPA and OPA's WebAssembly build. |
-| [`fuzz`](verification/fuzz/README.md) | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
+| [`fuzz`](verification/fuzz/README.md) | Properties of rego4k on generated cases: the comparison with native OPA, tree shaking and partial evaluation (`./gradlew fuzz`). |
 | [`capabilities`](verification/capabilities/README.md) | The contract tests of the capabilities of OPA: one suite of cases for each capability, against each engine. |
 | [`mutation`](verification/mutation/README.md) | Mutation testing with PIT (`./gradlew pitest`), to find the gaps in the tests. |
 | [`soak`](verification/soak/README.md) | The long run of fuzzing and mutation testing on one machine (`./gradlew soak -Phours=48`). |

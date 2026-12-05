@@ -1,21 +1,27 @@
-# Fuzz: differential testing of rego4k against OPA
+# Fuzz: properties of rego4k on generated cases
 
-The fuzzer makes many cases and evaluates each case in rego4k and in native OPA. OPA is the oracle.
-If the two engines do not agree, the fuzzer records a difference.
+The fuzzer makes many cases from a seed, and examines a property of rego4k on each case. A property and its cases are
+a **target**. For example, the target `opa/programs` makes generated programs, and its property is "rego4k gives the
+result of native OPA". The target `shaking/unreachable-code` has the property "a change to code that the entrypoint
+cannot reach does not change the shaken bundle". The fuzzer gives each target the parts that a long run needs: many
+threads, a time limit for each case, the shrinker, the findings with a command that reproduces them, the gate, and a
+report in Markdown. Thus a new target is one class and one line.
 
 ```sh
-./gradlew fuzz -Pseed=1 -Pcount=10000           # 10000 generated programs and their transformations
-./gradlew fuzz -Pseed=1 -Pcase=42               # only program 42 of seed 1, to examine a difference again
-./gradlew fuzz -Pseed=1 -Pcount=1000 -Pslow     # also the regex patterns that take exponential time in a backtracking engine
-./gradlew fuzz -Pmode=suite                     # the mutated cases of the OPA conformance suite
-./gradlew fuzz -Pmode=index -Pcount=10000       # 10000 generated programs for the rule index
+./gradlew fuzz -Pcount=10000                               # the indexes 0 to 9999 of seed 1, for each target
+./gradlew fuzz -Ptargets=shaking -Pseed=7 -Pcount=10000    # only the targets whose name has a match of the regex
+./gradlew fuzz -Ptargets=partial/soundness -Pseed=7 -Pcase=42   # one index again, with each reproduction
+./gradlew fuzz -Pseconds=60                                # each target for 60 s
+./gradlew fuzz -Pslow                                      # also the regex patterns that take exponential time
+./gradlew fuzzGate                                         # the gate of each commit
+./gradlew fuzzNightly                                      # the nightly run
 ```
 
 The fuzzer needs the `opa` binary of the same version as the conformance suite (`opaVersion` in `gradle.properties`).
 It uses `OPA_BIN` if it is set. If not, it uses `.bench-tools/opa`. To download the binary, run `./gradlew fetchOpa`.
-`./gradlew check` does not run the fuzzer.
+`./gradlew check` does not run the fuzzer, but it runs the tests of the fuzzer itself.
 
-## Why differential testing
+## Why fuzzing
 
 The conformance suite gives a fixed list of cases. Each case examines one feature with a small policy.
 Some bugs occur only when two features meet, for example:
@@ -23,13 +29,140 @@ Some bugs occur only when two features meet, for example:
 - two `with` modifiers on overlapping paths (`with data.a.b as 1 with data.a as {}`),
 - a call of a user function with an output argument in a query (`data.example.g(2, 3, z)`).
 
-The number of such combinations is too large for a list of cases. But OPA can give the correct result for each one.
-Thus the fuzzer makes random combinations and compares rego4k with OPA.
+The number of such combinations is too large for a list of cases. But OPA can give the correct result for each one, and
+some properties need no oracle at all. Thus the fuzzer makes random combinations and examines them.
+
+## The targets
+
+`Targets.kt` registers each target. The name of a target starts with the part of rego4k that it examines.
+
+| target | property | gate |
+|---|---|---|
+| `opa/programs` | rego4k gives the result of OPA on a generated program and its transformations (see [Generated programs](#generated-programs-opaprograms)). | 4500 programs |
+| `opa/programs-in-opa-eval` | the same, with `opa eval` for each case, also where `opa/programs` uses `opa run --server`. | no |
+| `opa/index` | rego4k gives the result of OPA on programs for the rule index (see [The rule index](#the-rule-index-opaindex)). | no |
+| `opa/suite` | rego4k gives the result of OPA on the mutated cases of the conformance suite (see [The suite](#the-suite-opasuite)). | no |
+| `shaking/results` | the query has the same result on the shaken bundle, with only its builtins, as on the whole bundle. | 1500 programs |
+| `shaking/results-in-opa` | the query has the same result in OPA on the shaken bundle as on the whole bundle. | 300 programs |
+| `shaking/unreachable-code` | a change to rules and data that the entrypoint cannot reach does not change the bytes, the hash or the builtins of the shaken bundle. | 1500 programs |
+| `shaking/many-entrypoints` | a second shake changes nothing, the order of the entrypoints changes nothing, and a shake for two entrypoints gives each one the result of its own shake. | 500 programs |
+| `partial/soundness` | the residual queries and the support modules give the result of a normal evaluation, when the unknowns have their values. | 1500 programs |
+| `partial/forms` | rego4k gives the residual queries of `opa eval --partial`, with random unknowns and options. | 1000 programs |
+
+### Tree shaking
+
+The targets of tree shaking put the query of a generated program in the rule `data.p.q` (the transformation `in-rule`),
+and make a bundle of the modules and the base data. The entrypoint `p/q` reaches all that the query uses.
+
+`shaking/unreachable-code` must not use the code of tree shaking to find the unreachable code. It finds it by the names
+in the text of the program: the generated rules are `r0`, `r1`, ..., and a rule is reachable only if the text of the
+query or of a reachable rule has its name. The text can name more rules than the query reaches, but never fewer. Each
+rule that the text does not name becomes a constant, and each module gets an import, a comment, a `# METADATA` block and
+two functions. A new module and a new document of base data come too.
+
+### Partial evaluation
+
+`partial/soundness` and `partial/forms` give each program random unknowns: the input, a member of the input, `data.d`,
+a document below it, or `data.p.base`, one or two of them. Half of the programs have the default options. The others
+have `--disable-inlining` of a rule, `--shallow-inlining` or `--nondeterminstic-builtins` (`PartialOptions`).
+
+`partial/soundness` needs no oracle. It writes the residual queries and the support modules as Rego text
+(`partial/ResidualText.kt`), and evaluates them with the values of the unknowns. The text has OPA's form, for example
+`internal.template_string`, so the engine of the residual queries has these functions, and no type checker
+(`partial/ResidualEngine.kt`): a residual query can have a type error in an expression that is never true. rego4k
+copies the residual queries of OPA, even when OPA loses the meaning of the query. Thus each finding says whether OPA gives
+the same residual queries. A finding with "OPA gives other residual queries" is a fault of rego4k. A finding with "OPA
+gives the same residual queries" is a fault of OPA that rego4k copies.
+
+### Cases that a target skips
+
+A case that cannot show whether the property holds is skipped, and the report gives the share of each reason. Thus a
+target cannot pass because it skips its cases. These are the reasons:
+- The program does not compile, or OPA cannot run it (see [Comparison](#comparison)).
+- The normal evaluation gives an error, for example a conflict. A partial evaluation of such a query has no meaning.
+- The query calls `rego.metadata.rule()`. A query and a rule give different results for it.
+- Rego text cannot have the residual queries: a string with bytes that are not UTF-8, or a support rule whose name is a keyword.
+- A target of OPA skips a case with `print`, a nondeterministic builtin or a time-out of OPA only where OPA cannot run it.
+  The generator never calls `http.send`, `rand.intn`, `time.now_ns` and the other builtins of [Builtins](#builtins) that
+  depend on the clock or on randomness.
+
+Each engine of a target has a budget of 200000 steps (`engines/Rego.kt`). Some programs take exponential time in OPA
+too, for example the partial evaluation of `every` over an object with 6 members took 6.8 s and gave 268 MB in OPA 1.23.0.
+
+## Add a target
+
+A target is a class that implements `Target` (in `targets/`), and one line in `targets` of `Targets.kt`:
+
+```kotlin
+class NoCrash(private val programs: Programs) : PolicyTarget {
+    override val name = "compiler/no-crash"
+    override val code = listOf("rego4k.compiler")
+    override val gateCount = 500
+
+    // The same seed and index give the same cases.
+    override fun cases(seed: Long, index: Int) = listOf(PolicyCase.of("g$seed-$index/no-crash", programs.program(seed, index)))
+
+    override fun examiner() = Examiner<PolicyCase> { case ->
+        rego.compile(...)
+        Verdict.Holds
+    }
+}
+```
+
+- `cases` makes the cases of an index from the seed. The names of the cases of all the targets must be different, for
+  example with a suffix of the target. A target of a fixed set of cases sets `seeded` to false, and gives no case after
+  the last index.
+- `examiner` makes the examiner of one thread. It can hold a resource, for example a server of OPA, and close it.
+- The examiner gives a `Verdict`: `Holds`, `Skipped` with a reason without names or values, or a `Broken` with the kind,
+  the signature, the outcomes that the gate hashes, the reproduction as YAML, and the key of the finding. An exception and
+  a case that takes more than 30 s are a `Fault`. The fuzzer makes them, with the stack of the thread.
+- `smaller` gives the forms of a case with one part removed. A `PolicyTarget` gets the forms of the generated program.
+- `code` names the packages that the target examines. A soak run with only this target mutates only these packages.
+
+Then run the target, for example with `./gradlew fuzz -Ptargets=compiler/no-crash -Pcount=10000`, and add its differences to
+the gate with `./gradlew fuzzGate -Pupdate`. A target that needs another module adds it to the dependencies of this module.
+
+`TargetsTest` examines each target: the same seed gives the same cases, the names of the cases are different, and a
+target does not skip half of its cases. `RoundTest` examines the fuzzer with `BuggySort`, a target with deliberate bugs.
+
+## The runs
+
+| run | command | cases | when |
+|---|---|---|---|
+| the gate | `./gradlew fuzzGate` | the first `gateCount` indexes of seed 1, for each target | each commit (pre-commit hook), each push |
+| the nightly run | `./gradlew fuzzNightly` | 50000 indexes of the seed of the day, for each target | each night |
+| a run by hand | `./gradlew fuzz -Ptargets=... -Pseed=... -Pcount=...` | the indexes that you give | when you need it |
+| the soak run | `just soak 48`, or `just soak-focus 24 'partial\|shaking'` | a new seed in each round, for some hours | by hand, on a machine with no other work |
+
+The seed of index N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same cases again, and the reproductions are not in
+the repository. The soak run is in `verification/soak` (see its README).
+
+## Findings and reports
+
+The fuzzer groups the broken cases of a target by their signature, and shrinks the 4 smallest cases of each group. The
+shrinker takes the first smaller form that breaks the property with the same signature, for at most 1000 forms. A
+shrunk case has a key. Two cases with the same key probably have the same cause, and they are one finding. A finding
+with the key of a known difference of the gate is not new.
+
+Each run writes its records and `report.md` to its directory, for example `build/fuzz/`:
+- `report.md`: the summary (the commit, the versions of OPA and of the JDK, the machine and the time), the problems, a
+  table of the targets with their cases and their skipped shares, and the 30 findings that came most often.
+- `findings/<id>.yaml`: the smallest reproduction of each finding. A policy case has the format of the conformance suite.
+- `findings.tsv` and `rounds.tsv`: the findings and the rounds.
+
+To turn a finding into a regression test, do these steps:
+1. Run the command of the finding, for example `./gradlew fuzz -Ptargets=partial/soundness -Pseed=7 -Pcase=42`.
+2. Copy the shrunk case into a YAML file of `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`, or into a
+   test of the module, with the expected result. A finding of OPA gives the result of OPA as `want_result`.
+3. Correct rego4k, and run `./gradlew fuzzGate`. If a known difference is gone, run `./gradlew fuzzGate -Pupdate`.
+
+`verification/reports/` has the reports of the long runs (see its README).
 
 ## The fuzz gate
 
-`./gradlew fuzzGate` runs 4500 generated programs (seed 1, about 30100 cases), and compares the differences with
-`known-differences.txt`. It takes about 30 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
+`./gradlew fuzzGate` examines the first indexes of seed 1 of each target (`gateCount`), and compares the broken cases with
+`known-differences.txt`. With `opa/programs`, 4500 generated programs, it has about 41000 cases. It took 58 s at a load of
+14 on 2026-12-05. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
 together with `./gradlew check`.
 
 Each line of `known-differences.txt` has the case, the kind of the difference and a digest of the outcomes of both
@@ -50,16 +183,16 @@ On 2026-12-04, the transformation `partial` added 4500 cases to the gate. 401 of
 The gate is deterministic: the same code gives the same list. A run of rego4k that takes more than 5 s can make the
 gate fail on a slow machine. The pools of the gate do not have the regex patterns of `-Pslow` for this reason.
 
-The fuzzer flag `--gate=FILE` runs the gate: `Gate.kt` holds its seed and its number of programs. The mutation testing
-runs the same gate as a JUnit test (`FuzzGateTest` in `verification/mutation`). See [Mutation testing](https://rego4k.dev/verification/#mutation-testing).
+The fuzzer flag `--gate=FILE` runs the gate (`rounds/Gate.kt`). The mutation testing runs the gate of each target as a
+JUnit test (`FuzzGateTest` in `verification/mutation`). See [Mutation testing](https://rego4k.dev/verification/#mutation-testing).
 
 ## The nightly run
 
-`./gradlew fuzzNightly` runs 50000 generated programs with a new seed each day: the date, for example 20261130.
+`./gradlew fuzzNightly` runs 50000 indexes of each target with a new seed each day: the date, for example 20261130.
 Thus it finds differences that the fixed seed of the gate does not find. Run it from a schedule, for example each night,
-and examine the report in `build/fuzz-nightly/`. It does not fail for a difference. To run the programs of an earlier
-night again, give its seed: `./gradlew fuzzNightly -Pseed=20261130`. To examine one program of the night, use
-`./gradlew fuzz -Pseed=20261130 -Pcase=N`.
+and examine `build/fuzz-nightly/report.md`. It does not fail for a difference. To run the programs of an earlier
+night again, give its seed: `./gradlew fuzzNightly -Pseed=20261130`. To examine one index of the night, use
+`./gradlew fuzz -Ptargets=<target> -Pseed=20261130 -Pcase=N`.
 
 ## Another version of OPA
 
@@ -76,9 +209,9 @@ the list of the pinned version:
 To run the gate against a different binary locally, set `OPA_BIN`, and give its version:
 `./gradlew fuzzGate -PopaVersion=<tag>`.
 
-## Modes
+## The programs of the targets
 
-### `generate` (default)
+### Generated programs (`opa/programs`)
 
 `Generator.kt` makes a random program from a grammar of the core language. A program has these parts:
 - The rules `r0`, `r1`, ... in the packages `p`, `lib.util` and `lib.helpers`, with one module for each package.
@@ -186,7 +319,7 @@ The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same pr
 
 OPA evaluates each transformed program too. Thus a transformation can also change the result.
 
-### `suite`
+### The suite (`opa/suite`)
 
 `SuiteCases.kt` reads the cases of the OPA conformance suite and makes these mutations:
 - `original`: no change. This mutation examines the harness.
@@ -196,10 +329,10 @@ OPA evaluates each transformed program too. Thus a transformation can also chang
 The fuzzer skips a case that calls `test.sleep` or `opa.runtime`. Only the test runner of OPA has `test.sleep`, and the
 value of `opa.runtime` in `opa eval` has the environment of the process.
 
-### `index`
+### The rule index (`opa/index`)
 
 `generation/indexes/IndexGenerator.kt` makes programs for OPA's rule index. The gate seldom reaches the conditions of
-the index, so this mode examines them apart. A program has one to four definitions of one rule: a complete rule, a
+the index, so this target examines them apart. A program has one to four definitions of one rule: a complete rule, a
 partial set or a function. Each body has one to three conditions in the forms that OPA's index reads, for example
 `input.a in ["a", 1]`, `some x in {"a", "b"}; input.b == x`, `data.d.g[input.c]`, `startswith(input.a, "/a")` and
 `glob.match("a.*", [], input.b)`. The values of the input and of the base data come from a small pool, so the
@@ -249,16 +382,6 @@ compares with a constant, the type checker of rego4k does not agree with OPA's (
   these faults, so the fuzzer counts such a case as unsupported.
 - If a call of `print` in the domain of `every` in a query has more than one argument, the same fault gives the
   `rego_type_error` "print: arity mismatch". The fuzzer counts such a case as unsupported too.
-
-## Output
-
-The fuzzer groups the differences by their signature: the kind, the error codes and the rego4k message without names.
-A group probably has one cause. But two causes can have the same signature, and one cause can make more than one signature.
-
-For each group, the fuzzer writes `build/fuzz/<N>-<kind>.yaml`. The file has the format of the conformance suite.
-The expectation is the outcome of OPA, and a comment gives the outcome of rego4k. Thus you can copy a case into a test.
-The first cases of a file are shrunk: `Shrinker.kt` removes rules, expressions, `with` modifiers, `else` branches and
-the input while the signature stays the same. The summary on stdout shows the first case of each group.
 
 ## Engines
 

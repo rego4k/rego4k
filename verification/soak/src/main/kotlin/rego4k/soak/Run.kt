@@ -1,6 +1,15 @@
 package rego4k.soak
 
+import rego4k.fuzz.Tools
+import rego4k.fuzz.records.FuzzSection
+import rego4k.fuzz.records.Machine
+import rego4k.fuzz.records.Report
+import rego4k.fuzz.targets
+import rego4k.fuzz.targets.Target
 import rego4k.soak.batches.Batch
+import rego4k.soak.batches.Focus
+import rego4k.soak.batches.MINIMUM_BYTES
+import rego4k.soak.batches.MutationSection
 import rego4k.soak.batches.Score
 import rego4k.soak.batches.Targets
 import rego4k.soak.batches.batches
@@ -8,14 +17,10 @@ import rego4k.soak.batches.directory
 import rego4k.soak.batches.mutants
 import rego4k.soak.batches.pitCommand
 import rego4k.soak.batches.pitThreads
-import rego4k.soak.rounds.Finding
-import rego4k.soak.rounds.ROUND
-import rego4k.soak.rounds.Sample
-import rego4k.soak.rounds.findings
 import java.io.File
 import java.security.SecureRandom
+import java.time.Duration
 import java.time.Instant
-import java.util.Properties
 
 /**
  * A soak run with the [settings]. [start] runs the phases of the [Schedule] until the time is over, and continues
@@ -27,40 +32,43 @@ class Run(private val settings: Settings) {
     private val state = State(settings.state)
     private val schedule = Schedule(settings.hours)
     private val children = Children()
-    private val targets by lazy { Targets.read(settings.targets) }
-    private val batches: List<Batch> by lazy { batches(targets.modules).filter { settings.mutate?.containsMatchIn(it.id) ?: true } }
     private val java = ProcessHandle.current().info().command().get()
-    private val workers = (Resources.processors / 2).coerceIn(1, 8)
+    private val workers = (Machine.processors / 2).coerceIn(1, 6)
+    private val targets: List<Target<*>> = targets(Tools(settings.opa, settings.opaTests, slow = false)).filter { settings.targets?.containsMatchIn(it.name) ?: true }
+    private val mutation by lazy { Targets.read(settings.mutationTargets) }
+
+    private val focus = settings.targets?.let { Focus(it, targets.flatMap { target -> target.code }.distinct()) }
+    private val batches: List<Batch> by lazy { batches(mutation.modules, focus).filter { settings.mutate?.containsMatchIn(it.id) ?: true } }
     @Volatile private var stopping = false
-    private var known: Set<String>? = null
     private var failedRounds = 0
 
+    /** The batches that PIT must do. PIT tries a failed batch again after the others, because a test can fail on a loaded machine. */
     private fun pending(): List<Batch> {
-        val ended = state.batches.rows().map { it[0] }.toSet()
-        return batches.filter { it.id !in ended }
+        val tries = state.batches.rows().groupBy { it["batch"] }
+            .mapValues { (_, rows) -> rows.filter { it["package"] == rows.first()["package"] }.map { it["status"] } }
+        fun left(batch: Batch) = tries[batch.id].orEmpty().let { it.size < TRIES && "done" !in it }
+        return batches.filter(::left).sortedBy { tries[it.id].orEmpty().size }
     }
 
     private fun stopRequested() = stopping || state.stopFile.exists()
 
-    /** The plan of the run, for `--dry-run`: the time of each phase, and the batches of PIT. */
+    /** The plan of the run, for `--dry-run`: the time of each phase, the targets, and the batches of PIT. */
     fun plan(): String = buildString {
         val fuzzed = state.seconds(Phase.FUZZING)
         val mutated = state.seconds(Phase.MUTATION)
         val pending = pending()
-        val available = Resources.availableMemory()
+        val available = Machine.availableMemory()
         appendLine("The soak run in ${state.directory}: ${settings.hours} h. Fuzzing first: ${hours(schedule.fuzzSeconds)} h. Then PIT.")
         appendLine("Done: fuzzing ${hours(fuzzed)} h, PIT ${hours(mutated)} h. Left: ${hours(schedule.remaining(fuzzed, mutated))} h. " +
             "Next phase: ${schedule.next(fuzzed, mutated, pending.isNotEmpty())?.key ?: "none, the run is complete"}.")
-        appendLine("Fuzzing: rounds of ${settings.programs} generated programs and ${settings.programs / 5} programs of the rule index, on $workers threads. " +
-            "Rounds so far: ${state.rounds.rows().size}.")
+        appendLine("Fuzzing: rounds of ${settings.seconds} s for each of ${targets.size} targets, on $workers threads: ${targets.joinToString(", ") { it.name }}.")
         appendLine("PIT: ${batches.size} batches in ${batches.map { it.target.name }.distinct().size} modules (${batches.sumOf { it.bytes } / 1024} KB of bytecode). " +
-            "Done: ${batches.size - pending.size}. With ${Resources.gigabytes(available)} GB free now, PIT gets ${pitThreads(available, Resources.processors)} threads (0: it waits).")
+            "Done: ${batches.size - pending.size}. With ${Machine.gigabytes(available)} GB free now, PIT gets ${pitThreads(available, Machine.processors)} threads (0: it waits).")
         appendLine("The next batches:")
         pending.take(10).forEach { appendLine("  ${it.id} (${it.bytes / 1024} KB, ${it.classes.size} classes)") }
     }
 
     fun start() {
-        state.hours = settings.hours
         state.stopFile.delete()
         val main = Thread.currentThread()
         Runtime.getRuntime().addShutdownHook(Thread {
@@ -75,6 +83,7 @@ class Run(private val settings: Settings) {
 
     /** Runs a round or a batch at a time, until the time is over or the run must stop. Returns the status of the run. */
     private fun loop(): String {
+        report("running")
         while (true) {
             if (stopRequested()) return STOPPED
             val fuzzed = state.seconds(Phase.FUZZING)
@@ -92,87 +101,98 @@ class Run(private val settings: Settings) {
         }
     }
 
-    /** Runs one round of fuzzing. Before the first round of each start, it finds the keys of the known differences. */
+    /**
+     * Runs one round of fuzzing. The first round finds the keys of the known differences of the gate, and the second
+     * examines the targets with a fixed set of cases. Each other round has a new seed.
+     */
     private fun fuzz(deadline: Instant) {
-        val known = known ?: run {
-            val dir = File(state.directory, "known")
-            val code = child("known", 0, dir, deadline) ?: return
-            if (code != 0) return run { failedRounds++ }
-            Sample.read(dir).map { it.key }.toSet().also { keys -> state.known.write(keys.sorted().map { listOf(it) }); known = keys }
-        }
-        val round = state.rounds.rows().size + 1
-        val mode = if (state.rounds.rows().none { it[1] == "suite" && it[3] == "done" }) "suite" else "generate"
-        val seed = if (mode == "suite") 0 else state.pendingSeed ?: newSeed().also { state.pendingSeed = it }
-        val dir = File(state.directory, "rounds/$round")
-        val load = Resources.loadAverage()
-        val free = Resources.gigabytes(Resources.availableMemory())
-        val started = System.nanoTime()
-        val code = child(mode, seed, dir, deadline) ?: return
-        state.pendingSeed = null
-        fun row(status: String, counts: List<Any>) =
-            state.rounds.append(listOf(round, mode, seed, status, "%.0f".format((System.nanoTime() - started) / 1e9)) + counts + listOf("%.1f".format(load), free))
-        if (code != 0) {
-            failedRounds++
-            return row("failed (exit code $code)", listOf(0, 0, 0, 0))
-        }
-        failedRounds = 0
-        val samples = Sample.read(dir)
-        val before = state.findings.rows().map(Finding::of)
-        val after = findings(before, samples, known, round, seed.toString())
-        for (f in after.drop(before.size)) File(dir, samples.first { it.key == f.key }.file).copyTo(File(state.directory, f.file), overwrite = true)
-        state.findings.write(after.map { it.columns })
-        val counts = Properties().apply { File(dir, ROUND).reader().use { load(it) } }
-        row("done", listOf(counts.getProperty("cases"), counts.getProperty("differences"), samples.size, after.size - before.size))
-    }
-
-    /** Runs a round in a child JVM. Returns its exit code, or null if the run stopped it. */
-    private fun child(mode: String, seed: Long, dir: File, deadline: Instant): Int? {
-        val command = listOf(java, "-Xmx$ROUND_HEAP", "-Xss512m", "-cp", System.getProperty("java.class.path"), "rego4k.soak.rounds.RoundKt",
-            settings.opa.absolutePath, settings.opaTests.absolutePath, dir.absolutePath,
-            "--mode=$mode", "--seed=$seed", "--programs=${settings.programs}", "--workers=$workers", "--gate=${settings.gate.absolutePath}")
-        val ending = children.run(command, state.directory, File(state.directory, "logs/${dir.name}-$mode.log"), deadline, ::stopRequested)
-        return (ending as? Ending.Exited)?.code
-    }
-
-    /** Runs PIT on the [batch], when enough memory is free. */
-    private fun mutate(batch: Batch, deadline: Instant) {
-        val threads = threads(deadline) ?: return
-        val dir = File(state.directory, directory(batch.id))
-        val load = Resources.loadAverage()
-        val free = Resources.gigabytes(Resources.availableMemory())
-        val started = System.nanoTime()
-        val ending = children.run(pitCommand(java, targets, batch, threads, dir), batch.target.directory, File(dir, "pit.log"), deadline, ::stopRequested)
-        if (ending !is Ending.Exited) return
-        val mutants = if (ending.code == 0) mutants(dir) else emptyList()
-        mutants.filter { it.status == "SURVIVED" }.forEach { state.survivors.append(listOf(batch.id, it.className, it.line, it.mutator, it.description)) }
-        val status = if (ending.code == 0) "done" else "failed (exit code ${ending.code})"
-        val seconds = "%.0f".format((System.nanoTime() - started) / 1e9)
-        val byPackage = mutants.groupBy { batch.packageOf(it.className) }
-        for (pkg in batch.packages) {
-            state.batches.append(listOf(batch.id, pkg, status, threads, seconds) + Score.of(byPackage[pkg].orEmpty()).columns + listOf("%.1f".format(load), free))
-        }
-    }
-
-    /** The threads of PIT for the free memory. If too little memory is free, it waits. Returns null if the run must stop first. */
-    private fun threads(deadline: Instant): Int? {
-        while (true) {
-            val available = Resources.availableMemory()
-            pitThreads(available, Resources.processors).takeIf { it > 0 }?.let { return it }
-            println("PIT waits for memory: ${Resources.gigabytes(available)} GB free.")
-            repeat(30) {
-                if (stopRequested() || Instant.now() > deadline) return null
-                Thread.sleep(2000)
+        val (fixed, seeded) = targets.partition { !it.seeded }
+        when {
+            state.records.knownKeys == null -> round("known differences", listOf("--keys"), targets, deadline)
+            fixed.isNotEmpty() && !state.fixedTargetsDone ->
+                if (round("fixed cases", listOf("--count=${Int.MAX_VALUE}"), fixed, deadline)) state.fixedTargetsDone = true
+            seeded.isEmpty() -> return
+            else -> {
+                val seed = state.pendingSeed ?: newSeed().also { state.pendingSeed = it }
+                if (round("seed $seed", listOf("--seed=$seed", "--seconds=${settings.seconds}"), seeded, deadline)) state.pendingSeed = null
             }
         }
     }
 
-    private fun report(status: String) = Report(state, schedule, batches).write(status)
+    /** Runs the fuzzer with the [flags] in a child JVM. It adds its rounds to the state. Returns true if the round ended, also if it failed. */
+    private fun round(name: String, flags: List<String>, selected: List<Target<*>>, deadline: Instant): Boolean {
+        if (!memoryFor(ROUND_MEMORY, deadline)) return false
+        val command = listOf(java, "-Xmx$ROUND_HEAP", "-XX:+ExitOnOutOfMemoryError", "-Xss512m", "-cp", System.getProperty("java.class.path"), "rego4k.fuzz.FuzzKt",
+            settings.opa.absolutePath, settings.opaTests.absolutePath, state.directory.absolutePath, "--continue", "--workers=$workers",
+            "--targets=${selected.joinToString("|", "^(", ")$") { Regex.escape(it.name) }}") + flags
+        val log = File(state.directory, "logs/${name.replace(' ', '-')}.log")
+        val ending = children.run(command, settings.opa.absoluteFile.parentFile, log, deadline, ::stopRequested)
+        when (ending) {
+            Ending.Stopped -> return false
+            Ending.LowMemory -> failed(name, "stopped, because less than 1 GB of memory was free")
+            is Ending.Exited -> if (ending.code == 0) failedRounds = 0 else {
+                failedRounds++
+                failed(name, "failed with the exit code ${ending.code}, see ${log.relativeTo(state.directory)}")
+            }
+        }
+        return true
+    }
+
+    private fun failed(name: String, status: String) =
+        state.records.rounds.append(listOf(state.records.rounds.rows().size + 1, name, "", status, 0, 0, 0, 0, "", "%.1f".format(Machine.loadAverage()), Machine.gigabytes(Machine.availableMemory())))
+
+    /** Runs PIT on the [batch], when enough memory is free. */
+    private fun mutate(batch: Batch, deadline: Instant) {
+        if (!memoryFor(MINIMUM_BYTES, deadline)) return
+        val available = Machine.availableMemory()
+        val threads = pitThreads(available, Machine.processors)
+        val dir = File(state.directory, directory(batch.id))
+        val load = "%.1f".format(Machine.loadAverage())
+        val started = System.nanoTime()
+        val command = pitCommand(java, mutation, batch, threads, dir, focus)
+        val ending = children.run(command, batch.target.directory, File(dir, "pit.log"), deadline, ::stopRequested)
+        if (ending == Ending.Stopped) return
+        val done = ending == Ending.Exited(0)
+        val mutants = if (done) mutants(dir) else emptyList()
+        mutants.filter { it.status == "SURVIVED" }.forEach { state.survivors.append(listOf(batch.id, it.className, it.line, it.mutator, it.description)) }
+        val status = if (done) "done" else if (ending is Ending.Exited) "failed (exit code ${ending.code})" else "failed (less than 1 GB of memory was free)"
+        val seconds = "%.0f".format((System.nanoTime() - started) / 1e9)
+        val byPackage = mutants.groupBy { batch.packageOf(it.className) }
+        for (pkg in batch.packages) {
+            state.batches.append(listOf(batch.id, pkg, status, threads, seconds) + Score.of(byPackage[pkg].orEmpty()).columns + listOf(load, Machine.gigabytes(available)))
+        }
+    }
+
+    /** Waits until [bytes] of memory are free. Returns false if the run must stop first. */
+    private fun memoryFor(bytes: Long, deadline: Instant): Boolean {
+        while (Machine.availableMemory() < bytes) {
+            println("The run waits for memory: ${Machine.gigabytes(Machine.availableMemory())} GB free, ${Machine.gigabytes(bytes)} GB necessary.")
+            repeat(30) {
+                if (stopRequested() || Instant.now() > deadline) return false
+                Thread.sleep(2000)
+            }
+        }
+        return true
+    }
+
+    private fun report(status: String) {
+        val time = Duration.ofSeconds((state.seconds(Phase.FUZZING) + state.seconds(Phase.MUTATION)).toLong())
+        val sections = listOf(FuzzSection(state.records, targets.map { it.name }), MutationSection(state.directory, state.batches.rows(), state.survivors.rows(), batches))
+        Report(TITLE, status, state.facts(settings.opa), time, sections).write(state.report)
+    }
 
     /** A new seed. It is never 1, the seed of the fuzz gate. */
     private fun newSeed() = SecureRandom().nextLong(2, 1_000_000_000)
 
     private companion object {
+        const val TITLE = "Soak run"
         const val STOPPED = "stopped"
-        const val ROUND_HEAP = "3g"
+
+        /** The number of times that PIT tries a batch. */
+        const val TRIES = 2
+        const val ROUND_HEAP = "2g"
+
+        /** The free memory that a round needs: its heap, and an OPA server and `opa eval` for each thread. */
+        const val ROUND_MEMORY = 3 * Machine.GB
     }
 }

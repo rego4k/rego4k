@@ -2,21 +2,23 @@ package rego4k.fuzz.generation
 
 import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.generation.layout.layout
+import rego4k.partial.PartialOptions
 
 /**
  * A generated case: some modules and a query. The terms are Rego text. The expressions, the rules and the `with`
  * modifiers are structured, so that the transformations and the shrinker can change them.
  * [queryVars] are the vars that the query binds at its top level. [input] and [data] are JSON text.
  * If the program is [strict], a builtin error stops the query. If the program is [laidOut], each rule and the query have
- * line breaks inside their expressions (see [layout]). If the program has [unknowns], the engines evaluate it partially.
+ * line breaks inside their expressions (see [layout]). If the program has [unknowns], the engines evaluate it partially,
+ * with the [options].
  */
 data class Program(
     val modules: List<Module>, val query: List<Expr>, val queryVars: List<String>, val input: String?, val data: String,
-    val strict: Boolean = false, val laidOut: Boolean = false, val unknowns: List<String>? = null,
+    val strict: Boolean = false, val laidOut: Boolean = false, val unknowns: List<String>? = null, val options: PartialOptions = PartialOptions(),
 ) {
     fun case(name: String): FuzzCase {
         val text: (String) -> String = if (laidOut) ::layout else { s -> s }
-        return FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render(text) }, text(render(query)), input, data, strict, unknowns)
+        return FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render(text) }, text(render(query)), input, data, strict, unknowns, options)
     }
 
     companion object {
@@ -80,3 +82,10 @@ sealed interface Expr {
         override fun text() = text
     }
 }
+/** The name of this generated rule. The head has it first. */
+val Rule.name: String get() = RULE.find(head)!!.value
+
+/** The names of generated rules in the [text]: `r0`, `r1`, ... and `q`, the rule of the transformation `in-rule`. */
+fun ruleNames(text: String): Set<String> = RULE.findAll(text).map { it.value }.toSet()
+
+private val RULE = Regex("\\b(r\\d+|q)\\b")

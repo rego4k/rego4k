@@ -1,12 +1,15 @@
-# The known differences between rego4k and OPA, for the cases of `./gradlew fuzzGate` (seed 1).
-# Each line is `<case name><tab><kind><tab><digest>`. The digest is a hash of the outcomes of both engines.
+# The known differences for the cases of `./gradlew fuzzGate` (seed 1).
+# Each line is `<case name><tab><kind><tab><digest>`. The digest is a hash of all that the target compares.
 # The gate fails for a difference that is not here (a regression), for a difference with another kind or digest, and
 # for a line here that is no longer a difference. After a fix, add a regression case to
 # modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See verification/fuzz/README.md.
 g1-1092/partial	VALUES	d0b6c1922fea
+g1-1162/soundness	REGO4K_ERROR	6cbe49a34258
 g1-1203/partial	VALUES	ad5faa6208e6
 g1-1388/reversed	OPA_ERROR	39a644bfe435
+g1-149/forms	VALUES	b2bd593e78ff
+g1-166/soundness	REGO4K_ERROR	f7127f67ce57
 g1-1706/partial	VALUES	4ee3b10f1dcf
 g1-1858/withs-reversed	VALUES	ba4b499d0fa2
 g1-1880/partial	VALUES	d82ed03b4cf1
@@ -22,6 +25,7 @@ g1-2954/partial	VALUES	bda17fd3ae6a
 g1-3056/partial	VALUES	d020b21202b0
 g1-3198/partial	VALUES	0856ac7c3389
 g1-3242/partial	VALUES	d85fdde4f701
+g1-332/forms	VALUES	dc181853cf4f
 g1-3504/partial	VALUES	08f3c64ea056
 g1-4008/partial	VALUES	708af5392052
 g1-425/layout	DUPLICATES	27da05a914a1
@@ -30,5 +34,15 @@ g1-425/reversed	DUPLICATES	27da05a914a1
 g1-425/strict	DUPLICATES	27da05a914a1
 g1-425/swapped	DUPLICATES	27da05a914a1
 g1-4321/partial	VALUES	c2746230de99
+g1-524/soundness	REGO4K_ERROR	668efdcff117
+g1-563/forms	VALUES	ee70e5aba086
+g1-576/forms	VALUES	88937ee83113
+g1-581/soundness	REGO4K_ERROR	1fed6608648a
 g1-587/partial	VALUES	699b85a08e79
+g1-606/forms	VALUES	6836ecfa2c1a
+g1-660/forms	VALUES	0d9a33805db9
 g1-675/reversed	OPA_ERROR	39a644bfe435
+g1-707/forms	VALUES	4af6a48d739c
+g1-793/forms	VALUES	df1b3dccd29a
+g1-837/forms	VALUES	955b2c238c1c
+g1-852/forms	VALUES	31fc9fe2f7e5

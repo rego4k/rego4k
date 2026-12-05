@@ -1,5 +1,9 @@
-package rego4k.fuzz.generation
+package rego4k.fuzz.generation.changes
 
+import rego4k.fuzz.generation.Expr
+import rego4k.fuzz.generation.Module
+import rego4k.fuzz.generation.Program
+import rego4k.fuzz.generation.Rule
 import rego4k.fuzz.comparison.Json
 
 /**
@@ -46,10 +50,13 @@ val transformations: Map<String, (Program) -> Program?> = mapOf(
  * the order of the keys, if the key is a name, for example `input.a`. Else all of `input`. The program does not change,
  * so the other transformations make the same programs as before.
  */
-private fun unknownPart(input: String?): String {
+fun unknownPart(input: String?): String {
     val keys = (input?.let(Json::parse) as? Json.Object)?.members?.keys.orEmpty()
-    return keys.sorted().firstOrNull()?.takeIf { NAME.matches(it) && it !in KEYWORDS }?.let { "input.$it" } ?: "input"
+    return keys.sorted().firstOrNull()?.takeIf(::isRefName)?.let { "input.$it" } ?: "input"
 }
+
+/** True if a ref can have the [key] after a dot, for example `a` in `input.a`. */
+fun isRefName(key: String) = NAME.matches(key) && key !in KEYWORDS
 
 private val NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
 

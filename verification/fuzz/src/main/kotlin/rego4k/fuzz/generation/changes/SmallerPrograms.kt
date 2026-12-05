@@ -1,17 +1,13 @@
-package rego4k.fuzz.generation
+package rego4k.fuzz.generation.changes
+
+import rego4k.fuzz.generation.Program
+import rego4k.fuzz.generation.Rule
 
 /**
- * Makes a failing [Program] smaller. The shrinker removes one part at a time: a rule, an expression, a `with`
- * modifier, an `else` branch or the input. It keeps a change if [fails] is still true for the smaller program.
- * It stops when no single removal keeps the failure. The query keeps one expression at least, because OPA rejects an
- * empty query.
+ * The forms of the program [p] with one part removed: the input, a rule, an expression, a `with` modifier or an `else`
+ * branch. The query keeps one expression at least, because OPA rejects an empty query.
  */
-fun shrink(program: Program, fails: (Program) -> Boolean): Program {
-    var p = program
-    while (true) p = smaller(p).firstOrNull(fails) ?: return p
-}
-
-private fun smaller(p: Program): Sequence<Program> = sequence {
+fun smaller(p: Program): Sequence<Program> = sequence {
     if (p.input != null) yield(p.copy(input = null))
     for (m in p.modules.indices) for (i in p.modules[m].rules.indices) yield(p.withRules(m, p.modules[m].rules.without(i)))
     if (p.query.size > 1) for (i in p.query.indices) yield(p.copy(query = p.query.without(i)))

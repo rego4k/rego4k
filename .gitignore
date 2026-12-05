@@ -10,3 +10,4 @@ out/
 .claude/worktrees/
 .wayfinder/
 verification/soak/state/
+verification/soak/state-focus/

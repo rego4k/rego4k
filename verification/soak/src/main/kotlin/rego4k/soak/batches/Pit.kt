@@ -10,15 +10,19 @@ import java.io.File
  *
  * The time limit of a test with a mutant is [TIMEOUT_FACTOR] times its normal time, plus [TIMEOUT_MILLIS]. PIT's
  * defaults are 1.25 times and 4 s, and on a loaded machine a slow test can pass the limit without a fault.
+ *
+ * PIT runs all its tests one time for their coverage, and each test must pass. With a [focus], it runs only the tests in the
+ * packages of the focus and the fuzz gate of its targets. Thus a slow test of another package cannot stop the batch, and
+ * a mutant takes seconds, not minutes.
  */
-fun pitCommand(java: String, targets: Targets, batch: Batch, threads: Int, directory: File): List<String> {
+fun pitCommand(java: String, targets: Targets, batch: Batch, threads: Int, directory: File, focus: Focus? = null): List<String> {
     val target = batch.target
     val classpath = File(directory, "classpath.txt").apply { parentFile.mkdirs(); writeText(target.classpath.joinToString("\n") { it.absolutePath }) }
     return listOf(
         java, "-Xmx$PIT_HEAP", "-cp", targets.pit.joinToString(File.pathSeparator), "org.pitest.mutationtest.commandline.MutationCoverageReport",
         "--reportDir", directory.absolutePath,
         "--targetClasses", batch.patterns.joinToString(","),
-        "--targetTests", "rego4k.*",
+        "--targetTests", if (focus == null) "rego4k.*" else (focus.code + "rego4k.mutation").joinToString(",") { "$it.*" },
         "--excludedTestClasses", targets.excludedTests.joinToString(","),
         "--sourceDirs", target.sources.joinToString(",") { it.absolutePath },
         "--mutableCodePaths", target.classes.joinToString(",") { it.absolutePath },
@@ -26,7 +30,7 @@ fun pitCommand(java: String, targets: Targets, batch: Batch, threads: Int, direc
         "--threads", threads.toString(),
         "--timeoutFactor", TIMEOUT_FACTOR.toString(),
         "--timeoutConst", TIMEOUT_MILLIS.toString(),
-        "--jvmArgs", target.jvmArgs.joinToString(","),
+        "--jvmArgs", (target.jvmArgs + listOfNotNull(focus?.let { "-Dfuzz.targets=${it.targets}" })).joinToString(","),
         "--outputFormats", "XML,HTML",
         "--timestampedReports=false",
         "--failWhenNoMutations=false",

@@ -1,5 +1,6 @@
 package rego4k.soak
 
+import rego4k.fuzz.records.Machine
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -11,14 +12,18 @@ sealed interface Ending {
 
     /** The run stopped the process, because of the stop file, Ctrl-C or the end of the time. */
     data object Stopped : Ending
+
+    /** The run stopped the process, because the machine had too little free memory. */
+    data object LowMemory : Ending
 }
 
 /**
  * The child processes of the run: a JVM for each round of fuzzing and each batch of PIT. A new JVM for each unit
- * limits the memory, and the end of the JVM stops its OPA servers and the threads of rego4k that hit their time-out.
- * Only one child runs at a time.
+ * limits the memory, and the end of the JVM stops its OPA servers and the threads that hit their time-out. Only one child
+ * runs at a time. If the machine has less than [minimumMemory] bytes of free memory, the run stops the child. Else the
+ * operating system can stop any process, or the machine.
  */
-class Children {
+class Children(private val minimumMemory: Long = Machine.GB, private val availableMemory: () -> Long = Machine::availableMemory) {
     @Volatile private var current: Process? = null
     @Volatile private var closed = false
 
@@ -38,6 +43,10 @@ class Children {
                 if (closed || stop() || Instant.now() > deadline) {
                     kill(process)
                     return Ending.Stopped
+                }
+                if (availableMemory() < minimumMemory) {
+                    kill(process)
+                    return Ending.LowMemory
                 }
             }
             val code = process.exitValue()

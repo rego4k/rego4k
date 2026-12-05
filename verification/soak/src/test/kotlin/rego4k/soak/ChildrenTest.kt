@@ -47,4 +47,11 @@ class ChildrenTest {
         children.close()
         assertEquals(Ending.Stopped, children.run(listOf("true"), dir, log, later) { false })
     }
+
+    @Test
+    fun `a child stops when the machine has too little free memory`() {
+        var free = 8L
+        val children = Children(minimumMemory = 4, availableMemory = { free.also { free -= 2 } })
+        assertEquals(Ending.LowMemory, children.run(listOf("sleep", "60"), dir, log, later) { false })
+    }
 }

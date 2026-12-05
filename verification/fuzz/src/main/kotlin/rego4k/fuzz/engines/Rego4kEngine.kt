@@ -27,8 +27,7 @@ import rego4k.full.stdlib
  * and writes each solution with `JsonWriter`, as an application does. Thus the comparison also examines the JSON code
  * of rego4k. As the engines of OPA, the engine does not change the query (see [OpaServer]).
  * A case with unknowns runs with `Rego.Policy.partial`. Its outcome holds the residual queries and the support modules
- * (see [residualRows]). If the case is strict, a builtin error stops the query. An exception that is not a [RegoException] is a bug
- * in rego4k. Its outcome is a [Outcome.Failure] with the code `rego4k_crash`.
+ * (see [residualRows]). If the case is strict, a builtin error stops the query.
  *
  * The evaluator does not stop when the thread is interrupted. Thus, if an evaluation takes more than
  * [TIMEOUT_SECONDS], the engine leaves the thread and continues on a new thread. The outcome is `rego4k_timeout`.
@@ -41,7 +40,7 @@ class Rego4kEngine : Engine {
         Executors.newSingleThreadExecutor { r -> Thread(null, r, "rego4k", 512L * 1024 * 1024).apply { isDaemon = true } }
 
     override fun eval(case: FuzzCase): Outcome {
-        val future = executor.submit<Outcome> { evalNow(case) }
+        val future = executor.submit<Outcome> { outcome(rego, case) }
         return try {
             future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
@@ -51,29 +50,33 @@ class Rego4kEngine : Engine {
         }
     }
 
-    private fun evalNow(case: FuzzCase): Outcome = try {
-        val policy = rego.compile(case.modules.withIndex().associate { (i, m) -> RegoFileName("m$i.rego") to RegoFile(m) })
-        if (case.unknowns != null) {
-            val result = policy.partial(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.unknowns)
-            fun json(values: List<Value>) = values.map { Json.parse(JsonWriter.write(it).toString()) }
-            return Outcome.Solutions(residualRows(case.query, json(result.queriesJson()), json(result.supportJson())))
-        }
-        val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict).map { row ->
-            val bindings = Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v })
-            Json.parse(JsonWriter.write(bindings).toString()).text()
-        }
-        Outcome.Solutions(rows)
-    } catch (e: RegoException) {
-        Outcome.Failure(e.code, e.message)
-    } catch (e: Exception) {
-        Outcome.Failure("rego4k_crash", e.toString())
-    } catch (e: StackOverflowError) {
-        Outcome.Failure("rego4k_crash", e.toString())
-    } catch (e: OutOfMemoryError) {
-        Outcome.Failure("rego4k_crash", e.toString())
-    }
-
     private companion object {
         const val TIMEOUT_SECONDS = 5L
     }
+}
+
+/**
+ * Evaluates the [case] with [rego], on this thread. An exception that is not a [RegoException] is a fault of rego4k. Its
+ * outcome is a [Outcome.Failure] with the code `rego4k_crash`.
+ */
+fun outcome(rego: Rego, case: FuzzCase): Outcome = try {
+    val policy = rego.compile(case.modules.withIndex().associate { (i, m) -> RegoFileName("m$i.rego") to RegoFile(m) })
+    if (case.unknowns != null) {
+        val result = policy.partial(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.unknowns, case.options)
+        fun json(values: List<Value>) = values.map { Json.parse(JsonWriter.write(it).toString()) }
+        return Outcome.Solutions(residualRows(case.query, json(result.queriesJson()), json(result.supportJson())))
+    }
+    val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict).map { row ->
+        val bindings = Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v })
+        Json.parse(JsonWriter.write(bindings).toString()).text()
+    }
+    Outcome.Solutions(rows)
+} catch (e: RegoException) {
+    Outcome.Failure(e.code, e.message)
+} catch (e: Exception) {
+    Outcome.Failure("rego4k_crash", e.toString())
+} catch (e: StackOverflowError) {
+    Outcome.Failure("rego4k_crash", e.toString())
+} catch (e: OutOfMemoryError) {
+    Outcome.Failure("rego4k_crash", e.toString())
 }

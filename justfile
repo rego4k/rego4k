@@ -83,6 +83,11 @@ fuzz:
 soak hours="48":
     ./gradlew --no-daemon fetchOpa soak -Phours={{hours}}
 
+# Run fuzzing and mutation testing of only some targets of verification/fuzz, and of the packages that they examine, for
+# a number of hours, or continue a stopped run. The state and the report are in verification/soak/state-focus/.
+soak-focus hours="24" targets="partial|shaking":
+    ./gradlew --no-daemon fetchOpa soak -Phours={{hours}} '-Ptargets={{targets}}' -Pstate=state-focus
+
 # Write the dependency lock files and the checksums of the dependencies again, for example after a change of
 # gradle/libs.versions.toml. The new Gradle home is empty, so Gradle downloads each file that has a checksum. Thus no file
 # of an earlier build can hide a missing checksum.

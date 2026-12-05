@@ -267,7 +267,7 @@ def main(version, tests_outcome, gate_outcome, fuzz_outcome):
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     rows = record(version, today, pinned, outcomes, found, undocumented, stale)
     PAGE.write_text(page(version, pinned, rows, found, documented, stale))
-    fuzz_groups = len(list(FUZZ_REPORT.glob("*.yaml"))) if FUZZ_REPORT.is_dir() else 0
+    fuzz_groups = len(list(FUZZ_REPORT.glob("findings/*.yaml"))) if FUZZ_REPORT.is_dir() else 0
     print(f"OPA {version}: {len(found)} differences, {len(undocumented)} not documented, {len(stale)} stale. See {PAGE}.")
     print(f"The fuzz run with the seed of the day found {fuzz_groups} groups of differences.")
     return 1 if undocumented or stale else 0

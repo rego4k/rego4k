@@ -1,4 +1,4 @@
-// The fuzzer compares rego4k with native OPA on generated and mutated cases. See `README.md`.
+// The fuzzer examines the properties of rego4k (the targets) on generated cases. See `README.md`.
 // It needs the opa binary in `<root>/.bench-tools/` (`./gradlew fetchOpa`) or in `OPA_BIN`.
 // It writes the differences to `<root>/build/fuzz/`, `<root>/build/fuzz-gate/` or `<root>/build/fuzz-nightly/`.
 
@@ -8,6 +8,9 @@ import rego4k.gradle.fuzz.KnownDifferences
 import rego4k.gradle.fuzz.NightlySeed
 
 plugins { id("library") }
+
+// The targets use the text of OPA's AST (`OpaText`) and the results of a partial evaluation, which are volatile.
+kotlin { compilerOptions { optIn.add("rego4k.optins.Rego4kVolatile") } }
 
 val opa = layout.projectDirectory.file(providers.environmentVariable("OPA_BIN").orElse(rootDir.resolve(".bench-tools/opa").path))
 val opaTestsDir = tasks.named<FetchOpaTests>("fetchOpaTests").flatMap { it.directory }
@@ -29,8 +32,8 @@ fun fuzzTask(name: String, description: String, output: String, flags: List<Stri
     }
 
 fuzzTask(
-    "fuzz", "Compares rego4k with OPA on generated and mutated cases. Example: -Pseed=1 -Pcount=10000 (-Pslow for slow regex patterns)",
-    "fuzz", listOf("seed", "count", "case", "mode", "workers", "slow").mapNotNull { p -> findProperty(p)?.let { "--$p=$it" } },
+    "fuzz", "Examines the targets on generated cases. Example: -Ptargets=shaking -Pseed=1 -Pcount=10000 (-Pslow for slow regex patterns)",
+    "fuzz", listOf("targets", "seed", "count", "case", "seconds", "workers", "slow").mapNotNull { p -> findProperty(p)?.let { "--$p=$it" } },
 )
 
 // The fuzz gate: a fixed set of generated cases (seed 1), compared with the known differences. The pre-commit hook
@@ -40,7 +43,7 @@ fuzzTask(
 // the gate writes a source file. Then the task has no outputs, and it always runs.
 val update = providers.gradleProperty("update").isPresent
 fuzzTask(
-    "fuzzGate", "Fails if rego4k has a difference from OPA that verification/fuzz/known-differences.txt does not list", "fuzz-gate",
+    "fuzzGate", "Fails if a target has a difference that verification/fuzz/known-differences.txt does not list", "fuzz-gate",
     emptyList(), KnownDifferences(layout.projectDirectory.file("known-differences.txt"), update),
 ).configure {
     if (!update) {
@@ -49,15 +52,16 @@ fuzzTask(
     }
 }
 
-// A run for a schedule, for example each night: 50000 programs with a new seed each day (the date, for example 20261130).
-// It finds differences that the fixed seed of the gate does not find. `-Pseed` gives the seed of an earlier night again.
+// A run for a schedule, for example each night: each target for 5 min, with a new seed each day (the date, for example
+// 20261130). It finds differences that the fixed seed of the gate does not find. `-Pseed` gives the seed of an earlier night again.
 fuzzTask(
-    "fuzzNightly", "Compares rego4k with OPA on 50000 generated programs, with the date as the seed", "fuzz-nightly",
-    listOf("--count=50000"), NightlySeed(providers.gradleProperty("seed").orNull),
+    "fuzzNightly", "Examines each target of the fuzzer for 5 min, with the date as the seed", "fuzz-nightly",
+    listOf("--seconds=300", "--title=Nightly run"), NightlySeed(providers.gradleProperty("seed").orNull),
 )
 
 dependencies {
     implementation(project(":builtins-stdlib"))
     implementation(project(":builtins-re2"))
+    implementation(project(":bundles-core"))
     implementation(libs.snakeyaml.engine)
 }

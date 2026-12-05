@@ -1,18 +1,17 @@
 // The soak run: fuzzing and mutation testing for a number of hours, with a report. See `README.md`.
 // `./gradlew soak -Phours=48` starts the run, or continues it from `verification/soak/state/` (`-Pstate=<dir>` gives
-// another directory). `-PdryRun` prints the plan and runs nothing. `-Pprograms=N` and `-Pmutate=<regex>` make a short run.
+// another directory). `-PdryRun` prints the plan and runs nothing. `-Ptargets=<regex>` examines only some targets of the
+// fuzzer, and mutates only their code. `-Pseconds=N` and `-Pmutate=<regex>` make a short run.
 
 import info.solidsoft.gradle.pitest.PitestPluginExtension
 import info.solidsoft.gradle.pitest.PitestTask
 import rego4k.gradle.conformance.FetchOpaTests
 import rego4k.gradle.fuzz.FuzzArguments
-import rego4k.gradle.fuzz.KnownDifferences
 import rego4k.gradle.soak.MutationTarget
 import rego4k.gradle.soak.MutationTargets
 
 plugins { id("library") }
 
-val fuzz = project(":fuzz")
 val mutation = project(":mutation")
 val impure = project(":builtins-stdlib-impure")
 val modulesDir = rootDir.resolve("modules")
@@ -55,19 +54,25 @@ tasks.register<JavaExec>("soak") {
     maxHeapSize = "512m"
     dependsOn(mutationTargets)
     // `project`, because in this block `findProperty` and `hasProperty` give the properties of the task.
-    val flags = listOf("hours", "programs", "mutate").mapNotNull { p -> project.findProperty(p)?.let { "--$p=$it" } } +
+    val flags = listOf("hours", "targets", "seconds", "mutate").mapNotNull { p -> project.findProperty(p)?.let { "--$p=$it" } } +
         listOfNotNull("--dry-run".takeIf { project.hasProperty("dryRun") }) +
-        "--targets=${mutationTargets.get().file.get().asFile.absolutePath}"
+        "--mutation-targets=${mutationTargets.get().file.get().asFile.absolutePath}"
     argumentProviders.add(FuzzArguments(opa, opaTests,
         layout.projectDirectory.dir(providers.gradleProperty("state").orElse("state")), flags))
-    argumentProviders.add(KnownDifferences(fuzz.layout.projectDirectory.file("known-differences.txt"), false))
+}
+
+// Adds the report of a run to verification/reports: `./gradlew recordReport -Prun=<directory> -Ptitle="Nightly run"`.
+// With `-PonlyNews`, only if the targets with findings are not the same as in the last report with the title.
+tasks.register<JavaExec>("recordReport") {
+    group = "verification"
+    description = "Adds the report of the run in -Prun=<directory> to verification/reports. See verification/reports/README.md"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("rego4k.soak.RecordKt")
+    val run = providers.gradleProperty("run").map { file(it).absolutePath }
+    val flags = listOfNotNull(project.findProperty("title")?.let { "--title=$it" }, "--only-news".takeIf { project.hasProperty("onlyNews") })
+    argumentProviders.add(CommandLineArgumentProvider { listOf(run.get(), rootDir.resolve("verification/reports").absolutePath) + flags })
 }
 
 dependencies {
     implementation(project(":fuzz"))
-    implementation(project(":builtins-stdlib-impure"))
-    implementation(project(":builtins-stdlib-provided"))
-    implementation(project(":builtins-yaml"))
-    implementation(project(":builtins-stdlib"))
-    implementation(project(":builtins-re2"))
 }

@@ -1,4 +1,4 @@
-// This module runs PIT on the main code of rego4k-core and rego4k-builtins-stdlib-pure. See "Mutation testing" in
+// This module runs PIT on the main code of rego4k-core, rego4k-builtins-stdlib-pure and rego4k-bundles-core. See "Mutation testing" in
 // site/content/pages/verification.md. `./gradlew pitest` writes the report to verification/mutation/build/reports/pitest/.
 // `-Pmutate=rego4k.values.*` mutates only the classes that match the pattern. `-Pshard=3/50` mutates one shard (see [shard]).
 //
@@ -15,7 +15,7 @@ import info.solidsoft.gradle.pitest.PitestTask
 plugins { id("library") }
 apply(plugin = "info.solidsoft.pitest")
 
-val mutated = listOf(":core", ":builtins-stdlib-pure").map { project(it) }
+val mutated = listOf(":core", ":builtins-stdlib-pure", ":bundles-core").map { project(it) }
 val impure = project(":builtins-stdlib-impure")
 val tested = mutated + project(":builtins-stdlib-provided") + impure
 tested.forEach { evaluationDependsOn(it.path) }
@@ -38,7 +38,9 @@ configure<PitestPluginExtension> {
     targetTests.set(listOf("rego4k.*"))
     additionalMutableCodePaths.set(mutated.flatMap { it.sourceSet("main").output.classesDirs.files })
     // The ArchUnit tests read the bytecode. They do not run the code, so they cannot find a mutant.
-    excludedTestClasses.set(listOf("*PackageDependenciesTest"))
+    // PIT runs each case of a test factory alone, and then `OpaPartialEvaluationTest` starts OPA 2000 times for each case. The
+    // fuzz gate compares the partial evaluation with OPA too.
+    excludedTestClasses.set(listOf("*PackageDependenciesTest", "*OpaPartialEvaluationTest"))
     // Each thread runs a JVM for the tests, and the fuzz gate in it runs 2 OPA servers. 2 threads fit a runner with 4 cores.
     threads.set(2)
     outputFormats.set(listOf("HTML", "XML"))
@@ -49,7 +51,6 @@ configure<PitestPluginExtension> {
         "-Dopa.report=${layout.buildDirectory.file("opa-report.tsv").get().asFile}",
         "-Dfuzz.opa=${System.getenv("OPA_BIN") ?: rootProject.file(".bench-tools/opa").absolutePath}",
         "-Dfuzz.gate=${project(":fuzz").file("known-differences.txt").absolutePath}",
-        "-Dfuzz.out=${layout.buildDirectory.dir("fuzz-gate").get().asFile}",
     ))
 }
 tasks.named<PitestTask>("pitest") {
