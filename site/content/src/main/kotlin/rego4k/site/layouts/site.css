@@ -149,7 +149,6 @@ a.chip:hover { border-color: var(--color-accent); }
 .facts li { border-top: var(--line-strong) solid var(--color-accent); padding-top: var(--space-4); }
 .facts li > strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
 .facts p { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
-.facts-note { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--color-muted); }
 
 /* Getting started: the paths, and the build file */
 .start { padding-block: var(--space-16) var(--space-24); }

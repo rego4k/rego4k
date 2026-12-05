@@ -192,7 +192,12 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                         attributes["role"] = "group"
                         attributes["aria-label"] = "The files before or after the shake"
                         shakeButton("Before", "!\$shaken", pressed = true, click = "\$shaken = false")
-                        shakeButton("After the shake for authz/allow", "\$shaken", pressed = false, click = "\$shaken = true")
+                        shakeButton(
+                            "After the shake for authz/allow",
+                            "\$shaken",
+                            pressed = false,
+                            click = "\$shaken = true"
+                        )
                     }
                     unsafe { +beforePolicy.html("authz/policy.rego", "the service's policy", shorter = afterPolicy) }
                     unsafe { +beforeRoles.html("lib/roles.rego", "shared by each service", shorter = afterRoles) }
@@ -243,7 +248,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                 }
             }
         }
-        band("deterministic", "band band-narrow", { +"Restrict the engine to builtins that you can reproduce" }) {
+        band("deterministic", "band band-narrow", { +"Policy as a pure function" }) {
             div("band-example") {
                 div("table-wrap") { kindsTable() }
                 unsafe { +pure.html("Audit.kt", "rego4k-builtins-stdlib-provided") }
@@ -314,7 +319,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
     private fun FlowContent.proof() = section("wrap proof") {
         id = "proof"
         attributes["aria-labelledby"] = "proof-title"
-        h2 { id = "proof-title"; +"What we measured against OPA 1.23.0" }
+        h2 { id = "proof-title"; +"Measured against OPA 1.23.0" }
         ul("facts") {
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
             li {
@@ -338,19 +343,12 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             }
             li { strong { +"210 of 216" }; p { +"commands give the same output and exit code with "; code { +"rego4k" }; +" as with "; code { +"opa" }; +": "; code { +"eval" }; +", "; code { +"check" }; +", "; code { +"fmt" }; +", "; code { +"parse" }; +", "; code { +"test" }; +" and "; code { +"build" }; +". The other 6 use flags that rego4k does not support yet." } }
         }
-        p("facts-note") {
-            +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) {
-            DemoLinks.newTab(
-                attributes
-            ); +"demo.rego4k.dev"
-        }; +"."
-        }
     }
 
     private fun FlowContent.start() = section("wrap start") {
         id = "start"
         attributes["aria-labelledby"] = "start-title"
-        h2 { id = "start-title"; +"Start from the system that you run today" }
+        h2 { id = "start-title"; +"Adopting rego4k" }
         // The state of the release is in one place, `release.md`. Change it when the first release is on Maven Central.
         div("muted") { unsafe { +markdown.html(prose.resolve("release.md").readText()) } }
         div("start-grid") {
@@ -361,9 +359,11 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                     "/guides/library/",
                     "Read the guide for the library"
                 ) {
-                    +"If your service is currently calling an OPA sidecar, evaluate the same policies in its process. Use "
-                    chip("rego4k-http4k-json")
-                    +" to convert JSON from a request, using any popular JSON library."
+                    p {
+                        +"If your service is currently calling an OPA sidecar, evaluate the same policies in-process. Use "
+                        chip("rego4k-http4k-json")
+                        +" to convert JSON from a request, using any popular JSON library."
+                    }
                 }
                 path(
                     "Build a custom decision server",
@@ -371,7 +371,10 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                     "/guides/server/",
                     "Read the guide for the server"
                 ) {
-                    +"If other services call OPA's REST API, serve the same API from your own http4k application. Then add what you need, such as signed decisions, or the debugger behind your own login."
+                    p { +"If other services call OPA's REST API, serve the same API from your own http4k application." }
+                    p { +"Add any additional rego4k module you need, such as signed decisions, or the debugger." }
+                    p { +"Modify the Rego runtime environment as you wish: add your own builtins, logging, auditing, RBAC, etc." }
+                    p { +"Build your own HTTP APIs and frontends, using components provided by rego4k where we can help." }
                 }
                 path(
                     "Test your Rego with JUnit",
@@ -379,12 +382,15 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                     "/guides/junit/",
                     "Read the guide for tests"
                 ) {
-                    +"If "
-                    code { +"opa test" }
-                    +" runs apart from your build, run it in the build. Each Rego test becomes a JUnit test, so Gradle and the IDE show it next to your Kotlin tests."
+                    p {
+                        +"Running "
+                        code { +"opa test" }
+                        +" on a JVM codebase requires two tools. Instead, you can use rego4k to run your policies via JUnit, "
+                        +"so Gradle and the IDE show policy tests right next to your other tests."
+                    }
                 }
                 path("Try the debugger", emptyList(), Layout.DEMO, "Open demo.rego4k.dev") {
-                    +"To see a policy run first, step through the policies of the demo bundles in your browser."
+                    p { +"To see a policy run first, step through the policies of the demo bundles in your browser." }
                 }
             }
             div {
@@ -399,10 +405,10 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         modules: List<String>,
         href: String,
         link: String,
-        text: kotlinx.html.P.() -> Unit
+        text: kotlinx.html.LI.() -> Unit
     ) = li {
         h3 { +title }
-        p { text() }
+        text()
         if (modules.isNotEmpty()) ul("chips") { for (module in modules) li { chip(module) } }
         a(
             href,

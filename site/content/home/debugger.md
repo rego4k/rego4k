@@ -15,16 +15,13 @@ inside a richer user experience.
 **[`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger)** can run inside your own application and provides the same step-through debugging
 capability as Regal. 
 
-The debugger is a set of [http4k](https://www.http4k.org/) routes and kotlinx.html components. [Datastar](https://data-star.dev/), a small JavaScript library 
-for pages that the server renders, updates the page in the browser.
+The debugger is a set of [http4k](https://www.http4k.org/) routes that call into rego4k to step through policies. We ship
+`kotlinx.html` components for each section of the debugger. We use the [Datastar](https://data-star.dev/) hypermedia extensions in the 
+frontend.
 
-The **routes** are simple and stateless, and use no JavaScript outside Datastar. 
+The **routes** are simple and stateless, and the frontend uses no JavaScript outside Datastar. 
 
-You can restyle the debugger using [kotlinx.html](https://kotlinlang.org/docs/typesafe-html-dsl.html) templates inside
-`DebuggerComponents`, and the same routes drive a **different UI**. See [The routes and the signals](/docs/debugger/#the-routes-and-the-signals). Or you
-can remix the whole experience yourself by using the same step-through debugger functionality.
-
-**Mount** `DebuggerModule` below a path of your own application, in your navigation, or **run** it as a server of its 
-own with `rego4k run --server --with-debugger`.
+You can restyle the debugger using [kotlinx.html](https://kotlinlang.org/docs/typesafe-html-dsl.html) templates inside `DebuggerComponents`. See [The routes and the signals](/docs/debugger/#the-routes-and-the-signals). 
+Or you can remix the whole experience yourself by building on the same step-through debugger functionality.
 
 [→ Open the debugger at demo.rego4k.dev](https://demo.rego4k.dev).
