@@ -210,7 +210,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                     span {
                         +"rego4k "
                         strong { +"records" }
-                        +"everything the decision depended on- input, data, policy, time, etc."
+                        +" everything the decision depended on- input, data, policy, time, etc."
                     }
                 }
                 li {
