@@ -257,7 +257,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         band("parts", "band band-split flip", { +"Hackable, composable, pluggable" }) {
             unsafe { +parts.html("ReplaceableParts.kt", "rego4k-core", "band-example") }
         }
-        band("http4k", "band band-split", { +"http4k + Datastar integrations" }) {
+        band("http4k", "band band-split", { +"http4k + Datastar integrations to build your own policy server" }) {
             unsafe { +http4k.html("AdminApplication.kt", "rego4k-server-core, rego4k-server-debugger", "band-example") }
         }
     }
@@ -461,7 +461,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             "debugger" to "Host a step-through Rego debugger inside your site",
             "deterministic" to "Reproducible decisions, by choice",
             "parts" to "Hackable, composable, pluggable",
-            "http4k" to "http4k + Datastar integrations",
+            "http4k" to "http4k + Datastar integrations to build your own policy server",
         )
     }
 }
