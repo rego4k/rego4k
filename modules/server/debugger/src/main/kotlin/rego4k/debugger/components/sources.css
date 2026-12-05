@@ -68,6 +68,10 @@ body.alone { margin: 0; background: var(--bg); }
 .text-editor textarea.text {
   position: relative; display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: var(--radius); background: transparent;
   color: transparent; caret-color: var(--text); resize: vertical; overflow: auto;
+  /* On focus, the browser scrolls the textarea to show the caret. Without scroll-padding, it scrolls the padding out of
+     view, so the text and the colours jam against the left edge. scroll-padding keeps the padding around the caret, so
+     it matches the padding above. */
+  scroll-padding: 6px;
 }
 .text-editor textarea.text::selection { background: var(--selection); color: transparent; }
 .text-error { color: var(--error); font-family: var(--mono); font-size: 12px; margin-top: 2px; white-space: pre-wrap; }

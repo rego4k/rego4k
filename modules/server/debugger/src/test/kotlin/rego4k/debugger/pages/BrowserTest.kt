@@ -128,6 +128,21 @@ class BrowserTest {
     }
 
     @Test
+    fun `on focus the editor keeps its left padding, so the colours do not jam against the left edge`() {
+        // A line wider than the editor, so the editor can scroll sideways.
+        val module = "package app\n\nallow if input.user.roles[_] == \"a_very_long_role_name_that_is_wider_than_the_editor_box_for_sure_xxxxxx\"\n"
+        browser.eval("{ const e = document.getElementById('editor'); e.value = ${js(module)}; e.dispatchEvent(new Event('input', {bubbles: true})); }")
+        // Scroll the editor right, then focus with the caret at the start. Without scroll-padding, the browser scrolls
+        // the left padding out of view (scrollLeft becomes the padding), so the text and the colours jam against the edge.
+        browser.eval("{ const e = document.getElementById('editor'); e.focus(); e.setSelectionRange(60, 60); e.scrollLeft = 160; e.blur(); e.setSelectionRange(0, 0); e.focus(); }")
+        browser.waitUntil("document.getElementById('editor').scrollLeft === 0 && document.getElementById('colours-editor').scrollLeft === 0")
+        // A caret at the end of the long line still scrolls the editor right, and the colours follow it.
+        browser.eval("{ const e = document.getElementById('editor'); e.setSelectionRange(${module.length - 3}, ${module.length - 3}); e.blur(); e.focus(); }")
+        browser.waitUntil("document.getElementById('editor').scrollLeft > 0 && document.getElementById('colours-editor').scrollLeft === document.getElementById('editor').scrollLeft")
+        assertEquals("", browser.console())
+    }
+
+    @Test
     fun `the web component scroll-into-view scrolls the box around its parent, and the current line of the trace is in view`() {
         browser.eval(
             """
