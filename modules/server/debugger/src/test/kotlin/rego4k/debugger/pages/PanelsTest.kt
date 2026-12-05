@@ -58,6 +58,10 @@ class PanelsTest {
     @Test
     fun `a step adds a frame to the call stack and changes the locals, and the step buttons have their names in their titles`() {
         page.click("start")
+        assertEquals("Enter data.app.allow", page.frames().first())
+        assertEquals("5", page.texts("#trace .current .number").single())
+        assertEquals(listOf("policy.rego:5"), page.texts("#trace .current .location"))
+        repeat(4) { page.click("step_back") }
         assertEquals(listOf("Enter data.app = _"), page.frames())
         assertEquals("1", page.texts("#trace .current .number").single())
         assertEquals(listOf("query:1"), page.texts("#trace .current .location"))

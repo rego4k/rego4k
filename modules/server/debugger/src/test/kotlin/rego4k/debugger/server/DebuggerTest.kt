@@ -36,13 +36,13 @@ class DebuggerTest {
     private val debugger = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()))
 
     @Test
-    fun `a start pauses at the first step, and records the provided values`() {
+    fun `a start pauses at the first step in a policy file, and records the provided values`() {
         val (signals, html) = post("/api/commands/start", Signals.EXAMPLE)
-        assertEquals(1, signals.step)
-        assertEquals(Signals.QUERY, signals.focus)
+        assertEquals(5, signals.step)
+        assertEquals("policy.rego", signals.source.name)
         assertNotNull(signals.recorded)
         assertTrue(html.startsWith("""<div id="debugger">""")) { html }
-        assertTrue(html.contains("Paused at step 1: Enter data.app = _")) { html }
+        assertTrue(html.contains("Paused at step 5: Enter data.app.allow")) { html }
     }
 
     @Test
@@ -60,8 +60,9 @@ class DebuggerTest {
         val (started, layout) = post("/api/commands/start", Signals.EXAMPLE)
         assertTrue(layout.startsWith("""<div id="debugger">""")) { layout }
         assertEquals(setOf("source", "input", "data", "output", "result", "catalog", "tools"), started.views.keys)
-        // Step 2 is in the query too, and reads no document. Thus the source, the input, the data, the output and the result stay.
-        val (stepped, parts) = post("/api/commands/step_into", started)
+        // The steps 1 and 2 are in the query, and step 2 reads no document. Thus the source, the input, the data, the output and the result stay.
+        val first = post("/api/steps/1", started).first
+        val (stepped, parts) = post("/api/commands/step_into", first)
         assertEquals(listOf("toolbar", "messages", "explorer", "step", "bindings", "trace", "breakpoints"), Regex("id=\"part-([a-z]+)\"").findAll(parts).map { it.groupValues[1] }.toList())
         assertEquals(started.views - "source", stepped.views - "source")
         assertTrue(post("/api/edit", stepped).second.startsWith("""<div id="debugger">"""))
@@ -71,7 +72,8 @@ class DebuggerTest {
     fun `each command replays the query to its step`() {
         var signals = post("/api/commands/start", Signals.EXAMPLE).first
         signals = post("/api/commands/step_into", signals).first
-        assertEquals(2, signals.step)
+        assertEquals(6, signals.step)
+        signals = post("/api/steps/2", signals).first
         signals = post("/api/commands/step_over", signals).first
         assertTrue(signals.step > 10) { "the steps of the rule ran without a pause: ${signals.step}" }
         val back = post("/api/commands/step_back", signals).first

@@ -17,8 +17,8 @@ The task `screenshots` of the [demo](../../../demo/README.md) takes this screens
 ```
 
 The example has a policy with the rules `allow` and `deny`, a data file and an input. Press Ctrl+Enter to start. The
-status line then says `Paused at step 1: Enter query`. Press F11 a few times to step into the query, and watch the
-locals fill in the section **Variables**. Click the line number of `item.price > 100` to set a breakpoint, and press F8.
+status line then says `Paused at step 5: Enter data.app.allow`: the debugger pauses at the first step in a policy, and
+the steps before it are in the query. Press F11 a few times, and watch the locals fill in the section **Variables**. Click the line number of `item.price > 100` to set a breakpoint, and press F8.
 The debugger runs to that line. Press F11 twice: the tree of the input opens at `items[0].price` and marks it in blue,
 because that is the value that the line reads. Click **Step back** to go back one step. The keys are the keys of IDE debuggers: F11 steps into, F10 steps over,
 Shift+F11 steps out and F8 continues. Each key also has a button.

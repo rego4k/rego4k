@@ -114,7 +114,7 @@ class HostApplicationTest {
         assertEquals("Host: policies", driver.title)
         assertTrue(driver.pageSource.contains("package billing"))
         driver.findElement(By.id("start")).click()
-        assertEquals("Paused at step 1: Enter x = data.billing.allow", driver.findElement(By.id("status")).text)
+        assertEquals("Paused at step 5: Enter data.billing.allow", driver.findElement(By.id("status")).text)
         driver.findElement(By.id("continue")).click()
         assertTrue(driver.findElement(By.id("result")).text.contains("\"x\": false")) { driver.findElement(By.id("result")).text }
         assertEquals("Home", driver.findElement(By.id("host-nav")).text)

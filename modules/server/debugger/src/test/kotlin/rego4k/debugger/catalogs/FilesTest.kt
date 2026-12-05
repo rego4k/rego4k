@@ -86,7 +86,7 @@ class FilesTest {
         assertEquals("A **huge** amount. <script>alert(1)</script> [Run](javascript:alert(1))", catalog.saved.single { it.name == "billing/examples/huge.md" }.text)
         // The description is not a module, so the replay compiles the modules without it.
         page.click("start")
-        assertTrue(page.status().startsWith("Paused at step 1")) { page.status() }
+        assertTrue(page.status().endsWith("Enter data.billing.allow")) { page.status() }
     }
 
     @Test

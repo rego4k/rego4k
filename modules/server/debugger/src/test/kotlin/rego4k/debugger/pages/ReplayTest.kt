@@ -38,6 +38,7 @@ class ReplayTest {
     fun `the replays of rand_intn and http_send give the same steps each time, with one call of each builtin`() {
         page.debug(IMPURE, "x := data.app")
         assertEquals(1, requests.get())
+        page.clickUntil("step_back", "step 1:")
         val steps = generateSequence { page.click("step_into"); page.status().takeIf { it.startsWith("Paused") } }.toList()
         page.click("continue")
         val result = page.text("result")

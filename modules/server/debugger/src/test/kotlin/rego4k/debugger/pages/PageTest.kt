@@ -20,16 +20,27 @@ class PageTest {
     private val page = DebuggerPage(Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache())))
 
     @Test
-    fun `the page edits the example, and a start pauses at the first step in the query`() {
+    fun `the page edits the example, and a start pauses at the first step in the policy, with the query before it`() {
         assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
         assertEquals(listOf("app", "policy.rego", "data.json"), page.texts("#explorer li"))
         page.debug(POLICY, "x := data.app.allow")
+        assertEquals("Paused at step 5: Enter data.app.allow", page.status())
+        assertEquals("policy.rego", page.texts("#explorer .focused").single())
+        assertEquals("5", page.texts("#code .current .number").single())
+        page.clickUntil("step_back", "step 1:")
         assertEquals("Paused at step 1: Enter x = data.app.allow", page.status())
         assertEquals("Query", page.texts("#explorer .focused").single())
         assertFalse(page.enabled("step_back"))
         page.click("step_into")
         assertEquals("1", page.texts("#code .current .number").single())
         assertEquals("x := data.app.allow", page.texts("#code .mark").single())
+    }
+
+    @Test
+    fun `a start of a query that reads no policy pauses at the first step of the query`() {
+        page.debug(POLICY, "x := 1")
+        assertEquals("Paused at step 1: Enter x = 1", page.status())
+        assertEquals("Query", page.texts("#explorer .focused").single())
     }
 
     @Test
@@ -86,7 +97,7 @@ class PageTest {
     @Test
     fun `step over runs a node, and step back goes back one step`() {
         page.debug(POLICY, "x := data.app.allow")
-        page.click("step_into")
+        page.clickUntil("step_back", "step 2:")
         assertEquals("Paused at step 2: Eval x = data.app.allow", page.status())
         page.click("step_over")
         assertEquals("Paused at step 24: Exit x = data.app.allow", page.status())
@@ -106,7 +117,7 @@ class PageTest {
     @Test
     fun `the output document grows, and the result shows at the end`() {
         page.debug(POLICY, "x := data.app")
-        page.click("step_into")
+        page.clickUntil("step_back", "step 2:")
         page.click("step_over")
         assertTrue(page.texts("#output-tree .changed").isNotEmpty()) { "the last value of the output document has no highlight" }
 
@@ -207,7 +218,7 @@ class PageTest {
     @Test
     fun `the code view marks the rules that the rule index skips`() {
         page.debug(INDEXED, "x := data.app.allow")
-        page.clickUntil("step_into", "Index data.app.allow")
+        page.clickUntil("step_back", "Index data.app.allow")
         assertEquals(listOf("4"), page.texts("#code .skipped .number"))
         assertEquals(listOf("skipped by the rule index"), page.texts("#code .skipped .note"))
     }

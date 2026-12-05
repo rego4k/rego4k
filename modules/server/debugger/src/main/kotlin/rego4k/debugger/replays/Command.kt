@@ -5,7 +5,7 @@ package rego4k.debugger.replays
  * [rego4k.evaluator.tracers.TraceEvent]). The steps have the numbers 1, 2, 3 and so on.
  */
 enum class Command {
-    /** Pause at the first step. */
+    /** Pause at the first step in a policy file, or at step 1 if no step is in a policy file. */
     START,
 
     /** Pause at the next step. */

@@ -219,11 +219,6 @@ class BrowserTest {
                 browser.open(base, "/policies/documents")
                 browser.open(base, browser.text("document.getElementById('open-debugger').getAttribute('href')"))
                 browser.click("start", "document.getElementById('status').textContent.startsWith('Paused')")
-                // The first steps are in the query. Step until the code view shows the module of the policy.
-                while (browser.eval("document.querySelectorAll('#code .line').length > 1") != true) {
-                    browser.eval("window.testStatus = document.getElementById('status').textContent")
-                    browser.click("step_into", "document.getElementById('status').textContent !== window.testStatus")
-                }
             },
             "tests" to { browser, base ->
                 browser.open(base, "/policies/default")

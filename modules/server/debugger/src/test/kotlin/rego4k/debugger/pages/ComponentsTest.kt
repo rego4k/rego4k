@@ -51,8 +51,8 @@ class ComponentsTest {
         val page = DebuggerPage(Debugger(Rego(Builtins.Pure.stdlib(Re2Engine)), Plain()))
         page.write(POLICY, "x := data.app.allow")
         page.click("plain-start")
-        assertEquals("Paused at step 1: Enter x = data.app.allow", page.text("plain-status"))
-        page.click("plain-step_into")
+        assertEquals("Paused at step 5: Enter data.app.allow", page.text("plain-status"))
+        repeat(3) { page.click("plain-step_back") }
         assertEquals("Paused at step 2: Eval x = data.app.allow", page.text("plain-status"))
         assertEquals(listOf("x := data.app.allow"), page.texts("#plain-code .here"))
         page.focus("policy.rego")

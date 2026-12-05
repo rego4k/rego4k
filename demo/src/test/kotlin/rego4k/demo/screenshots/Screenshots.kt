@@ -82,7 +82,7 @@ private fun debuggerAtBreakpoint(browser: Browser, demo: String, scheme: ColorSc
     page.navigate("$demo/debugger/?bundle=orders&query=${encode("data.orders.approval.decision")}&input=${encode(input)}")
     page.waitForFunction("() => document.getElementById('status') !== null")
     page.keyboard().press("Control+Enter")
-    page.waitForFunction("() => document.getElementById('status').textContent.startsWith('Paused at step 1')")
+    page.waitForFunction("() => document.getElementById('status').textContent.startsWith('Paused')")
     page.locator("#explorer .file").filter(Locator.FilterOptions().setHasText("approval.rego")).first().click()
     page.waitForFunction("() => document.getElementById('code').textContent.includes('package orders.approval')")
     page.locator("#code .number").nth(11).click()

@@ -4,7 +4,6 @@ import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
@@ -35,14 +34,14 @@ class OwnLookTest {
     }
 
     @Test
-    fun `a click on Debug pauses at the first step, and the plain buttons step through the query`() {
+    fun `a click on Debug pauses at the first step in the policy, and the plain buttons step through it`() {
         val query = driver.findElement(By.id("query"))
         query.clear()
         query.sendKeys("x := data.app.allow")
         driver.findElement(By.id("start")).click()
-        assertEquals("Paused at step 1: Enter x = data.app.allow", status())
+        assertEquals("Paused at step 5: Enter data.app.allow", status())
         assertEquals(listOf("Step back", "Step into", "Step over", "Step out", "Continue", "Edit"), buttons().map { it.text })
-        assertFalse(driver.findElement(By.id("step_back")).isEnabled)
+        assertTrue(driver.findElement(By.id("step_back")).isEnabled)
         driver.findElement(By.id("continue")).click()
         assertTrue("\"x\": true" in driver.findElement(By.id("result")).text, driver.findElement(By.id("result")).text)
         assertEquals("My application", driver.findElement(By.tagName("header")).text)

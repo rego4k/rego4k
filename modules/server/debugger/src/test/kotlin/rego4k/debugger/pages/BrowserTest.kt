@@ -63,11 +63,9 @@ class BrowserTest {
     @Test
     fun `Datastar runs the page, and the keys step through the example`() {
         key("Enter", ctrl = true)
-        assertEquals("Paused at step 1: Enter data.app = _", status())
+        assertEquals("Paused at step 5: Enter data.app.allow", status())
         key("F11")
-        assertTrue(status().startsWith("Paused at step 2: Eval data.app = _")) { status() }
-        repeat(3) { key("F11") }
-        assertTrue(status().endsWith("Enter data.app.allow")) { status() }
+        assertTrue(status().startsWith("Paused at step 6:")) { status() }
         key("F11", shift = true)
         assertTrue(status().endsWith("Exit data.app.allow early")) { status() }
         key("F10")
@@ -146,15 +144,14 @@ class BrowserTest {
         load("/debugger/")
         assertTrue(browser.text("[...document.scripts].map((s) => s.src).join(' ')").contains("/debugger/rego-editor.js"))
         key("Enter", ctrl = true)
-        assertEquals("Paused at step 1: Enter data.app = _", status())
+        assertEquals("Paused at step 5: Enter data.app.allow", status())
         key("F11")
-        assertTrue(status().startsWith("Paused at step 2: Eval data.app = _")) { status() }
+        assertTrue(status().startsWith("Paused at step 6:")) { status() }
     }
 
     @Test
     fun `a screenshot of the example at a breakpoint`() {
         key("Enter", ctrl = true)
-        click("[...document.querySelectorAll('#explorer .file')].find((f) => f.textContent === 'policy.rego')")
         click("document.querySelectorAll('#code .number')[11]")
         key("F8")
         key("F11")

@@ -17,8 +17,8 @@ import rego4k.values.Value
  *
  * ```
  * val replay = Replay(query, input, data, Recorded.record(rego, query, input, data), setOf(Breakpoint("policy.rego", 7)))
- * replay.pause(current = 0, Command.START)       // the snapshot at step 1: the Enter of the query
- * replay.pause(current = 1, Command.CONTINUE)    // at the first expression on line 7 of policy.rego
+ * replay.pause(current = 0, Command.START)       // the snapshot at the first step in policy.rego, for example step 4
+ * replay.pause(current = 4, Command.CONTINUE)    // at the first expression on line 7 of policy.rego
  * ```
  */
 class Replay(
@@ -32,6 +32,9 @@ class Replay(
      * Evaluates the query until the step where [command] pauses after the [current] step, and gives the snapshot
      * there. If the evaluation ends before that step, it gives the snapshot at the end.
      *
+     * [Command.START] pauses at the first step in a policy file, so that the user sees the policy at once. If the
+     * evaluation ends before such a step, it pauses at step 1.
+     *
      * [Command.STEP_OVER], [Command.STEP_OUT] and [Command.CONTINUE] also pause at a breakpoint, and after [STEP_LIMIT]
      * steps, so that one request cannot run for a very long time.
      *
@@ -43,6 +46,12 @@ class Replay(
      * the steps.
      */
     fun pause(current: Int, command: Command): Snapshot {
+        val snapshot = replay(current, command)
+        return if (command == Command.START && snapshot.status != Status.PAUSED) replay(1, Command.SHOW) else snapshot
+    }
+
+    /** Evaluates the query until [pausesAt] is true for a step, or to the end, and gives the snapshot there. */
+    private fun replay(current: Int, command: Command): Snapshot {
         val recording = Recording(input, data)
         var step = 0
         var from: TraceEvent? = null
@@ -78,7 +87,7 @@ class Replay(
         val limit = step >= current + STEP_LIMIT
         val depth = from?.depth ?: 0
         return when (command) {
-            Command.START -> step == 1
+            Command.START -> !event.location?.file.isNullOrEmpty()
             Command.STEP_INTO -> step == current + 1
             Command.STEP_BACK -> step == maxOf(minOf(current - 1, recorded.lastSolution ?: Int.MAX_VALUE), 1)
             Command.SHOW -> step == current
