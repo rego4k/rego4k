@@ -7,6 +7,7 @@ import rego4k.ast.terms.text
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.Tracer
+import rego4k.optins.Rego4kVolatile
 import rego4k.testing.rules.TestRule
 import rego4k.testing.rules.TestRules
 import rego4k.values.Bool
@@ -68,7 +69,7 @@ class RegoTestRunner(
     }
 
     /** Parses [modules] in the order of their names. If modules do not parse, throws an error with the errors of each. */
-    private fun parse(modules: Map<RegoFileName, RegoFile>) = modules.entries.sortedBy { it.key.value }.let { files ->
+    @Rego4kVolatile fun parse(modules: Map<RegoFileName, RegoFile>) = modules.entries.sortedBy { it.key.value }.let { files ->
         val errors = ArrayList<RegoException>()
         val parsed = files.mapNotNull { (name, file) ->
             try {
@@ -82,7 +83,8 @@ class RegoTestRunner(
         parsed
     }
 
-    private fun run(policy: Rego.Policy, test: TestRule, data: Value): TestResult {
+    /** Evaluates one [test] against [policy] with the base [data], and gives its [TestResult]. */
+    @Rego4kVolatile fun run(policy: Rego.Policy, test: TestRule, data: Value): TestResult {
         if (test.skipped) return result(test, Outcome.SKIPPED, Duration.ZERO)
         val trace = ArrayList<TraceEvent>()
         val tracer = when {
