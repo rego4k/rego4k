@@ -30,6 +30,7 @@ import rego4k.debugger.scripts.Script
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.themes.themeChoice
 import rego4k.debugger.scripts.firstPaint
+import rego4k.debugger.scripts.requestFailure
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.styles.Tokens
 import rego4k.server.docs.pages.DocsFrame
@@ -66,6 +67,7 @@ internal fun document(title: String, classes: String, docs: List<DocsLink>, inde
         navigation()
         docsLinks(docs)
         main { content() }
+        requestFailure()
         modules()
     }
 }

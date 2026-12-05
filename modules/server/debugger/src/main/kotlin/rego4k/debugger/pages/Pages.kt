@@ -19,6 +19,7 @@ import rego4k.debugger.models.PageModel
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
 import rego4k.debugger.scripts.Script
+import rego4k.debugger.scripts.requestFailure
 import rego4k.optins.Rego4kVolatile
 import rego4k.debugger.tools.DebuggerTool
 
@@ -52,6 +53,7 @@ import rego4k.debugger.tools.DebuggerTool
                 div(classes = SIGNALS) {
                     attributes["data-signals"] = writeSignals(state.signals.copy(open = model.open))
                     unsafe { +element(model) }
+                    requestFailure()
                 }
             },
         )

@@ -1,6 +1,11 @@
 package rego4k.debugger.pages
 
+import org.http4k.core.Filter
+import org.http4k.core.NoOp
 import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.SERVICE_UNAVAILABLE
+import org.http4k.core.then
 import org.http4k.server.Http4kServer
 import org.http4k.server.SunHttp
 import org.http4k.server.asServer
@@ -14,6 +19,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.browser.Browser
+import rego4k.debugger.scripts.RequestFailure
 import rego4k.debugger.server.Debugger
 import rego4k.encodings.JsonWriter
 import rego4k.stdlib.stdlib
@@ -31,6 +37,9 @@ class BrowserTest {
     private lateinit var server: Http4kServer
     private lateinit var browser: Browser
 
+    /** Changes each request before the debugger gets it, or rejects it. */
+    private var front: Filter = Filter.NoOp
+
     @BeforeEach
     fun start(@TempDir storage: File) {
         val debugger = Debugger(Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()))
@@ -38,7 +47,7 @@ class BrowserTest {
         val mounted = { request: Request ->
             if (request.uri.path.startsWith("/debugger/")) debugger(request.uri(request.uri.path(request.uri.path.removePrefix("/debugger")))) else debugger(request)
         }
-        server = mounted.asServer(SunHttp(0)).start()
+        server = { request: Request -> front.then(mounted)(request) }.asServer(SunHttp(0)).start()
         browser = Browser(storage)
         load("/")
     }
@@ -137,6 +146,27 @@ class BrowserTest {
             "(() => { const line = document.querySelector('#trace .current'), box = document.getElementById('trace').getBoundingClientRect(), r = line.getBoundingClientRect(); " +
                 "return line.querySelector('scroll-into-view') && r.top >= box.top - 1 && r.bottom <= box.bottom + 1 })()",
         )
+    }
+
+    @Test
+    fun `if the server rejects the request of Debug or does not answer, the page shows why, and the next request hides it`() {
+        fun debug() = browser.eval("document.getElementById('start').click()")
+        fun awaitFailure(text: String) = browser.waitUntil("[...document.querySelectorAll('request-failure p')].filter(p => p.offsetHeight > 0).map(p => p.textContent).join() === ${js(text)}")
+        awaitFailure("")
+        front = Filter { { Response(SERVICE_UNAVAILABLE) } }
+        debug()
+        awaitFailure(RequestFailure.BUSY.message)
+        // The signals of a page of another version of the debugger: the server cannot read them.
+        front = Filter { next -> { next(it.body("{\"policy\": \"package app\"}")) } }
+        debug()
+        awaitFailure(RequestFailure.REJECTED.message)
+        front = Filter.NoOp
+        debug()
+        browser.waitUntil("document.querySelector('main.replaying') !== null")
+        awaitFailure("")
+        server.stop()
+        browser.eval("document.getElementById('step_into').click()")
+        awaitFailure(RequestFailure.OFFLINE.message)
     }
 
     @Test

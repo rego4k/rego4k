@@ -72,6 +72,9 @@ body.alone { margin: 0; background: var(--bg); }
 .text-editor textarea.text::selection { background: var(--selection); color: transparent; }
 .text-error { color: var(--error); font-family: var(--mono); font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
 
+/* The message of a request that failed (see RequestFailures.kt), over the page. */
+request-failure p { position: fixed; left: 16px; right: 16px; bottom: 56px; z-index: 20; max-width: 480px; margin: 0 auto; padding: 10px 14px; background: var(--panel); color: var(--error); border: 1px solid var(--error); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 14px; }
+
 /* An IDE: a grid of columns that fills the height of its box. The page does not grow: each part scrolls in its own
    box. Thus a change of a part does not move the layout. A narrow window stacks the parts, and the page scrolls. */
 .ide { box-sizing: border-box; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }

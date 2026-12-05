@@ -34,6 +34,7 @@ import rego4k.debugger.components.PageElements
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.debugger.scripts.Script
+import rego4k.debugger.scripts.requestFailure
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.styles.Tokens
 import rego4k.signing.verifier.bundles.BundleName
@@ -120,6 +121,7 @@ class ShakingPage(
                 div(classes = SIGNALS) {
                     attributes["data-signals"] = model.state.json()
                     shaking(components, model)
+                    requestFailure()
                 }
             },
         )

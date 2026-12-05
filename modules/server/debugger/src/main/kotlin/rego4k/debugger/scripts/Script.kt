@@ -23,6 +23,9 @@ import rego4k.optins.Rego4kVolatile
     /** The web component `<rego-editor>` of `textEditor`. */
     REGO_EDITOR("rego-editor.js"),
 
+    /** The web component `<request-failure>` of [requestFailure]. */
+    REQUEST_FAILURE("request-failure.js"),
+
     /** The web component `<scroll-into-view>` of `scrollIntoView`. */
     SCROLL_INTO_VIEW("scroll-into-view.js"),
 

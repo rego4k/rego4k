@@ -67,7 +67,7 @@ import rego4k.debugger.tools.opa.OPA_TOOLS
  *   the focused example input, and add an empty one if it has none.
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/breakpoints/{row}` and
  *   `POST /api/breakpoints/remove/{index}`: the other actions of the page (see [Action]).
- * - `GET /rego-editor.js` and `GET /scroll-into-view.js`: the web components of the page (see [Script]).
+ * - `GET /rego-editor.js` and the other scripts: the web components of the page (see [Script]).
  * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
  *   patches only the errors, and not the signals, so that it cannot change the text of the editor.

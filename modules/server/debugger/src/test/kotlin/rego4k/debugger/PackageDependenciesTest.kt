@@ -66,7 +66,7 @@ class PackageDependenciesTest {
         layer("colours", "models")
         layer("tools", "signals", "replays", "models")
         layer("components", "models")
-        layer("scripts")
+        layer("scripts", "components", "models")
         layer("pages", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components", "scripts")
         layer("server", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components", "scripts", "pages")
     }

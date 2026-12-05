@@ -138,6 +138,7 @@ Datastar.
 | Tag | Script | Attributes | Signals | Kotlin |
 |---|---|---|---|---|
 | `<rego-editor>` | `rego-editor.js` | `language`: `rego`, `json` or `text`. `errors`: the id of the element with the parse errors. | The `textarea` binds the signal of its field, for example `editor`. | `textEditor` |
+| `<request-failure>` | `request-failure.js` | None. The server writes the messages. | None. | `requestFailure` |
 | `<scroll-into-view>` | `scroll-into-view.js` | `page`: scroll the page, not the box around the parent. The element is hidden. | None. | `scrollIntoView`, `scrollPageIntoView` |
 | `<theme-switch>` | `theme-switch.js` | None. The host writes its buttons. | The action `@choose(choice)`, and the local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. | `Themes` |
 

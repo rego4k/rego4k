@@ -692,7 +692,7 @@ The modules are:
   - `scripts/` (user decision, 2026-12-04): the repository owns no JavaScript outside a Rocket web component (Rocket
     is the web component layer of Datastar), except `first-paint.js`, the inline script in the `head` that sets the
     theme before the first paint. `Script` lists `datastar.js` (Datastar 1.0.5 with Rocket beta.3) and the
-    components `<rego-editor>`, `<scroll-into-view>` and `<theme-switch>`. The debugger and the tree shaking page load
+    components `<rego-editor>`, `<request-failure>`, `<scroll-into-view>` and `<theme-switch>`. The debugger and the tree shaking page load
     and serve each one. The demo and the site use `<theme-switch>`. The CSP of the demo allows the inline script by its
     SHA-256 (`Themes.FIRST_PAINT_SOURCE`). In the WebKit of JavaFX, a `MutationObserver` delivers its records after the
     script of `Browser.eval`, so a test waits for the effect of a change of an attribute before it clicks.

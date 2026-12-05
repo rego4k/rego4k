@@ -122,6 +122,7 @@ component and its children with kotlinx.html. The script of the component define
 | Tag | Script | Attributes and signals | Kotlin |
 |---|---|---|---|
 | `<rego-editor>` | `rego-editor.js` | `language` (`rego`, `json` or `text`) and `errors` (the id of the element with the parse errors). The `textarea` binds the signal of its field. | `textEditor` |
+| `<request-failure>` | `request-failure.js` | None. It shows a message when the request of an action fails. | `requestFailure` |
 | `<scroll-into-view>` | `scroll-into-view.js` | None. The element is hidden, and the box around its parent scrolls to it. | `scrollIntoView` |
 | `<theme-switch>` | `theme-switch.js` | The action `@choose(choice)`, and the local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. Your page writes the buttons. | `Themes` |
 
