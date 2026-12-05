@@ -41,6 +41,20 @@ request.
 `GET /openapi.json` describes the routes that the modules add to the server. The debugger has its own description, at
 `/debugger/openapi.json`.
 
+## Unsafe builtins on the Query and Compile APIs
+
+A query on the **Query API** or the **Compile API** comes from a client, not from your bundle. So the server **refuses**
+a query that calls `http.send`, at any depth, as OPA does. Without this, any caller could make the server fetch a URL
+and read the response: a request to an internal service, a cloud metadata endpoint or another host behind your firewall
+(SSRF).
+
+If every caller is already trusted, you can turn the restriction off with `OpaApi.module(bundles,
+UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL)`, or with the flag `--dangerously-allow-unsafe-queries` of `rego4k run --server`.
+A client query can then call `http.send`. Turn it on only when you trust every caller, and pair it with a **filter** on
+the `http.send` `HttpHandler` that allows only the hosts a query may reach.
+
+`UnsafeBuiltins(names)` also lets you **restrict more builtins**, for example `net.lookup_ip_addr`.
+
 ## A module of your own
 
 You can add your own module to the list. It has a **name**, some [http4k](https://www.http4k.org) **contract routes**,

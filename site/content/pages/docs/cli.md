@@ -65,6 +65,18 @@ rego4k run --server -b bundle.tar.gz --budget-time 2s --budget-steps 100000
 An evaluation that uses more stops with the error `eval_cancel_error`, and the server gives 500. It's best to use both
 flags, because a limit on the time alone doesn't limit the memory.
 
+## Unsafe builtins on the Query and Compile APIs
+
+A client that calls the **Query API** or the **Compile API** sends its own query, not one from your bundle. So the
+server **refuses** a query that calls `http.send`, as OPA does. Without this, any caller could make the server fetch a
+URL and read the response: a request to an internal service, a cloud metadata endpoint or another host behind your
+firewall (SSRF).
+
+If every caller is already trusted, `--dangerously-allow-unsafe-queries` turns the restriction off, and a client query
+can then call `http.send`. Turn it on only when you trust every caller, and pair it with a **filter** on the
+`http.send` `HttpHandler` that allows only the hosts a query may reach. See
+[the server docs](/docs/server/#unsafe-builtins-on-the-query-and-compile-apis).
+
 ## Your own command line
 
 You can also build a command line of your own, with **your own builtins**, or with **only some of the commands**. Each

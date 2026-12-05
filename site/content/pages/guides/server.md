@@ -42,6 +42,20 @@ When a bundle changes, call `bundles.reload(name)` to read it again. Or let
 `bundles.reloadEvery(period, scheduler, failed)` read every bundle on an interval. If a bundle fails to load, the server
 keeps the policy it already has.
 
+## Unsafe builtins on the Query and Compile APIs
+
+The Query API and the Compile API take a query from the **client**, not from your bundle. By default the server
+**refuses** a query that calls `http.send`, as OPA does. Otherwise any caller could make the server fetch a URL and read
+the response: an internal service, a cloud metadata endpoint or another host behind your firewall (SSRF).
+
+If every caller is already trusted, you can let a client query call `http.send`:
+
+- In Kotlin, give `OpaApi.module(bundles, UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL)`.
+- On the command line, add the flag `--dangerously-allow-unsafe-queries`.
+
+Turn it on only when you trust every caller. And pair it with a **filter** on the `http.send` `HttpHandler` that allows
+only the hosts a query may reach, so a query can't reach the rest of your network.
+
 ## Authenticate each request
 
 The server doesn't authenticate requests itself, because your application probably has its own way to do that. You pass in
