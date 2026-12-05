@@ -15,6 +15,7 @@ import java.io.File
  * - `encodings`: Values as JSON text.
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `errors`: `RegoException`. It holds the location of the error in the source.
+ * - `sources`: the lazy documents, which get their values from a `Source`.
  * - `types`: the types of values, as OPA's type checker sees them. The type of a builtin uses them.
  * - `budgets`: `Budget` and `BudgetMeter`, the limits of an evaluation. The meter throws a `RegoException`.
  * - `builtins`: the API that a builtin uses. Its context holds the meter of the budget.
@@ -44,6 +45,7 @@ class PackageDependenciesTest {
         "parser" to arrayOf("rego4k.parser.."),
         "builtins" to arrayOf("rego4k.builtins.."),
         "budgets" to arrayOf("rego4k.budgets.."),
+        "sources" to arrayOf("rego4k.sources.."),
         "errors" to arrayOf("rego4k.errors.."),
         "types" to arrayOf("rego4k.types.."),
         "ast" to arrayOf("rego4k.ast.."),
@@ -54,7 +56,7 @@ class PackageDependenciesTest {
     )
 
     private val uses = mapOf(
-        "rego4k" to listOf("caches", "partial", "evaluator", "compiler", "parser"),
+        "rego4k" to listOf("caches", "partial", "evaluator", "compiler", "parser", "sources"),
         "partial" to listOf("evaluator", "compiler"),
         "caches" to listOf("evaluator", "parser", "compiler"),
         "evaluator" to listOf("compiled", "builtins"),
@@ -64,6 +66,7 @@ class PackageDependenciesTest {
         "builtins" to listOf("budgets", "types"),
         "budgets" to listOf("errors"),
         "types" to listOf("values"),
+        "sources" to listOf("errors"),
         "errors" to listOf("ast"),
         "ast" to listOf("values", "trampolines"),
         "encodings" to listOf("values"),

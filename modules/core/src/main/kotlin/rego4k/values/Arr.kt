@@ -1,5 +1,7 @@
 package rego4k.values
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A Rego array.
  *
@@ -21,5 +23,8 @@ class Arr private constructor(val items: List<Value>, private val hash: Collecti
 
     companion object {
         val EMPTY = Arr(emptyList())
+
+        /** A lazy array (see [Value.deferred]). The list [items] gives its size and each item when a caller asks for them. */
+        @Rego4kVolatile fun deferred(items: List<Value>) = Arr(items, CollectionHash.DEFERRED)
     }
 }

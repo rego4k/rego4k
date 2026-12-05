@@ -28,6 +28,8 @@
   `debug`, as `opa eval --explain`), in OPA's text with the location of each event.
 - `partial/`: `Policy.partial` and `PartialResult`: OPA's partial evaluation, with the residual queries and the support
   modules as OPA's AST JSON. See "Partial evaluation (design)" in `HANDOFF.md`.
+- `sources/`: a `Source` gives a document one node at a time, so that a policy reads only the parts that it needs.
+  `LazyDocument` makes the lazy value of a source, and records each read.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
 - `caches/`: `RegoCache`, a cache of compiled policies by a hash of their inputs. See
   [The cache of compiled policies](#the-cache-of-compiled-policies).
@@ -177,6 +179,7 @@ graph TD
     rego4k --> evaluator
     rego4k --> compiler
     rego4k --> parser
+    rego4k --> sources
     partial --> evaluator
     partial --> compiler
     caches --> evaluator
@@ -195,6 +198,7 @@ graph TD
     builtins --> types
     budgets --> errors
     types --> values
+    sources --> errors
     errors --> ast
     ast --> values
     ast --> trampolines

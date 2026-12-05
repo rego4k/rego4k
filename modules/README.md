@@ -65,6 +65,9 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 ├── builtins                `Builtin` and `Builtins`: the API of builtins, with their errors
 │   └── contexts            The context of each kind of builtin, the provided values and their record, and `ZoneData`
 ├── budgets                 `Budget` and `BudgetMeter`: the limits of the time and the steps of one evaluation
+├── sources                 `Source`: gives a document one node at a time, when the policy reads it
+│   ├── lazies              `LazyDocument`, and the lazy objects and arrays of a source
+│   └── reads               `Read`, `ReadRecorder` and `ReadRecord`: the parts of a document that an evaluation read
 ├── errors                  `RegoException`: an error with an OPA error code
 ├── types                   The types of values, as OPA's type checker sees them
 ├── ast                     The nodes of a parsed module: `Module`, `Import`, `Rule`, `Head`, `Expr` and `With`

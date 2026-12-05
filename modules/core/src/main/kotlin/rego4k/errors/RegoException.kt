@@ -42,6 +42,9 @@ open class RegoException(
         const val BUILTIN = "eval_builtin_error"
         const val INTERNAL = "eval_internal_error"
 
+        /** The source of a lazy document failed. OPA has no such error. */
+        const val SOURCE = "source_error"
+
         /**
          * The text of an error, as OPA writes it. A parse error and a compile error (code `rego_...`) give the [Location.position]
          * of the error. An error of an evaluation gives the string form of the location: in a query, the text of the term.

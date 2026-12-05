@@ -15,7 +15,7 @@ import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
 import rego4k.evaluator.rules.candidates
 import rego4k.evaluator.rules.conflicts.Conflicts
-import rego4k.evaluator.contexts.RuleEvaluation
+import rego4k.evaluator.contexts.functionCall
 import rego4k.ast.sources.Location
 import rego4k.parser.body
 import rego4k.optins.Rego4kVolatile
@@ -229,7 +229,7 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
  * ```
  */
 @Rego4kVolatile suspend fun Evaluation.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
-    val evaluation: RuleEvaluation = node to args
+    val evaluation = functionCall(node, args)
     functionCalled(node, path, args, ctx)
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
