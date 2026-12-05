@@ -13,6 +13,7 @@ import rego4k.fuzz.generation.indexes.IndexGenerator
 import rego4k.fuzz.generation.changes.transformations
 import rego4k.fuzz.partial.Soundness
 import rego4k.fuzz.partial.partial
+import rego4k.fuzz.rest.RestApi
 import rego4k.fuzz.shaking.ManyEntrypoints
 import rego4k.fuzz.shaking.ShakenResults
 import rego4k.fuzz.shaking.ShakenResultsInOpa
@@ -46,6 +47,7 @@ fun targets(tools: Tools): List<Target<*>> = with(tools) {
         BundleArchives(opa),
         EvaluationBudget(),
         ConcurrentResults(programs),
+        RestApi(opa),
     )
 }
 

@@ -1926,6 +1926,11 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
        small policies that share a small `RegoCache`, so the cache evicts and recompiles them under contention, and each
        thread checks that a cached policy gives the value of its own key. The property breaks if a thread gets a
        different outcome, if the cache returns the policy of another key, or if a thread throws.
-    5. The REST API: random and broken requests to rego4k and to `opa run --server`.
+    5. Done (`rest/opa`): the target sends a random or broken request to rego4k (in the process) and to
+       `opa run --server -b default`, both with the same bundle. The request has a shape of OPA's REST API (the Data,
+       Query, Compile or Policy API, a bundle, the health check) or a wrong method, an odd path, or random parts, with a
+       valid or a broken input, query or body. The property: rego4k must never give a server error (status 500 or an
+       exception) for a request that OPA answers below 500, and must copy OPA's error body shape (a `code`) on a 400.
+       A request that OPA answers with a server error is not comparable.
     6. The formatter compared with `opa fmt` on generated programs. The formatted text must also parse to the same AST.
     7. The port of Go's X.509 parser, on damaged certificates.

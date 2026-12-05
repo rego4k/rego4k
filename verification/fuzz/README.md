@@ -52,6 +52,7 @@ some properties need no oracle at all. Thus the fuzzer makes random combinations
 | `bundles/reading` | `BundleArchive.read` and `Bundle.read` read a hostile `.tar.gz` without a crash and with bounded memory, and a clean bundle has the same acceptance as `opa build`. | 150 archives |
 | `budget/limits` | a pathological query (a square iteration over the input, or a builtin that makes a large value from small arguments) stops with `eval_cancel_error` within the steps of the budget. | 120 queries |
 | `threads/results` | one prepared query gives the same result on many threads as on one thread, and the shared cache never returns the policy of another key. | 60 programs |
+| `rest/opa` | rego4k's REST API never gives a server error for a request that OPA answers with a client error, and copies OPA's error body shape. | 100 requests |
 
 ### Tree shaking
 
