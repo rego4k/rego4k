@@ -112,6 +112,26 @@ class BrowserTest {
         assertEquals(emptyList<String>(), console(browser))
     }
 
+    /** The screenshot of the debugger is below the title of its band, and a click enlarges it over the page. */
+    @Test
+    fun `a click on the screenshot of the debugger enlarges it, and a second click closes it`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        for (width in listOf(1440, 390)) {
+            browser.resize(width, HEIGHT)
+            browser.open("http://localhost:${server.address.port}/")
+            assertEquals("H3,FIGURE,DIV", browser.text("Array.from(document.getElementById('debugger').children).map(e => e.tagName).join()"))
+            fun shown() = browser.text("Array.from(document.querySelectorAll('.zoom img')).filter(e => e.offsetWidth >= 1400).length")
+            assertEquals("0", shown())
+            browser.eval("document.querySelector('.zoom-in').click()")
+            browser.waitUntil("document.getElementById('debugger-zoom').open")
+            assertEquals("1", shown())
+            browser.eval("document.querySelector('.zoom img').click()")
+            browser.waitUntil("!document.getElementById('debugger-zoom').open")
+            assertEquals("0", shown())
+        }
+        assertEquals(emptyList<String>(), console(browser))
+    }
+
     /** The reader of the home page sees each line of code on a laptop: no block of code has a scrollbar. */
     @Test
     fun `no code of the home page scrolls at 1280 px`(@TempDir storage: File) {

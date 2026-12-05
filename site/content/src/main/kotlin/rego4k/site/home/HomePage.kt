@@ -11,6 +11,7 @@ import kotlinx.html.article
 import kotlinx.html.button
 import kotlinx.html.code
 import kotlinx.html.dd
+import kotlinx.html.dialog
 import kotlinx.html.div
 import kotlinx.html.dl
 import kotlinx.html.dt
@@ -238,13 +239,19 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             wide = true
         ) {
             figure("screenshot band-example") {
-                for (scheme in listOf("light", "dark")) img(
-                    src = "/images/debugger-$scheme.png",
-                    alt = DEBUGGER_ALT,
-                    classes = scheme
-                ) {
-                    width = "1400"
-                    height = "900"
+                button(classes = "zoom-in") {
+                    attributes["type"] = "button"
+                    attributes["aria-label"] = "Enlarge the screenshot"
+                    attributes["data-on:click"] = "document.getElementById('debugger-zoom').showModal()"
+                    debuggerImages()
+                }
+                // A click closes it, and so does Escape, as in each modal dialog.
+                dialog("zoom") {
+                    id = "debugger-zoom"
+                    attributes["aria-label"] = "The screenshot of the debugger"
+                    attributes["data-on:click"] = "el.close()"
+                    button(classes = "btn btn-secondary") { attributes["type"] = "button"; +"Close" }
+                    debuggerImages()
                 }
             }
         }
@@ -263,8 +270,8 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
     }
 
     /**
-     * One band of the tour: the [title] and the prose of `<id>.md`, then the [example]. A [wide] band puts the title
-     * beside the prose, and the example below both.
+     * One band of the tour: the [title] and the prose of `<id>.md`, then the [example]. A [wide] band has the example
+     * below the title, at the full width, and then the prose.
      */
     private fun FlowContent.band(
         id: String,
@@ -275,12 +282,26 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
     ) = article(classes) {
         this.id = id
         attributes["aria-labelledby"] = "$id-title"
-        div("band-text") {
+        val text = markdown.html(prose.resolve("$id.md").readText())
+        if (wide) {
             h3 { this.id = "$id-title"; title() }
-            val text = markdown.html(prose.resolve("$id.md").readText())
-            if (wide) div { unsafe { +text } } else unsafe { +text }
+            example()
+            div("band-text") { unsafe { +text } }
+        } else {
+            div("band-text") {
+                h3 { this.id = "$id-title"; title() }
+                unsafe { +text }
+            }
+            example()
         }
-        example()
+    }
+
+    /** The screenshot of the debugger: an image for each theme. The page shows the image of its theme. */
+    private fun FlowOrInteractiveOrPhrasingContent.debuggerImages() {
+        for (scheme in listOf("light", "dark")) img(src = "/images/debugger-$scheme.png", alt = DEBUGGER_ALT, classes = scheme) {
+            width = "1400"
+            height = "900"
+        }
     }
 
     private fun HtmlBlockTag.kindsTable() = table {

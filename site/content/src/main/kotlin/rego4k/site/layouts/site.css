@@ -78,8 +78,9 @@ mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, 
 .band { display: grid; gap: var(--space-8); align-items: start; padding-block: var(--space-16); border-bottom: var(--line) solid var(--color-border); }
 .band > * { min-width: 0; }
 .band-text p:last-child { margin-bottom: 0; }
-.band-wide .band-text { display: grid; gap: var(--space-4) var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: start; }
-.band-wide .band-text h3 { font-size: var(--text-2xl); margin: 0; }
+.band-wide .band-text { columns: var(--column-min) 2; column-gap: var(--space-12); }
+.band-wide .band-text p { break-inside: avoid; }
+.band-wide > h3 { font-size: var(--text-2xl); margin: 0; }
 .band-surface { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding-inline: var(--space-8); margin-block: var(--space-16); }
 
 /* 60rem: the width at which a band puts its text and its example side by side. A raw value is allowed for a breakpoint. */
@@ -107,6 +108,12 @@ mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, 
    `light` and `dark`), and the page shows the one of its theme: the choice of the theme switch, or else the system. */
 .screenshot { margin: 0; }
 .screenshot img { display: block; width: 100%; height: auto; border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+/* A click on the screenshot opens it in a dialog over the page. The image is larger than the window, so that the reader can
+   read the code, and the dialog scrolls. */
+.zoom-in { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.zoom { max-width: none; max-height: none; width: 100vw; height: 100vh; height: 100dvh; box-sizing: border-box; margin: 0; padding: var(--space-4); border: 0; overflow: auto; background: var(--color-bg); cursor: zoom-out; }
+.zoom img { width: max(140%, 1400px); }
+.zoom .btn { position: sticky; top: 0; left: 0; margin-bottom: var(--space-4); background: var(--color-bg); }
 .screenshot img.dark, :root[data-theme="dark"] .screenshot img.light { display: none; }
 :root[data-theme="dark"] .screenshot img.dark { display: block; }
 @media (prefers-color-scheme: dark) {

@@ -78,7 +78,7 @@ private class DemoServer : AutoCloseable {
  */
 private fun debuggerAtBreakpoint(browser: Browser, demo: String, scheme: ColorScheme, file: File) {
     val input = DemoFiles.file("bundles/orders/examples/over-the-limit.json").readText()
-    val page = browser.newPage(Browser.NewPageOptions().setViewportSize(1400, 900).setColorScheme(scheme))
+    val page = browser.newPage(Browser.NewPageOptions().setViewportSize(1400, 900).setDeviceScaleFactor(2.0).setColorScheme(scheme))
     page.navigate("$demo/debugger/?bundle=orders&query=${encode("data.orders.approval.decision")}&input=${encode(input)}")
     page.waitForFunction("() => document.getElementById('status') !== null")
     page.keyboard().press("Control+Enter")
