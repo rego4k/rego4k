@@ -1,6 +1,8 @@
 # The command lines that ComparisonWithOpaTest runs with opa and with rego4k, in a copy of the directory files/.
 # A word with spaces is in single quotes. `< file` at the end gives the file to the input stream of the command.
-# A line that starts with ! is a known difference. The comment above it tells why.
+# A line that starts with ! is a known difference. The comment above it says why.
+# If you add or remove a line, change the numbers on the home page of the site, in site/content/pages/docs/cli.md and in the
+# README of this module.
 
 # eval: the formats
 eval data.authz.allow

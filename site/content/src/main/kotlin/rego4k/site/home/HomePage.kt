@@ -322,6 +322,8 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         h2 { id = "proof-title"; +"Correctness: measured against OPA 1.23.0" }
         ul("facts") {
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
+            // `OpaBuiltinsTest` checks this number.
+            li { strong { +"196 of 196" }; p { +"builtins of OPA work in rego4k. This leaves out the 11 deprecated ones, which Rego v1 rejects." } }
             li {
                 strong { +"2045 of 2193" }; p {
                 +"explanations match "; code { +"opa eval --explain full" }; +" exactly. "; a(
@@ -341,7 +343,19 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                     +"."
                 }
             }
-            li { strong { +"210 of 216" }; p { +"commands give the same output and exit code with "; code { +"rego4k" }; +" as with "; code { +"opa" }; +": "; code { +"eval" }; +", "; code { +"check" }; +", "; code { +"fmt" }; +", "; code { +"parse" }; +", "; code { +"test" }; +" and "; code { +"build" }; +". The other 6 use flags that rego4k does not support yet." } }
+            // The lines of `commands.txt` of `modules/cli/opa`. The docs list the lines that differ.
+            li {
+                strong { +"234 of 244" }
+                p {
+                    +"command lines give the same output and exit code with "
+                    code { +"rego4k" }
+                    +" as with "
+                    code { +"opa" }
+                    +". "
+                    a("/docs/cli/#the-command-lines-that-differ") { +"See the other 10" }
+                    +"."
+                }
+            }
         }
     }
 

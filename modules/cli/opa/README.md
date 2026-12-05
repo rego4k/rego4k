@@ -72,17 +72,20 @@ are unknown commands, with the exit code 1.
 
 `ComparisonWithOpaTest` runs each line of `commands.txt` with `opa` and with the commands in a new JVM (`OpaCli.kt`),
 each in its own copy of `files/`, and compares the exit codes, the output, the errors and the files that the command wrote. It reads a bundle
-that `build` wrote as its files. It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`. The 216 lines run in
+that `build` wrote as its files. It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`. The 244 lines run in
 about 15 s, with 4 commands at a time.
 
 The lines cover each command with its main flags, each output format of `eval`, the exit codes, the errors of a parse,
 a compile, a type check, a builtin, a conflict and a missing file, the errors of the command line, and the locations
-and the comments of `parse --json-include`. 210 lines give the same output. The other 6 lines are known differences.
+and the comments of `parse --json-include`. 234 lines give the same output. The other 10 lines are known differences.
 The test checks that they still differ:
 - `eval --explain debug`: rego4k's trace has no event for a unification of two scalars, for example
   `Unify "alice" = "alice"`.
-- `version`, `eval --partial`, `check --strict`, `build -O 1` and `test --format=json`: rego4k does not have these
-  capabilities, and gives an error with the exit code 1.
+- `eval --partial` (2 lines): the evaluators number the vars that they make in other ways.
+- `eval --partial` with `-f pretty`, `-f source` or `--explain full`: rego4k writes the residual queries only as JSON, and
+  its partial evaluator has no trace.
+- `version`, `check --strict`, `build -O 1` and `test --format=json`: rego4k does not have these capabilities, and gives
+  an error with the exit code 1.
 
 The comparison changes some parts of OPA's text that rego4k does not give. Its KDoc tells why:
 - After an error of the command line, OPA prints its whole help. rego4k prints a short usage. The comparison keeps only

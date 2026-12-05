@@ -5,7 +5,7 @@
 - The **commands of `opa`** have OPA's flags, output and exit codes.
 - The **commands of rego4k** are signed decisions, tree shaking and the decision server.
 
-A **test** of [`rego4k-cli-opa`](/docs/modules/#rego4k-cli-opa) runs 216 command lines through `opa` and `rego4k`, and compares them.
+A **test** of [`rego4k-cli-opa`](/docs/modules/#rego4k-cli-opa) runs 244 command lines through `opa` and `rego4k`, and compares them. **234** give the same output and the same exit code. See [the command lines that differ](#the-command-lines-that-differ).
 
 ## Run it
 
@@ -31,6 +31,21 @@ rego4k sign-decision authz/allow -b bundle.tar.gz -i input.json --signing-key le
 
 The README of each module lists its **flags**. [Divergences from OPA](/divergences/) lists the **differences of the
 output**.
+
+## The command lines that differ
+
+10 of the 244 command lines of the test give another result than `opa`:
+
+| Command line | What rego4k does |
+|---|---|
+| `version` | It is an unknown command. |
+| `check --strict` | The flag is an error. |
+| `build -O 1` | The flag is an error. To make a bundle smaller, use [tree shaking](/docs/bundles/#tree-shaking). |
+| `test --format=json` | The flag is an error. |
+| `eval --partial` with `-f pretty` or `-f source` (2 lines) | The format is an error. rego4k writes the result of a partial evaluation only as JSON. |
+| `eval --partial --explain full` | The flag is an error. A partial evaluation has no trace. |
+| `eval --partial` (2 lines) | The result means the same, but the vars that the evaluator makes have other names. |
+| `eval --explain debug` | The trace leaves out the unification of two plain values, for example `Unify "alice" = "alice"`. |
 
 ## Limit each evaluation of the server
 
