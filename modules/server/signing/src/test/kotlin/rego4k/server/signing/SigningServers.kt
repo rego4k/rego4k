@@ -72,12 +72,13 @@ object SigningServers {
         others,
     )
 
-    /** A server with OPA's REST API and the signed decisions of the [bundles]. */
+    /** A server with OPA's REST API and the signed decisions of the [bundles], with the values that the [inclusions] allow. */
     fun server(
         bundles: HostedBundles = bundles(),
         signingKey: SigningKey = signingKey(),
         authentication: Filter = this.authentication,
-        signImpure: Boolean = false,
+        dangerouslySignImpureDecisions: Boolean = false,
         signedInputs: SignedInputs? = null,
-    ) = DecisionServer(authentication, listOf(OpaApi.module(bundles), SignedDecisions.module(bundles, signingKey, signImpure, signedInputs)))
+        inclusions: Inclusions = Inclusions(),
+    ) = DecisionServer(authentication, listOf(OpaApi.module(bundles), SignedDecisions.module(bundles, signingKey, dangerouslySignImpureDecisions, signedInputs, inclusions)))
 }

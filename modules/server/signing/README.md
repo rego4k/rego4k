@@ -6,8 +6,10 @@ the server. The signed decision names the security principal of the caller.
 
 ## Contents
 
-- `SignedDecisions.module(catalog, signingKey, signImpure)` is the module `signing`. It signs the decisions of the
-  bundles of a `HostedBundles` of [`rego4k-server-policies`](../policies/README.md).
+- `SignedDecisions.module(catalog, signingKey, dangerouslySignImpureDecisions, signedInputs, inclusions)` is the module `signing`. It signs
+  the decisions of the bundles of a `HostedBundles` of [`rego4k-server-policies`](../policies/README.md).
+- `Inclusions` says which values a signed decision can include, and which values it includes by default. `include` is
+  the lens of the query parameter `include`. See [The values of a signed decision](#the-values-of-a-signed-decision).
 - `SignedDecisions.principal` is the `RequestKey` of the principal of a request. The authentication filter of the
   application sets it.
 - `Signers` keeps a `DecisionSigner` for the policy that the catalog gives now. After a reload, the next decision
@@ -46,7 +48,9 @@ of a DSSE envelope with an in-toto Statement, as `rego4k-signing-signer` makes i
 - the entrypoint (the path), the output, and the timestamp of the query;
 - the provided values that the query read, for example the version of the time zone data (see
   [The provided values of a decision](#the-provided-values-of-a-decision));
-- the hash of the bundle and its name, and the SHA-256 of the input and of the data;
+- the hash of the bundle and its name, the SHA-256 of the policy source, and the SHA-256 of the input and of the data;
+- the values of the input, the data and the policy source, if the server allows them and the request asks for them
+  (see [The values of a signed decision](#the-values-of-a-signed-decision));
 - the principal of the caller, from the authentication filter: `{"issuer": ..., "subject": ...}`;
 - whether the query called an impure builtin;
 - the signed input of an upstream, if the request had one (see
@@ -62,12 +66,61 @@ If the authentication filter gives a request no principal, the server gives 500.
 
 - **The server does not sign an impure decision.** If the query calls an impure builtin, for example `http.send` or
   `rand.intn`, nobody can reproduce the output. Thus the server gives 500 with the code `internal_error`. To sign such
-  decisions, give `signImpure = true`. The decision then has `calledImpureBuiltin: true`. A query that calls only pure
-  and provided builtins, for example `time.now_ns`, gets a signature: its decision records the provided values. The unsigned Data API
+  decisions, give `dangerouslySignImpureDecisions = true`. The decision then has `calledImpureBuiltin: true`. **The danger:**
+  an auditor cannot find a wrong output, for example after another service gave a false response to `http.send`. Turn it
+  on only if the readers of the decisions trust the server and those services, and do not need to reproduce the output.
+  A query that calls only pure and provided builtins, for example `time.now_ns`, gets a signature: its decision records the provided values. The unsigned Data API
   evaluates each query, as OPA does.
 - **The server trusts the filter.** It does not examine a token or a certificate. The filter is the only place that
   decides who the caller is.
 - **Each request goes through the filter**, also `/health`. The filter can let a health check through.
+
+## The values of a signed decision
+
+By default, a signed decision holds only the SHA-256 of the input, of the data and of the policy. The server can also
+include their values, so that a reader has the facts of the decision without a call to the server. `Inclusions` is the
+configuration:
+
+```kotlin
+val inclusions = Inclusions(allowInputInAttestations = true, default = setOf(Inclusion.INPUT))
+SignedDecisions.module(catalog, signingKey, inclusions = inclusions)
+```
+
+`Inclusions` has these options. Each is false by default:
+- `allowInputInAttestations`: a request can ask for the input. The caller sent the input, so it learns nothing new.
+  Turn it on if each reader of the decisions may see the input.
+- `dangerouslyAllowPolicyInAttestations`: a request can ask for the source of the policy, the `.rego` files and the
+  `.manifest` of the bundle. **The danger:** each caller of the route, and each system that later reads a decision,
+  sees the whole policy. This includes its rules, its exceptions, and each name, limit or address in the Rego. Some
+  teams keep their Rego confidential. Turn it on only if the policy has nothing confidential, for example an
+  open-source policy or a demo.
+- `dangerouslyAllowDataInAttestations`: a request can ask for the data that the query got, the whole data document.
+  **The danger:** each caller of the route, and each system that later reads a decision, sees all of the data. For
+  example, it sees the lists of users, the limits, and the keys or tokens in the data files. A caller can ask for a
+  decision only to read the data. Turn it on only if each caller may see all of the data, or if the data holds nothing
+  secret.
+- `default`: the values of a decision for a request with no parameter `include`. The server must allow each of them.
+  If it does not, the constructor throws an `IllegalArgumentException`.
+
+A request selects the values with the query parameter `include`, a list of `input`, `data` and `policy` with a comma
+between them. An empty value asks for no values. Without the parameter, the decision has the `default` values:
+
+```sh
+curl -X POST 'localhost:8181/v1/signed/data/authz/allow?include=input,policy' -d '{"input": {"user": "alice"}}'
+```
+
+A request for an item that the server does not allow, or for an unknown item, gets 400 with the code
+`invalid_parameter`. The server never includes more than its options allow, whatever a request asks:
+
+| Request | The message |
+|---|---|
+| `?include=data` on a server without `dangerouslyAllowDataInAttestations` | `include: the server does not include data in a signed decision. It allows only input and policy` |
+| `?include=input` on a server that allows no values | `include: the server does not include input in a signed decision. It includes no values` |
+| `?include=secrets` | `include: 'secrets' is not an item of a decision. The items are input, data, policy` |
+
+A verifier checks each value against its SHA-256 (see
+[Values in a signed decision](../../signing/verifier/README.md#values-in-a-signed-decision)). A decision with the
+input, the data and the policy source reproduces itself with no other file.
 
 ## Signed input from an upstream
 
@@ -213,6 +266,8 @@ core: `result(input, data, timestamp = time, localZone = localZone, runtime = ru
   refuses a missing signed input, a replay, another input, another path, a wrong key, a changed envelope and a time
   outside the window. A server with an optional signed input, and a server that ignores it, also sign.
 - `SeenIdsTest` examines the ids in memory: a replay, an id that expired, and a full store.
+- `IncludedValuesTest` asks for values within the options of the server, and for values that the server does not
+  allow. A decision with all its values reproduces itself.
 - `SignedBundlesTest` signs the decisions of two bundles, and a decision after a reload. It compares the provided values
   of a signed decision with `provided=true` of the Data API, and examines the OpenAPI description.
 

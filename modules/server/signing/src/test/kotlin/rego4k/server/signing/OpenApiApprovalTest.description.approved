@@ -210,9 +210,18 @@
     "/bundles/{name}/v1/signed/data": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it. The query parameter include asks for the values of the input, the data or the policy source in the decision, next to their SHA-256. The server includes only the values that its configuration allows, and refuses a request for another value (400).",
         "operationId": "postBundles_name_V1SignedData",
         "parameters": [
+          {
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "The name of a bundle, for example billing",
             "in": "path",
@@ -334,9 +343,18 @@
     "/bundles/{name}/v1/signed/data/{path}": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it. The query parameter include asks for the values of the input, the data or the policy source in the decision, next to their SHA-256. The server includes only the values that its configuration allows, and refuses a request for another value (400).",
         "operationId": "postBundles_name_V1SignedData_path",
         "parameters": [
+          {
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "The name of a bundle, for example billing",
             "in": "path",
@@ -467,9 +485,19 @@
     "/v1/signed/data": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it. The query parameter include asks for the values of the input, the data or the policy source in the decision, next to their SHA-256. The server includes only the values that its configuration allows, and refuses a request for another value (400).",
         "operationId": "postV1SignedData",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -581,9 +609,18 @@
     "/v1/signed/data/{path}": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it. The query parameter include asks for the values of the input, the data or the policy source in the decision, next to their SHA-256. The server includes only the values that its configuration allows, and refuses a request for another value (400).",
         "operationId": "postV1SignedData_path",
         "parameters": [
+          {
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "The path of the document in data, with / between its parts, for example authz/allow",
             "in": "path",

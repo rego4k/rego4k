@@ -88,7 +88,7 @@ class SignedDecisionTest {
             "the query called an impure builtin, and a pure signer does not sign its decision",
             ((JsonReader.parse(refused.bodyString()) as Obj)["message"] as Str).value,
         )
-        val impure = SigningServers.server(signImpure = true)(signed("bob", "authz/loopback"))
+        val impure = SigningServers.server(dangerouslySignImpureDecisions = true)(signed("bob", "authz/loopback"))
         assertEquals(true, verifier.verify(impure.bodyString()).calledImpureBuiltin)
     }
 

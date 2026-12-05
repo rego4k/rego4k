@@ -22,7 +22,10 @@ import rego4k.values.*
         "https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server " +
         "refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses " +
         "a signed input outside the window of time, or with an id that it accepted before (400). The server can require a " +
-        "signed input, or ignore it."
+        "signed input, or ignore it. The query parameter include asks for the values of the input, the data or the policy " +
+        "source in the decision, next to their SHA-256. The server includes only the values that its configuration allows, " +
+        "and refuses a request for another value (400)."
+    queries += include
     receiving(signedDataRequest to EXAMPLE_REQUEST)
     returning(OK, envelope to EXAMPLE_ENVELOPE)
     describeErrors()

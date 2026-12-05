@@ -31,7 +31,8 @@ import java.time.InstantSource
  * `POST /v1/signed/data/{path}` (and `POST /v1/signed/data`) takes the body of the Data API, and gives a signed
  * decision: a DSSE envelope with an in-toto Statement (see `Decision`). The decision names the [principal] of the
  * request and the bundle. `/bundles/{name}/v1/signed/data/{path}` is the same route for the bundle with the name.
- * The body can also hold `signedInput`, the input as an upstream signed it (see [SignedInputs]).
+ * The body can also hold `signedInput`, the input as an upstream signed it (see [SignedInputs]). The query parameter
+ * `include` asks for the values of the input, the data or the policy source in the decision (see [Inclusions]).
  */
 object SignedDecisions {
     /**
@@ -43,19 +44,31 @@ object SignedDecisions {
     val principal = RequestKey.optional<Principal>("rego4k.principal")
 
     /**
-     * The module that signs the decisions of the [bundles] with the [signingKey]. If [signImpure] is
-     * false, it does not sign a decision whose query called an impure builtin, because nobody can reproduce it.
+     * The module that signs the decisions of the [bundles] with the [signingKey].
+     *
+     * If [dangerouslySignImpureDecisions] is true, the module also signs a decision whose query called an impure builtin,
+     * for example `http.send`. Nobody can evaluate such a query again and get the same facts. Thus an auditor cannot
+     * find a wrong output, for example after another service gave a false response. Turn it on only if the readers of
+     * the decisions trust the server and those services, and do not need to reproduce the output.
+     *
      * If [signedInputs] is not null, the module verifies the signed input of a request, and the decision holds it. If
-     * it is null, the module ignores a signed input.
+     * it is null, the module ignores a signed input. The [inclusions] say which values a decision can include. By
+     * default, a decision includes no values.
      */
-    fun module(bundles: HostedBundles, signingKey: SigningKey, signImpure: Boolean = false, signedInputs: SignedInputs? = null): ServerModule =
+    fun module(
+        bundles: HostedBundles,
+        signingKey: SigningKey,
+        dangerouslySignImpureDecisions: Boolean = false,
+        signedInputs: SignedInputs? = null,
+        inclusions: Inclusions = Inclusions(),
+    ): ServerModule =
         ServerModule(
             "signing",
-            Routes(Signers(bundles, signingKey, pure = !signImpure), signedInputs, bundles.rego.clock).routes,
+            Routes(Signers(bundles, signingKey, pure = !dangerouslySignImpureDecisions), signedInputs, inclusions, bundles.rego.clock).routes,
             DocumentPaths.joined("/v1/signed/data"),
         )
 
-    private class Routes(private val signers: Signers, private val signedInputs: SignedInputs?, private val clock: InstantSource) {
+    private class Routes(private val signers: Signers, private val signedInputs: SignedInputs?, private val inclusions: Inclusions, private val clock: InstantSource) {
         val routes = listOf(
             "/v1/signed/data" meta { describeSigned() } bindContract POST to { request: Request -> signed(HostedBundles.DEFAULT, request, "") },
             "/v1/signed/data" / documentPath meta { describeSigned() } bindContract POST to { path -> { request -> signed(HostedBundles.DEFAULT, request, path) } },
@@ -68,6 +81,7 @@ object SignedDecisions {
 
         private fun signed(name: BundleName, request: Request, path: String): Response {
             val body = signedDataRequest(request)
+            val included = inclusions.of(include(request))
             val input = body.input
                 ?: throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "the request has no input, and a signed decision needs one")
             val principal = principal(request)
@@ -75,7 +89,7 @@ object SignedDecisions {
             val entrypoint = Query.Entrypoint(path)
             val signedInput = signedInputs?.verify(body.signedInput, input, entrypoint, clock.instant())
             val signed = try {
-                signers.sign(name, entrypoint, input, principal, signedInput)
+                signers.sign(name, entrypoint, input, principal, signedInput, included)
             } catch (e: DecisionException) {
                 throw ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, e.message)
             }

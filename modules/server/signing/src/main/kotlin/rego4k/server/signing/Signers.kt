@@ -4,6 +4,7 @@ import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.verifier.inputs.SignedInput
+import rego4k.signing.verifier.inclusions.Inclusion
 import rego4k.signing.signer.DecisionSigner
 import rego4k.signing.signer.SignedDecision
 import rego4k.signing.signer.SigningKey
@@ -26,12 +27,15 @@ import rego4k.optins.Rego4kVolatile
 
     private val signers = ConcurrentHashMap<BundleName, Signer>()
 
-    /** The signed decision of [query] with [input] for [principal], with the bundle with the [name]. It holds the [signedInput], if it is not null. */
-    fun sign(name: BundleName, query: Query, input: Value, principal: Principal, signedInput: SignedInput?): SignedDecision {
+    /**
+     * The signed decision of [query] with [input] for [principal], with the bundle with the [name]. It holds the
+     * [signedInput], if it is not null, and the values of the items of [include].
+     */
+    fun sign(name: BundleName, query: Query, input: Value, principal: Principal, signedInput: SignedInput?, include: Set<Inclusion>): SignedDecision {
         val policy = bundles.policy(name) ?: throw ApiError.noBundle(name)
         val signer = signers.compute(name) { _, signer ->
             if (signer?.policy === policy) signer else Signer(policy, DecisionSigner(policy.bundle, bundles.rego, signingKey, pure, name))
         }!!
-        return signer.signer.sign(query, input, policy.data, principal, signedInput)
+        return signer.signer.sign(query, input, policy.data, principal, signedInput, include)
     }
 }
