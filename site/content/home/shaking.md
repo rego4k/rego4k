@@ -2,7 +2,7 @@ It's common for teams to have a library of Rego files containing shared utility 
 
 Often all the rules are added to every bundle. But sometimes we want to use the bundle in a context that will only ever
 care about one or two entrypoints. That leaves a lot of extra code in the bundle that users don't care about but have
-to read around to understand the rules they care about.
+to read around to understand the rules they depend on.
 
 There are also some situations where publishing a new version of a Rego bundle triggers downstream re-computations of 
 decisions based on the old version. If the bundle has only changed version as a result of code that could never have 
