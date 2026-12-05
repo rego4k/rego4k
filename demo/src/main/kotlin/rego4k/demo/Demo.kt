@@ -26,6 +26,7 @@ import rego4k.demo.pages.DEMO_TOKENS
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.TOKENS_PATH
 import rego4k.demo.pages.DOCS_FRAME
+import rego4k.demo.pages.DEMO_INCLUSIONS
 import rego4k.demo.pages.PolicyPages
 import rego4k.demo.verifications.DemoKeys
 import rego4k.server.DecisionServer
@@ -61,6 +62,8 @@ import rego4k.signing.verifier.Principal
  * If there are [signedInputs], the signed decisions accept the signed input of an upstream, and the page of the
  * decisions has a field for it. Without them, the signed decisions ignore a signed input.
  *
+ * A signed decision can include the input and the policy source, and never the data (see [DEMO_INCLUSIONS]).
+ *
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier` (see [DemoKeys]): it is not a secret.
  */
@@ -80,7 +83,7 @@ class Demo(
         listOf(
             ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME, tokens = DEMO_TOKENS),
             OpaApi.module(bundles),
-            SignedDecisions.module(bundles, DemoKeys.signingKey, signedInputs = signedInputs),
+            SignedDecisions.module(bundles, DemoKeys.signingKey, signedInputs = signedInputs, inclusions = DEMO_INCLUSIONS),
             // The debugger can save only to a writable directory. With the built-in bundles, it changes the files only on
             // the page, and it has no Save and no note.
             DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR, tokens = DEMO_TOKENS),

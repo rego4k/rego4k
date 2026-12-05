@@ -22,6 +22,7 @@ import rego4k.debugger.models.EditorText
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.optins.Rego4kVolatile
+import rego4k.server.signing.Inclusions
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -35,14 +36,15 @@ import java.util.Base64
 internal class Decisions(private val server: HttpHandler) {
     /**
      * The calls of the decision of the [policy] with the JSON text [input] as the input. An empty text is no input. The
-     * call of the signed decision also sends the JSON text [signedInput] as `signedInput`, unless it is empty.
+     * call of the signed decision also sends the JSON text [signedInput] as `signedInput`, unless it is empty. It asks for
+     * the values of the items in [include], for example `input,policy`, unless it is empty.
      */
-    fun of(policy: DemoPolicy, input: String, signedInput: String): List<Call> {
+    fun of(policy: DemoPolicy, input: String, signedInput: String, include: String): List<Call> {
         val members = listOfNotNull(input.takeIf { it.isNotBlank() }?.let { """"input": $it""" })
         val signedMembers = members + listOfNotNull(signedInput.takeIf { it.isNotBlank() }?.let { """"signedInput": $it""" })
         return listOf(
             call("result", "The decision", policy.dataPath, members.joinToString(", ", "{", "}")),
-            call(SIGNED, "The signed decision", policy.signedPath, signedMembers.joinToString(", ", "{", "}")),
+            call(SIGNED, "The signed decision", policy.signedPath + if (include.isEmpty()) "" else "?include=$include", signedMembers.joinToString(", ", "{", "}")),
         )
     }
 
@@ -86,6 +88,13 @@ internal class Decisions(private val server: HttpHandler) {
             }
     }
 }
+
+/**
+ * The values that a signed decision of the demo can include: the input and the policy source. The pages of the demo show
+ * each policy to every visitor, so the demo turns on `dangerouslyAllowPolicyInAttestations`. The demo is public too, so it does
+ * not turn on `dangerouslyAllowDataInAttestations`: a server with real data must not show it to each visitor.
+ */
+internal val DEMO_INCLUSIONS = Inclusions(allowInputInAttestations = true, dangerouslyAllowPolicyInAttestations = true)
 
 /**
  * The element `decision`: the [calls] of the decision of the [input] for the [policy]. Below a signed decision, the

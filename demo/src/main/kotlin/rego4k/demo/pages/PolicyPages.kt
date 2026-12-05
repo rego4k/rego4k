@@ -69,7 +69,8 @@ import rego4k.values.Str
  * - `POST /policies/{name}/decisions`: ask the decision server for the decision of the input in the signals. The
  *   response replaces the element `decision`. If the input is not JSON, the page does not call the server.
  *   If the signal `pure` is true, the page also evaluates the decision with only the pure and the provided builtins
- *   (see [PureDecisions]). The response also patches the signal `envelope` with the DSSE envelope of the signed decision, or "" if the server
+ *   (see [PureDecisions]). The signal `values` chooses the values of the signed decision: "" for the hashes only, or
+ *   `input,policy`. The response also patches the signal `envelope` with the DSSE envelope of the signed decision, or "" if the server
  *   did not sign it.
  * - `POST /policies/{name}/decisions/verify`: verify the envelope in the signal `envelope` (see [Verification]), and
  *   compare its digests with the input in the signals. The response replaces the element `verification`.
@@ -136,7 +137,7 @@ class PolicyPages(
                 policy == null -> notFound
                 input.errors.isNotEmpty() -> patch(envelopeSignal("")) { decision(policy, input, emptyList(), null) }
                 else -> {
-                    val calls = calls.of(policy, input.text, if (signedInput) optionalSignal(request, SIGNED_INPUT) else "")
+                    val calls = calls.of(policy, input.text, if (signedInput) optionalSignal(request, SIGNED_INPUT) else "", optionalSignal(request, VALUES))
                     val signed = calls.firstOrNull { it.id == Decisions.SIGNED && it.response.status == OK }
                     val pure = if (flag(request, PURE)) pureDecision(policy, input.text) else null
                     patch(envelopeSignal(signed?.response?.bodyString().orEmpty())) { decision(policy, input, calls, pure) }
@@ -284,6 +285,12 @@ internal fun envelopeSignal(envelope: String): String = JsonWriter.write(Obj.of(
 
 /** The signal of the switch that also evaluates the decision with only the pure and the provided builtins. */
 internal const val PURE = "pure"
+
+/**
+ * The signal of the choice of the values of the signed decision on the page of the decisions: "" for the hashes only,
+ * or the items of [DEMO_INCLUSIONS] for the query parameter `include`.
+ */
+internal const val VALUES = "values"
 
 /** The signal of the signed input of an upstream on the page of the decisions: a DSSE envelope, or "" for none. */
 internal const val SIGNED_INPUT = "signedInput"

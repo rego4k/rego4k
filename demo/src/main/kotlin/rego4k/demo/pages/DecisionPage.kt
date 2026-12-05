@@ -37,6 +37,7 @@ import rego4k.debugger.models.Key
 import rego4k.debugger.pages.explorerRows
 import rego4k.debugger.signals.SourceFile
 import rego4k.optins.Rego4kVolatile
+import rego4k.signing.verifier.inclusions.Inclusion
 
 // The page of the decisions of a policy: an IDE in the layout of the debugger. The input is in the Datastar signal
 // `input`, so the page has no state on the server. Each action sends the signal, and the response patches the page.
@@ -45,11 +46,11 @@ import rego4k.optins.Rego4kVolatile
  * The page of the decisions of the [policy] with the [input] of the [example], or of no example, and a choice of the
  * [bundles]. The element `main`
  * holds the signal `input`, around the element `decisions` that the actions patch, the signal `envelope` of the signed
- * decision, the signal `signedInput` of the field of the signed input, and the switch `pure`. If the decision server
+ * decision, the signal `signedInput` of the field of the signed input, the switch `pure`, and the choice `values`. If the decision server
  * accepts a [signedInput], the page has the field.
  */
 internal fun decisionPage(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText, signedInput: Boolean): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
-    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$SIGNED_INPUT": "","$PURE": false}"""
+    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$SIGNED_INPUT": "","$PURE": false,"$VALUES": ""}"""
     decisions(policy, bundles, example, input, emptyList(), null, signedInput)
 }
 
@@ -60,8 +61,8 @@ internal fun decisionPage(policy: DemoPolicy, bundles: List<String>, example: So
  *   that opens the debugger with the input. If the bundle is writable, a form saves the input as a new example, with
  *   the [status] of the last save;
  * - the description of the chosen [example] (see [exampleDescription]), the [input] in the JSON editor of the
- *   debugger, the field of the signed input if the server accepts a [signedInput] (see [signedInputField]), and the
- *   button that asks for the decision;
+ *   debugger, the field of the signed input if the server accepts a [signedInput] (see [signedInputField]), the choice
+ *   of the values of the signed decision (see [valuesChoice]), and the button that asks for the decision;
  * - the [calls] of the decision (see [decision]).
  */
 @OptIn(Rego4kVolatile::class)
@@ -88,6 +89,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, bundles: List<String>, ex
             h2 { +"Input (JSON)" }
             textEditor(COMPONENTS, input)
             if (signedInput) signedInputField()
+            valuesChoice()
             p("actions") {
                 button(classes = "decide") {
                     id = "decide"
@@ -141,6 +143,43 @@ private fun FlowContent.signedInputField() {
         rows = "4"
         placeholder = "The envelope of rego4k sign-input, for the input above and the entrypoint of the decision"
         attributes["data-bind"] = SIGNED_INPUT
+    }
+}
+
+/**
+ * The choice of the values of the signed decision, in the signal [VALUES]: the hashes only, or the values of the items of
+ * [DEMO_INCLUSIONS] too. A note says why the demo never includes the data.
+ */
+private fun FlowContent.valuesChoice() {
+    val allowed = Inclusion.text(DEMO_INCLUSIONS.allowed)
+    div("values-choice") {
+        id = "values-choice"
+        h2 { +"Signed decision" }
+        p("choices") {
+            label("switch") {
+                input(InputType.radio, name = VALUES) {
+                    id = "values-hashes"
+                    value = ""
+                    attributes["data-bind"] = VALUES
+                }
+                +" Hashes only"
+            }
+            label("switch") {
+                title = "Ask the server with ?include=$allowed"
+                input(InputType.radio, name = VALUES) {
+                    id = "values-included"
+                    value = allowed
+                    attributes["data-bind"] = VALUES
+                }
+                +" With values: the input and the policy source"
+            }
+        }
+        p("note") {
+            id = "values-note"
+            +"The demo can include the input, because you sent it, and the policy source, because its pages show each policy to "
+            +"every visitor. It does not allow the data. The demo is public, and the data of a real server can hold secrets, for "
+            +"example user lists or keys. With dangerouslyAllowDataInAttestations, everyone who can get or read a decision sees all of it."
+        }
     }
 }
 

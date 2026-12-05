@@ -47,6 +47,13 @@ cosign verify-blob-attestation --key demo.pub --signature decision.json \
 
 The page keeps the envelope in the Datastar signal `envelope`, so the server keeps no state.
 
+Above **Decide**, the choice **Signed decision** has **Hashes only** (the default) and **With values: the input and
+the policy source**. With values, the page asks for the signed decision with `?include=input,policy`, and the
+statement holds the input and the `.rego` files of the bundle. **Verify** shows the values in the fact **Values**. The
+demo allows these values with `Inclusions(allowInputInAttestations = true, dangerouslyAllowPolicyInAttestations = true)`
+(`DEMO_INCLUSIONS`), because its pages show each policy to every visitor. It does not allow the data: the demo is public, and a
+server with real data must not show it to each visitor. The page says this below the choice.
+
 ### Signed input from an upstream
 
 An upstream system can sign the input that it sends, and the signed decision then holds the signed input (see "Signed

@@ -63,6 +63,7 @@ private fun FlowContent.valid(result: Verification.Valid) {
         fact("Principal", result.decision.principal?.let { "${it.subject} (issuer ${it.issuer})" } ?: "none")
         fact("Timestamp", result.decision.timestamp.toString())
         fact("Predicate type", Decision.PREDICATE_TYPE)
+        fact("Values", result.decision.included.items.joinToString(", ") { it.id }.ifEmpty { "none: hashes only" })
     }
     ul("digests") {
         id = "digests"
