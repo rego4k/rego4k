@@ -6,7 +6,7 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import rego4k.Rego;
-import rego4k.RegoKt;
+import rego4k.RegoEngineKt;
 import rego4k.budgets.Budget;
 import rego4k.budgets.BudgetMeter;
 import rego4k.builtins.Builtins;
@@ -46,7 +46,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -173,7 +172,7 @@ class JavaErgonomicsTest {
     @Test
     void buildersSupportAllOptions() {
         Builtins builtins = PureBuiltins.stdlib(Re2Engine.INSTANCE);
-        Builtins withMeta = builtins.plus(RegoKt.getMetadataBuiltins());
+        Builtins withMeta = builtins.plus(RegoEngineKt.getMetadataBuiltins());
         Rego rego = Rego.builder(builtins)
             .compiler(Compiler.create(withMeta.getTypes(), builtins.getGenerative()))
             .evaluator(Evaluator.create())
