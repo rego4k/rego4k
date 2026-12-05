@@ -8,11 +8,13 @@ import { rocket } from "./datastar.js";
 /** The failure of the action that a `datastar-fetch` event reports, "" for no failure, or null for no change. */
 function failureOf({ type, argsRaw }) {
     switch (type) {
+        // A new action starts. It hides the message of the last action.
+        case "started": return "";
         case "error": return argsRaw.status === "429" || argsRaw.status === "503" ? "busy" : "rejected";
         // Datastar sends a request again when the network fails, and stops after 10 times.
         case "retrying": return "offline";
-        case "retries-failed": case "finished": return null;
-        default: return "";
+        // A patch of a stream that still runs, or the end of a request, does not change the message.
+        default: return null;
     }
 }
 

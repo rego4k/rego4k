@@ -166,7 +166,7 @@ class BrowserTest {
     @Test
     fun `if the server rejects the request of Debug or does not answer, the page shows why, and the next request hides it`() {
         fun debug() = browser.eval("document.getElementById('start').click()")
-        fun awaitFailure(text: String) = browser.waitUntil("[...document.querySelectorAll('request-failure p')].filter(p => p.offsetHeight > 0).map(p => p.textContent).join() === ${js(text)}")
+        fun awaitFailure(text: String) = browser.waitUntil("[...document.querySelectorAll('request-failure p')].filter(p => !p.hidden).map(p => p.textContent).join() === ${js(text)}")
         awaitFailure("")
         front = Filter { { Response(SERVICE_UNAVAILABLE) } }
         debug()
