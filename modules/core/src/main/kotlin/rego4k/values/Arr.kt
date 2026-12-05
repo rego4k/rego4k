@@ -8,9 +8,12 @@ class Arr(val items: List<Value>) : Value(), Iterable<Value> by items {
     val size get() = items.size
     operator fun get(i: Int) = items[i]
 
-    private val hash = items.hashCode() // The items are complete, so the hash needs no recursion.
+    private val hash =
+        items.hashCode() // The items are complete, so the hash needs no recursion.
 
-    override fun equals(other: Any?) = other is Arr && other.hash == hash && compareTo(other) == 0
+    override fun equals(other: Any?) =
+        other is Arr && other.hash == hash && compareTo(other) == 0
+
     override fun hashCode() = hash
 
     companion object {
