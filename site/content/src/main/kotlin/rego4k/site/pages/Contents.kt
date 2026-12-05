@@ -13,6 +13,7 @@ class Section(val heading: String, val entries: List<Entry>)
  */
 object Contents {
     val guides = listOf(
+        Entry("/guides/", "Guides"),
         Entry("/guides/library/", "Use the library"),
         Entry("/guides/server/", "Build a decision server"),
         Entry("/guides/junit/", "Test Rego with JUnit"),

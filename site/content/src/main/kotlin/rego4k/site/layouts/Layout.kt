@@ -115,6 +115,7 @@ object Layout {
                         li { a("/#start") { +"Get started" } }
                         li { a("/#tour") { +"Features" } }
                         li { a("/#proof") { +"Correctness" } }
+                        li { a("/guides/") { unsafe { +COMPASS }; +"Guides" } }
                         li { a("/docs/") { unsafe { +BOOK }; +"Docs" } }
                         li { a(DEMO) { DemoLinks.newTab(attributes);  unsafe { +GLOBE }; +"Demo" } }
                         li {
@@ -257,6 +258,7 @@ object Layout {
     // The icons of the navigation and of the theme switch are from Lucide (https://lucide.dev, ISC licence): `book`,
     // `globe`, `moon` and `sun`. They have the stroke of Lucide (2 units in 24), in the colour of the text.
     private const val BOOK = """<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>"""
+    private const val COMPASS = """<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3Z"/></svg>"""
     private const val GLOBE = """<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>"""
     private const val MOON = """<svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>"""
     private const val SUN = """<svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>"""
