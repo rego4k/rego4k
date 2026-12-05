@@ -1898,3 +1898,10 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
         `CallReplay` and the filter of each builtin in core and the modules of the builtins, then `calls` in the signed
         decision and in `reproduce-decision`, then the options of the server and the command line, and the allowlist
         of `opa.runtime`. Correct "impure" in the KDoc of `Builtin` and in the READMEs.
+
+11. **`rego4k eval --partial` writes the residual queries as Rego source.** Today `--format pretty` and `--format source`
+    are errors, because rego4k cannot write a residual query as Rego text (see "Partial evaluation" in
+    `site/content/pages/divergences.md`, and the two `!eval -d authz -p -f ...` lines in `modules/cli/opa/.../commands.txt`).
+    Add a writer from the residual AST to Rego text that matches `opa eval --partial --format pretty` and `--format source`.
+    Compare it with OPA in `OpaPartialEvaluationTest` and in `ComparisonWithOpaTest`. Then remove those two known-difference
+    command lines and the note on the divergences page.
