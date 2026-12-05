@@ -70,6 +70,10 @@ reader can see that it is correct. We care about these qualities:
    - Mark a declaration that is volatile (it can change in any release, and it is not part of the stable API)
      with `@Rego4kVolatile`. This annotation requires an opt-in (`@OptIn(Rego4kVolatile::class)`), so a user
      must decide to depend on it. Internal components, for example the `TypeChecker` interface, are volatile.
+   - A user can choose an option that is sometimes dangerous. If an option can expose data or weaken a check, start
+     its name with `dangerously`, for example `dangerouslyAllowDataInAttestations` and the CLI flag
+     `--dangerously-allow-data-in-attestations`. Its KDoc, the help of its flag, the README and the site docs must
+     say in plain words what can leak or go wrong, to whom, and when it is safe to turn it on.
 9. **Test each page as a user uses it.** Test each page of the demo and of each server module with http4k's
    `DatastarWebDriver` (`http4k-testing-webdriver-datastar`).
    - Open the page as a user does: from the navigation or from a link, not only from a URL with all its parameters.

@@ -17,7 +17,9 @@ A signed decision holds these items:
 - the **timestamp**;
 - the **provided values** that the query read;
 - the **hash of the bundle** (`Bundle.hash`);
-- the **SHA-256** of the input and of the data;
+- the **SHA-256** of the input, of the data and of the policy source;
+- optionally, the **values** of the input, the data and the policy source. Then the decision can reproduce itself (see
+  [The values of a signed decision](/docs/signing/#the-values-of-a-signed-decision));
 - the **query** or the **entrypoint**;
 - the **principal** that sent the input;
 - the **version of rego4k**;

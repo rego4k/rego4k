@@ -10,6 +10,8 @@ evaluate the query again and compare the output.
 - `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with a `SigningKey`.
 - `SigningKey` is the private `Key`, its key ID, and the certificate chain of its public key.
 - `Decision.reproduce` evaluates the query again at the timestamp of the decision, and compares the output.
+- `Bundle.policySource()` gives the source of the policy, the `.rego` files and the `.manifest`, and
+  `PolicySource.bundle()` gives a bundle of these files again.
 - `SignedDecision` holds a decision and the DSSE envelope that signs it.
 - `InputSigner` signs the input of an upstream system for a decision. See [Sign an input](#sign-an-input).
 
@@ -44,6 +46,28 @@ decision has the name of the bundle with its hash. A server that hosts more than
 verifier knows which policy decided.
 
 The format of a signed decision is in the [README of `rego4k-signing-verifier`](../verifier/README.md).
+
+## Values in a decision
+
+By default, a decision has only the SHA-256 of the input, the data and the policy. The argument `include` of `sign`
+also includes their values:
+
+```kotlin
+val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data, principal, include = setOf(Inclusion.INPUT, Inclusion.POLICY))
+val decision = verifier.verify(signed.envelope)   // checks each value against its SHA-256
+decision.reproduce(null, rego, null, data)        // the included policy source and input, and the data of the auditor
+```
+
+- `Inclusion.INPUT`: the input.
+- `Inclusion.POLICY`: the `.rego` files and the `.manifest` of the bundle. Each reader of the decision sees the
+  whole policy. Include it only if the policy has nothing confidential.
+- `Inclusion.DATA`: the data that the query got. Each reader of the decision sees all of the data, for example the
+  lists of users, the limits, and the keys or tokens in the data files. Include it only if each reader may see all of
+  the data.
+
+The signer has no `dangerously` option, because the application gives `include` for each decision itself. A server
+that takes `include` from a request needs one: see `Inclusions` of [`rego4k-server-signing`](../../server/signing/README.md#the-values-of-a-signed-decision).
+`Decision.reproduce` uses an included value for each item that the caller gives as `null`.
 
 ## Sign an input
 
