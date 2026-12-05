@@ -71,6 +71,7 @@ These flags add rego4k's own modules. Without them, the server has only OPA's RE
 | `--dangerously-allow-policy-in-attestations` | A signed decision can include the policy source: the `.rego` files and the `.manifest`. See the danger below. |
 | `--dangerously-allow-data-in-attestations` | A signed decision can include the data that the query got. See the danger below. |
 | `--include-in-attestations <items>` | The values of a request with no query parameter `include`, for example `input`. Each item needs its flag above. |
+| `--dangerously-allow-unsafe-queries` | A query of a client can call `http.send` on the Query API and the Compile API (`UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL`). See the danger below. |
 
 A request selects the values of a signed decision with the query parameter `include`, for example
 `?include=input,policy`. The server refuses an item that its flags do not allow (400). The flags of the values need
@@ -84,7 +85,13 @@ example an open-source policy or a demo.
 of users, the limits, and the keys or tokens in the data files. A caller can ask for a decision only to read the data.
 Use it only if each caller may see all of the data, or if the data holds nothing secret.
 
-`rego4k run --help` also shows the danger of each of these two flags.
+**The danger of `--dangerously-allow-unsafe-queries`.** By default the server refuses a query of the Query API or the
+Compile API that uses `http.send`, as OPA does (GHSA-f524-rf33-2jjr). With this flag, any caller of these APIs can make
+the server send an HTTP request to any host that the server can reach, and read the response: an internal service, a
+cloud metadata endpoint or another host behind the firewall (SSRF). Use it only when every caller is already trusted.
+Pair it with a filter on the `http.send` `HttpHandler` that allows only the hosts that a query may reach.
+
+`rego4k run --help` also shows the danger of each of these three flags.
 
 These flags limit each evaluation of each module, as the `Budget` of [`rego4k-core`](../../core/README.md) does:
 

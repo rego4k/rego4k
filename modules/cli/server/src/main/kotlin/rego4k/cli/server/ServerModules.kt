@@ -14,6 +14,7 @@ import rego4k.server.DecisionServer
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.debugger.DebuggerModule
 import rego4k.server.docs.ApiDocs
+import rego4k.server.api.UnsafeBuiltins
 import rego4k.server.opa.OpaApi
 import rego4k.server.shaking.TreeShaking
 import rego4k.server.signing.SignedDecisions
@@ -34,6 +35,8 @@ import rego4k.signing.verifier.Principal
  *   `--dangerously-allow-data-in-attestations`: the values that a signed decision can include (`Inclusions`). Each
  *   dangerous flag shows a part of the bundle to each caller and each reader of a decision (see `InclusionFlags`).
  *   `--include-in-attestations <items>` gives the values of a request with no query parameter `include`.
+ * - `--dangerously-allow-unsafe-queries`: a query of a client can call `http.send` on the Query API and the Compile
+ *   API (`UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL`). Without it, the server rejects such a query, as OPA does.
  *
  * The constructor reads the flags and the files of the keys. If the flags are not valid together, it throws a [UsageException].
  */
@@ -44,6 +47,7 @@ class ServerModules(line: CommandLine) {
     private val signingKey = SigningKeyFlags.signingKey(line)
     private val signedInputs = signedInputs(line)
     private val inclusions = inclusions(line)
+    private val unsafeBuiltins = if (line.bool(UNSAFE_QUERIES)) UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL else UnsafeBuiltins()
 
     init {
         if (signingKey == null && signedInputs != null) throw UsageException("--upstream-key, --upstream-authority and --signed-input need --signing-key")
@@ -57,7 +61,7 @@ class ServerModules(line: CommandLine) {
         val descriptions = listOf("/openapi.json") + if (debugger) listOf("/debugger/openapi.json") else emptyList()
         val modules = listOfNotNull(
             if (docs) ApiDocs.module(descriptions) else null,
-            OpaApi.module(bundles),
+            OpaApi.module(bundles, unsafeBuiltins),
             signingKey?.let { SignedDecisions.module(bundles, it, signedInputs = signedInputs, inclusions = inclusions) },
             if (debugger) DebuggerModule.module(bundles) else null,
             if (shaking) TreeShaking.module(bundles) else null,
@@ -77,7 +81,15 @@ class ServerModules(line: CommandLine) {
             Flag("signed-input", null, FlagType.Choice(listOf("required", "optional", "ignored"))),
             Flag(ALLOW_INPUT, null, FlagType.Bool),
             Flag(INCLUDE, null, FlagType.Text),
+            Flag(
+                UNSAFE_QUERIES, null, FlagType.Bool,
+                "Lets any caller of the Query API and the Compile API call http.send, so a query can make the server send HTTP requests to any host it can " +
+                    "reach (SSRF). Safe only when every caller is already trusted. Pair it with a filter on the http.send handler that allows only known hosts.",
+            ),
         ) + InclusionFlags.flags + SigningKeyFlags.flags + UPSTREAMS.flags
+
+        /** `--dangerously-allow-unsafe-queries`: a query of a client can call `http.send` on the Query API and the Compile API. */
+        private const val UNSAFE_QUERIES = "dangerously-allow-unsafe-queries"
 
         /** `--allow-input-in-attestations`: a signed decision can include the input. */
         private const val ALLOW_INPUT = "allow-input-in-attestations"

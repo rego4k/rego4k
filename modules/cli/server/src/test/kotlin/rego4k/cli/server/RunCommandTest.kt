@@ -145,6 +145,22 @@ class RunCommandTest {
         }
     }
 
+    @Test
+    fun `the Query API refuses http_send, and --dangerously-allow-unsafe-queries lets a client call it`() {
+        RunningServer("-b", bundle).use { server ->
+            val refused = server.post("/v1/query", """{"query": "http.send({\"method\": \"get\", \"url\": \"http://127.0.0.1:1\"})"}""")
+            assertEquals(400, refused.statusCode(), refused.body())
+            assertTrue("rego_type_error" in refused.body()) { refused.body() }
+        }
+        RunningServer("-b", bundle, "--dangerously-allow-unsafe-queries").use { server ->
+            // The opt-out accepts the query. The request goes to the server's own /health, so no request leaves the host.
+            val query = """{"query": "x := http.send({\"method\": \"get\", \"url\": \"http://localhost:${server.port}/health\"}).status_code"}"""
+            val accepted = server.post("/v1/query", query)
+            assertEquals(200, accepted.statusCode(), accepted.body())
+            assertEquals("""{"result":[{"x":200}]}""", accepted.body())
+        }
+    }
+
     /** The exit code and the errors of a command line that does not start a server. */
     private fun failed(vararg args: String): Pair<Int, String> {
         val err = ByteArrayOutputStream()
