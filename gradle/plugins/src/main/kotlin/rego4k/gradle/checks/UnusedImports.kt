@@ -10,7 +10,8 @@ import org.gradle.api.tasks.CacheableTask
  * This check reads the source: an import is used if its name occurs in the file outside the import and package lines.
  * A star import always counts as used. Kotlin calls some functions without their name (see [OPERATOR_NAMES]). An import
  * of one of these names also counts as used. A declaration with the same name, for example `operator fun invoke` in the
- * file, is not a use of the import.
+ * file, is not a use of the import. A name before a dot is a receiver type and a use, also with type arguments, for example
+ * `Json` in `fun <NODE> Json<NODE>.source()`.
  */
 @CacheableTask
 abstract class UnusedImports : KotlinSourceCheck() {
@@ -28,7 +29,7 @@ abstract class UnusedImports : KotlinSourceCheck() {
                 .filter { name -> !name.endsWith(".*") }
                 .map { it.substringAfterLast('.').trim('`') }
                 .filter { name ->
-                    val declaration = Regex("""\b(fun|val|var|class|object)\s+(<[^>]*>\s*)?([\w.<>?, ]+\.)?${Regex.escape(name)}\b(?!\s*\.)""")
+                    val declaration = Regex("""\b(fun|val|var|class|object)\s+(<[^>]*>\s*)?([\w.<>?, ]+\.)?${Regex.escape(name)}\b(?!\s*(<[^>]*>)?\s*\.)""")
                     name !in OPERATOR_NAMES && !Regex("""(?<![\w$])${Regex.escape(name)}\b""").containsMatchIn(code.replace(declaration, ""))
                 }
                 .map { "src/${file.relativeTo(src).invariantSeparatorsPath}: import of $it" }
