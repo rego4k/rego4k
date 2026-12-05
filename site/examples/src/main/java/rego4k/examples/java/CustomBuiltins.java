@@ -98,7 +98,7 @@ public final class CustomBuiltins {
             null,
             ImpureCalls.Companion.getLIVE(),
             PrintHook.Companion.getNONE(),
-            Budget.Companion.getUNLIMITED()
+            Budget.UNLIMITED
         );
     }
 
@@ -113,7 +113,7 @@ public final class CustomBuiltins {
             java.time.InstantSource.system(),
             ZoneId.systemDefault(),
             Obj.Companion.getEMPTY(),
-            Budget.Companion.getUNLIMITED(),
+            Budget.UNLIMITED,
             false
         );
     }

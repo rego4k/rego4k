@@ -1,6 +1,8 @@
 package rego4k.budgets
 
 import kotlin.time.Duration
+import kotlin.time.toJavaDuration
+import kotlin.time.toKotlinDuration
 
 /**
  * The limits of one evaluation: a [time] and a number of [steps]. If an evaluation uses more, it stops with the error
@@ -25,8 +27,21 @@ data class Budget(val time: Duration = Duration.INFINITE, val steps: Long = Long
         require(steps > 0) { "the steps of a budget must be positive: $steps" }
     }
 
+    /** Creates a budget with a [java.time.Duration] [time] limit and an optional [steps] limit. */
+    @JvmOverloads
+    constructor(time: java.time.Duration, steps: Long = Long.MAX_VALUE) : this(time.toKotlinDuration(), steps)
+
+    /** The time limit as a [java.time.Duration], or null if this budget has no time limit. */
+    val timeLimit: java.time.Duration?
+        get() = if (time.isInfinite()) null else time.toJavaDuration()
+
     companion object {
         /** No limits. This is the budget of a `Rego` by default. */
+        @JvmField
         val UNLIMITED = Budget()
+
+        /** A budget with only a [steps] limit and no time limit. */
+        @JvmStatic
+        fun ofSteps(steps: Long): Budget = Budget(steps = steps)
     }
 }
