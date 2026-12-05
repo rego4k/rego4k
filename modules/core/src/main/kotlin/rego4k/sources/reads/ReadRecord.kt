@@ -28,7 +28,7 @@ class ReadRecord : ReadRecorder {
         val parents = all.filter { it.aspect != Aspect.ABSENT && it.path.lastOrNull() is Str }.map { it.root to it.path.dropLast(1) }.toSet()
         return all.filterNot { read ->
             val place = place(read)
-            when (read.aspect) {
+            !read.recovered && when (read.aspect) {
                 Aspect.TYPE -> place in keys || place in parents
                 Aspect.SIZE -> place in keys
                 else -> false

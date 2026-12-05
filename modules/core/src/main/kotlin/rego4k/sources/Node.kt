@@ -15,4 +15,7 @@ sealed interface Node {
 
     /** An array. [size] gives its size when the policy needs it, and the source gives the node of each index, a `Num`. */
     class Array(val size: () -> Int) : Node
+
+    /** The [node] that an [ErrorHandling] gave after an error of the source. */
+    class Recovered(val node: Node) : Node
 }

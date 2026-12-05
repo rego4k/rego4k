@@ -36,25 +36,29 @@ class LazyDocument(
     val value: Value? by lazy(LazyThreadSafetyMode.NONE) { read(emptyList()) }
 
     /** The value at [path], or null if there is none. It is lazy if it is an object or an array. */
-    internal fun read(path: List<Value>): Value? = when (val node = call(path) { source.node(path) }) {
-        Node.Absent -> null.also { record(path, Aspect.ABSENT, null) }
-        is Node.Complete -> node.value.also { record(path, Aspect.VALUE, it) }
-        is Node.Object -> LazyObj(this, path, node.keys).also { record(path, Aspect.TYPE, Str(it.typeName)) }
-        is Node.Array -> Arr.deferred(LazyItems(this, path, node.size)).also { record(path, Aspect.TYPE, Str(it.typeName)) }
+    internal fun read(path: List<Value>): Value? = value(path, call(path) { source.node(path) }, recovered = false)
+
+    private fun value(path: List<Value>, node: Node, recovered: Boolean): Value? = when (node) {
+        Node.Absent -> null.also { record(path, Aspect.ABSENT, null, recovered) }
+        is Node.Complete -> node.value.also { record(path, Aspect.VALUE, it, recovered) }
+        is Node.Object -> LazyObj(this, path, node.keys).also { record(path, Aspect.TYPE, Str(it.typeName), recovered) }
+        is Node.Array -> Arr.deferred(LazyItems(this, path, node.size)).also { record(path, Aspect.TYPE, Str(it.typeName), recovered) }
+        is Node.Recovered -> value(path, node.node, recovered = true)
     }
 
     /** The keys of the object at [path]. */
     internal fun keys(path: List<Value>, keys: () -> Set<Value>): Set<Value> =
-        call(path, keys).also { record(path, Aspect.KEYS, SetV(it)) }
+        call(path, keys).also { record(path, Aspect.KEYS, SetV(it), recovered = false) }
 
     /** The size of the object or the array at [path]. */
     internal fun size(path: List<Value>, size: () -> Int): Int =
-        call(path, size).also { record(path, Aspect.SIZE, Num(it)) }
+        call(path, size).also { record(path, Aspect.SIZE, Num(it), recovered = false) }
 
     /** The value at [path], which the source must have, because it gave the key or the index. */
     internal fun missing(path: List<Value>): RegoException = fail(path, "the source gives the key, but no value")
 
-    private fun record(path: List<Value>, aspect: Aspect, value: Value?) = recorder.record(Read(root, prefix + path, aspect, value))
+    private fun record(path: List<Value>, aspect: Aspect, value: Value?, recovered: Boolean) =
+        recorder.record(Read(root, prefix + path, aspect, value, recovered))
 
     private fun <T> call(path: List<Value>, get: () -> T): T {
         failure?.let { throw it }
