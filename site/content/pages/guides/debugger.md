@@ -16,6 +16,7 @@ bundles** that show real uses of Rego. Its pages do these things:
 - list the **policies**;
 - show the **files** and the **example inputs** of each policy;
 - get a **decision** from the server;
+- get and verify a [**signed decision**](https://demo.rego4k.dev/signed-decisions);
 - open the **debugger** with an example.
 
 To run the demo on your computer, clone the repository and run `just demo` (JDK 21). [just](https://just.systems/)
@@ -29,8 +30,10 @@ just demo                         # http://localhost:8181
 Then do these steps:
 
 1. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the decision server**.
-2. Click **Decide** or press Ctrl+Enter. The page shows the decision, and below it the signed decision.
-3. Click **Open in the debugger**. Press Ctrl+Enter, then F11 to step.
+2. Click **Decide** or press Ctrl+Enter. The page shows the decision.
+3. Click **Signed**, then **Decide**, then **Verify**. The page shows the signed decision and its
+   verification.
+4. Click **Open in the debugger**. Press Ctrl+Enter, then F11 to step.
 
 See the README of the [demo](demo/README.md).
 

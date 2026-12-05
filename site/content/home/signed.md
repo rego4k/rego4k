@@ -30,3 +30,5 @@ cosign verify-blob-attestation \
 [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier) is a **client-side** library allowing verification of attestations on the JVM.
 
 [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) adds an **HTTP route** to the server that takes an input and returns a signed attestation.
+
+[→ Open the signed decisions at demo.rego4k.dev](https://demo.rego4k.dev/signed-decisions).
