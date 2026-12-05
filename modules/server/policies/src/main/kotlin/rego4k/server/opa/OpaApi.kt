@@ -57,10 +57,15 @@ import rego4k.values.Value
  * `GET /bundles` lists the bundles.
  */
 object OpaApi {
-    /** The module with the routes of OPA's REST API for the [bundles]. */
-    fun module(bundles: HostedBundles): ServerModule = ServerModule("policies", Routes(bundles).all, DocumentPaths.joined("/v1/data", "/v1/policies"))
+    /**
+     * The module with the routes of OPA's REST API for the [bundles]. The Query API and the Compile API reject a query
+     * of a client that uses an [unsafeBuiltins], `http.send` by default (see [UnsafeBuiltins]). To let a trusted caller
+     * call `http.send`, give `UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL`, and first read the danger that it documents.
+     */
+    fun module(bundles: HostedBundles, unsafeBuiltins: UnsafeBuiltins = UnsafeBuiltins()): ServerModule =
+        ServerModule("policies", Routes(bundles, unsafeBuiltins).all, DocumentPaths.joined("/v1/data", "/v1/policies"))
 
-    private class Routes(private val bundles: HostedBundles) {
+    private class Routes(private val bundles: HostedBundles, private val unsafeBuiltins: UnsafeBuiltins) {
         private val default = HostedBundles.DEFAULT
 
         val all: List<ContractRoute> = listOf(
@@ -142,7 +147,7 @@ object OpaApi {
 
         private fun query(name: BundleName, request: Request, text: String, input: Value?): Response {
             val responses = Responses(Options(request))
-            UnsafeBuiltins.check(bundles.rego.parser.parseQuery(text))
+            unsafeBuiltins.check(bundles.rego.parser.parseQuery(text))
             val result = evaluate(policy(name), text, input, responses)
             return responses.query(result.solutions, result.provided)
         }
@@ -162,7 +167,7 @@ object OpaApi {
             body.unknowns?.forEach { ref(it) { message -> ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "error(s) occurred while parsing unknowns: $message") } }
             body.options.disableInlining.forEach { ref(it) { message -> ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, message) } }
             val result = try {
-                UnsafeBuiltins.check(query)
+                unsafeBuiltins.check(query)
                 responses.metrics.timed("timer_rego_partial_eval_ns") { policy(name).partial(body.query, body.input, body.unknowns ?: listOf("input"), body.options) }
             } catch (e: RegoException) {
                 if (e.code.startsWith("rego_") && e.code != RegoException.PARSE) {

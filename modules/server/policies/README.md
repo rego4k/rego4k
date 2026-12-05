@@ -88,6 +88,22 @@ The errors have OPA's form: `{"code": ..., "message": ..., "errors": [...]}`.
   code, its message and its location.
 - An error of the evaluation, for example a conflict, gives 500 with the code `internal_error`.
 
+### Unsafe builtins
+
+A query of the Query API or the Compile API comes from a client, not from the bundle of the server. By default the
+module refuses a query that uses `http.send`, at any depth, as OPA does (GHSA-f524-rf33-2jjr). Without this, any caller
+could make the server send an HTTP request to any host that the server can reach, and read the response: an internal
+service, a cloud metadata endpoint or another host behind the firewall (SSRF).
+
+`OpaApi.module(bundles, unsafeBuiltins)` takes the set of unsafe builtins (`UnsafeBuiltins`, in
+[`rego4k-server-core`](../core/README.md)). The default set is `http.send`. To restrict more builtins, give their
+names: `UnsafeBuiltins(setOf("http.send", "net.lookup_ip_addr"))`.
+
+To let a trusted caller call `http.send`, give `UnsafeBuiltins.DANGEROUSLY_ALLOW_ALL`. A client query can then call any
+builtin. Use it only when every caller of the server is already trusted. Pair it with an http4k `Filter` on the
+`http.send` `HttpHandler` (see [`rego4k-builtins-http4k-send`](../../builtins/http4k-send/README.md)) that allows only
+the hosts that a query may reach. `rego4k run --server` has the flag `--dangerously-allow-unsafe-queries` for the same opt-out.
+
 ### More than one bundle
 
 A server can host more than one bundle. Each bundle has a `BundleName`, for example `billing`: 1 to 64 ASCII letters,
