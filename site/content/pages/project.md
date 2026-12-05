@@ -199,12 +199,12 @@ Imagine that your policy needs a field that comes from a database, but only for 
 have to fetch it every time, because the policy gets its whole input up front. It'd be better to fetch it only when the
 policy reads it.
 
-We haven't built this yet. This section is the **specification**, and it's written for the people who'll build it, so
+Most of this is built now, and `HANDOFF.md` lists what isn't. This section is the **specification**, and it's written for the people who work on it, so
 it's more detailed than the rest of the page. The backlog in `HANDOFF.md` has the plan in steps.
 
 ### The goals
 
-The owner wants four results from one mechanism:
+One mechanism gives four results:
 
 1. **Skip costly reads.** The application fetches a field of the input or the data only when the policy reads it. An
    example is a field that needs a call to a database.
@@ -220,8 +220,7 @@ them. Each read goes into a **record of the reads**.
 
 ### The spike
 
-A spike on 2026-12-04 tested the design. The patch is in `/workspace/.scratch/lazy-input-spike.patch` on the
-development machine. It added a lazy `Obj`, a resolver and a record to core, and three tests:
+A spike on 2026-12-04 tested the design. It added a lazy `Obj`, a resolver and a record to core, and three tests:
 
 - **The conformance suite, lazy.** Each case of OPA's suite and of rego4k ran with the input and the data as lazy
   values. Each result was the same as with plain values.
@@ -253,10 +252,10 @@ In the row with 1000 users, the policy did not fetch the 1000 `bio` fields of 10
 
 ### The decision: precision at each access
 
-The owner asked for a spike of **precision for each builtin**: each builtin says what it reads. If that was too
-complicated, the alternative was to record a subtree as read in full.
+How precise can the record be? There were two obvious choices. Each builtin could say what it reads, or the record could
+hold each subtree that a builtin gets as read in full.
 
-**The decision is a third form: precision at each access of a value.** No builtin declares what it reads. The lazy
+**We chose a third: precision at each access of a value.** No builtin declares what it reads. The lazy
 object records a read in the method that a caller uses:
 
 | Method of `Obj` | The read |
@@ -276,7 +275,7 @@ Thus a builtin gets the precision of the methods that it calls:
 
 The evidence:
 
-- The 10 builtins of the table gave the precision that the owner listed, with no change to a builtin.
+- The 10 builtins of the table gave the precision that a declaration would give, with no change to a builtin.
 - A declaration for each builtin would need a description of the reads for each of approximately 200 builtins. A wrong
   description makes the record incomplete, and nothing would find the fault. With precision at each access, a builtin
   cannot read a part without a record of it.
@@ -632,8 +631,7 @@ not hide the value. A reader can compute the digests of all the candidates. The 
 application decides what the signer writes: digests, values, or no reads. A digest of a read of the data has the same
 risk as the value for such a value, so the docs of `dangerouslyAllowDataInAttestations` must say it.
 
-**Reproduce a decision.** The owner decided this on 2026-12-04: yes, a decision with the values of its reads
-reproduces itself. Version 2 already does this for a decision that includes its whole input, data and policy source.
+**Reproduce a decision.** A decision with the values of its reads reproduces itself, so a reader needs no other document. Version 2 already does this for a decision that includes its whole input, data and policy source.
 With reads, `Decision.reproduce` builds a **partial input** from the values of the reads: the parts of the input that
 the record names. The spike showed that each case of the suite gives the same outcome with such an input. For an
 unread value whose key the policy read, the partial input needs a key with a placeholder value. `reproduce-decision`
@@ -704,6 +702,11 @@ calls are left at the end, `reproduce` fails and names the call. It never falls 
 - **Write a false record.** A replay shows that the output follows from the record. Only the signature says that the
   record is what happened. Verify the decision before you reproduce it.
 
+**What a filter can't stop.** A filter keeps a read of a removed key by name from looking absent, but a policy can
+still count the keys of an object or iterate over them, and it only sees the keys that the record holds. And a value
+that a builtin copies, for example with `object.union`, loses the guard. So a policy that depends on the absence of a
+header should read the header by name.
+
 **What the filters can't see.** The path of a URL can be a secret (a webhook of Slack), and so can a response body (an
 access token). A server can also send a request header back in its body. An application that calls such an address
 replaces the filter for it.
@@ -770,11 +773,6 @@ OPA has no lazy input. Here, compatibility means three things:
   reads the keys. The spike did not test a lazy value inside the value of a `with`.
 - **Partial evaluation.** A lazy value is a known value for partial evaluation. The specification does not combine an
   unknown input with a lazy input.
-
-### Questions for the owner
-
-The owner answered all the questions on 2026-12-04. A decision with the values of its reads reproduces itself (see
-"Signed decisions").
 
 ## Ideas to specify
 

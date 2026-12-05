@@ -1875,37 +1875,27 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    - A rule with the name `eq` gives "undefined function data.p.eq" for `set := {input.x, 1}` in the same package.
    - `json.marshal(to_number("+1"))` gives `"1"`. OPA 1.23.0 cannot write the number, so it gives an error.
 
-10. **Lazy input and data, with a record of the reads.** The specification is "Lazy input and data, with a record of
-    the reads" in `site/content/pages/project.md`. A spike on 2026-12-04 tested it. Its patch is
-    `/workspace/.scratch/lazy-input-spike.patch` (a lazy `Obj`, a resolver, a record, and the tests `LazySpikeTest`,
-    `LazyDebugTest` and `LazyCostTest`). The patch does not pass `check`: it has no KDoc, and the names are the names
-    of the spike. Its record holds hashes, but the specification says that a read holds its value. The owner answered
-    all the questions on 2026-12-04: a decision with the values of its reads reproduces itself. Do the work in these
-    steps, and commit after each step:
-    1. Add `deferred` to `Value` as a field, and compute it in the loop of the hash of `Obj`, `Arr` and `SetV`. Make
-       `Obj` open. Run `benchGate` before and after, and compare the ratios.
-    2. Add the package `rego4k.sources`: `Source`, `Node`, `Read` (with the value of the read), `Aspect`,
-       `ReadRecorder`, `ReadRecord` and the lazy `Obj` and `Arr`. Add the identity key of a lazy arg to the cache of
-       functions.
-    3. Add `ErrorHandling` and `HandledSource`, with `FAIL`, `default`, `ABSENT`, `fallback` and `byPath`, and the error
-       code `source_error`.
-    4. Add a lazy mode to `OpaConformanceTest`, with the check of the spike: an input and data that keep only the parts
-       that the record names give the same outcome. Add a test that calls each public member of `Obj` on a lazy object.
-    5. Add `evalRecorded` to `Prepared`, with the mounts in `data`. Close the record after the output. Make `prepare`
-       fail for a mount with a rule or base data at its path or below it.
-    6. Add the builders: `ObjectSource` for Kotlin objects, `Sources.obj` for raw values, and `JsonSources` in
-       `rego4k-http4k-json` for any http4k `Json<NODE>` and for a Kondor converter. The laziness stops at one path of
-       the builder.
-    7. Add `DirtyCheck` with the two phases, `ReadRecord.digests`, and tests with a source that changes.
-    8. Change the signed decision to `decision/v3`, and remove `v2`: `reads`, and the subject `reads` for a lazy input.
-       The values of the reads use the options of v2 (`Inclusion`, `Inclusions`): an included input or data holds only
-       the paths that the policy read. `Decision.reproduce` builds a partial input from the values of the reads.
-       Change the verifier and its README.
-    9. Add the highlight of the reads to the debugger and the demo, with a test in `DatastarWebDriver`.
-    10. Add the record of impure calls (see "The record of impure calls" in the specification): `CallRecorder`,
-        `CallReplay` and the filter of each builtin in core and the modules of the builtins, then `calls` in the signed
-        decision and in `reproduce-decision`, then the options of the server and the command line, and the allowlist
-        of `opa.runtime`. Correct "impure" in the KDoc of `Builtin` and in the READMEs.
+10. **Done: lazy input and data, with a record of the reads, and the record of impure calls.** The specification is
+    "Lazy input and data, with a record of the reads" in `site/content/pages/project.md`. The parts:
+    - Core: `Value.deferred` and `CollectionHash`, the package `rego4k.sources` (`Source`, `LazyDocument`, the record of
+      the reads, `ErrorHandling`, `MountedSource`, the builders and `DirtyCheck`), `Prepared.recorded`, and the package
+      `rego4k.builtins.calls` (`CallRecorder`, `CallReplay`, `CallFilter` and `HiddenKeys`).
+    - `OpaConformanceTest.lazy` runs each case with lazy documents, and again with only the parts that the record
+      shows. All the cases pass.
+    - `rego4k-http4k-json`: `Json.source` and `AutoMarshallingJson.sourceOf`.
+    - The impure builtins of the standard library have filters. `HttpSendFilter` serves both `http.send`.
+    - Signed decisions are `decision/v3`, with `reads` for a lazy input and `calls` for the record of impure calls.
+      `dangerouslyAllowCallsInAttestations` and `--dangerously-allow-calls-in-attestations` turn on the record. The
+      signer gives the query only the keys `version` and `commit` of `opa.runtime`.
+    - The debugger underlines the keys of the parts of the input and the data that the whole query reads.
+    Not done:
+    - The benchmark of the change of the hash of `Obj`, `Arr` and `SetV` (`ab-bench.sh`, the commit of `Value.deferred`
+      against its parent).
+    - `DecisionSigner` reads only the input lazily. It has no mounts in `data`.
+    - The command line and the server have no options for the headers that a record of `http.send` can hold. An
+      application gives them with `HttpSendFilter`.
+    - The debugger does not show an absent read as a ghost line.
+    - A set in the result of an impure call becomes an array in a signed decision, so its replay gives an array.
 
 11. **`rego4k eval --partial` writes the residual queries as Rego source.** Today `--format pretty` and `--format source`
     are errors, because rego4k cannot write a residual query as Rego text (see "Partial evaluation" in
