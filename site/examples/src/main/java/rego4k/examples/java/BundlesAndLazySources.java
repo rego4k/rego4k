@@ -114,7 +114,7 @@ public final class BundlesAndLazySources {
                 null,
                 ImpureCalls.Companion.getLIVE(),
                 PrintHook.Companion.getNONE(),
-                Budget.Companion.getUNLIMITED()
+                Budget.UNLIMITED
             )
         );
         return new LazyEvaluation(recorded, unusedFieldLoads.get());

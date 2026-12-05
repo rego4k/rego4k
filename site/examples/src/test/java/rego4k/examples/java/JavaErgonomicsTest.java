@@ -31,10 +31,10 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -117,8 +117,16 @@ class JavaErgonomicsTest {
         assertEquals(FIXED_TIME, result.getProvided().getTime());
         assertFalse(result.getCalledImpureBuiltin());
 
-        Budget unlimited = EngineAndQueries.unlimitedBudgetOnly();
-        assertEquals(Budget.Companion.getUNLIMITED(), unlimited);
+        Budget limited = EngineAndQueries.limitedBudget(Duration.ofSeconds(2), 1_000_000L);
+        assertEquals(Duration.ofSeconds(2), limited.getTimeLimit());
+        assertEquals(1_000_000L, limited.getSteps());
+        Budget timeOnly = new Budget(Duration.ofMillis(500));
+        assertEquals(Duration.ofMillis(500), timeOnly.getTimeLimit());
+        assertEquals(Long.MAX_VALUE, timeOnly.getSteps());
+        Budget stepOnly = EngineAndQueries.stepBudget(100L);
+        assertNull(stepOnly.getTimeLimit());
+        assertEquals(100L, stepOnly.getSteps());
+        assertNull(Budget.UNLIMITED.getTimeLimit());
 
         CacheStatistics stats = EngineAndQueries.cacheStatistics(POLICIES);
         assertEquals(1L, stats.getMisses());
@@ -244,14 +252,7 @@ class JavaErgonomicsTest {
     }
 
     @Test
-    void remainingBudgetBlockerAndStrictError() {
-        // Budget still has no non-synthetic public constructor with parameters, and Budget.time is mangled.
-        long budgetParameterizedConstructors = Arrays.stream(Budget.class.getConstructors())
-            .filter(c -> !c.isSynthetic() && c.getParameterCount() > 0)
-            .count();
-        assertEquals(0L, budgetParameterizedConstructors);
-        assertTrue(hasMangledMethod(Budget.class, "getTime-"));
-
+    void strictBuiltinErrorThrowsRegoException() {
         Rego rego = EngineAndQueries.standardEngine();
         Rego.Policy numbers = EngineAndQueries.compileString(
             rego,
@@ -270,9 +271,5 @@ class JavaErgonomicsTest {
             )
         );
         assertEquals(RegoException.BUILTIN, thrown.getCode());
-    }
-
-    private static boolean hasMangledMethod(Class<?> type, String prefix) {
-        return Arrays.stream(type.getDeclaredMethods()).anyMatch(m -> m.getName().startsWith(prefix));
     }
 }

@@ -32,6 +32,7 @@ import rego4k.values.Obj;
 import rego4k.values.Value;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneId;
@@ -94,7 +95,7 @@ public final class EngineAndQueries {
             InstantSource.fixed(fixedTime),
             ZoneId.of("Europe/London"),
             Obj.Companion.getEMPTY(),
-            Budget.Companion.getUNLIMITED(),
+            Budget.UNLIMITED,
             true
         );
     }
@@ -159,7 +160,7 @@ public final class EngineAndQueries {
             null,
             ImpureCalls.Companion.getLIVE(),
             printHook,
-            Budget.Companion.getUNLIMITED()
+            Budget.UNLIMITED
         );
     }
 
@@ -186,16 +187,17 @@ public final class EngineAndQueries {
     }
 
     /**
-     * Returns the only {@link Budget} that Java can construct: {@link Budget#UNLIMITED}.
-     *
-     * <p>Bad: {@link Budget} takes {@code kotlin.time.Duration}, an {@code @JvmInline} value class.
-     * Its parameterized constructor is {@code private} in bytecode, and Kotlin's synthetic
-     * constructors with {@code DefaultConstructorMarker} are invisible to {@code javac}. Java can
-     * call only {@code new Budget()} or {@code Budget.Companion.getUNLIMITED()}, and cannot set a
-     * time limit or a step limit at all.
+     * Constructs time-limited and step-limited {@link Budget} values from Java.
      */
-    public static Budget unlimitedBudgetOnly() {
-        return new Budget();
+    public static Budget limitedBudget(Duration time, long steps) {
+        return new Budget(time, steps);
+    }
+
+    /**
+     * Constructs a step-only {@link Budget} from Java.
+     */
+    public static Budget stepBudget(long steps) {
+        return Budget.ofSteps(steps);
     }
 
     /**
@@ -241,7 +243,7 @@ public final class EngineAndQueries {
             InstantSource.system(),
             ZoneId.systemDefault(),
             Obj.Companion.getEMPTY(),
-            Budget.Companion.getUNLIMITED(),
+            Budget.UNLIMITED,
             false
         );
         PolicySourcesKt.compile(rego, policies);
