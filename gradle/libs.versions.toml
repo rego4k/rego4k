@@ -8,6 +8,7 @@ pitest = "1.30.2"
 pitest-junit5 = "1.2.3"
 javafx = "21.0.13"
 commonmark = "0.33.0"
+spring-boot = "3.5.13"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -24,6 +25,9 @@ http4k-client-okhttp = { module = "org.http4k:http4k-client-okhttp", version.ref
 http4k-web-datastar = { module = "org.http4k:http4k-web-datastar", version.ref = "http4k" }
 http4k-ops-resilience4j = { module = "org.http4k:http4k-ops-resilience4j", version.ref = "http4k" }
 http4k-testing-webdriver-datastar = { module = "org.http4k:http4k-testing-webdriver-datastar", version.ref = "http4k" }
+http4k-bridge-servlet = { module = "org.http4k:http4k-bridge-servlet", version.ref = "http4k" }
+spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "spring-boot" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "spring-boot" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 commonmark-ext-heading-anchor = { module = "org.commonmark:commonmark-ext-heading-anchor", version.ref = "commonmark" }
