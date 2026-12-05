@@ -58,7 +58,7 @@
   --space-16: 4rem;
   --space-24: 6rem;
   --measure: 65ch;
-  --page-max: 76rem;
+  --page-max: 84rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
 
   /* Layout: the minimum width of a column before a grid stacks */
