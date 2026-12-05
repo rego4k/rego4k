@@ -284,12 +284,11 @@ rego4k, a set has **no duplicates**.
 
 ### A var that an object key of its own pattern binds
 
-If OPA reads a var that an object key of its own pattern binds, OPA **crashes**.
+A var that is unified with an object whose key is that same var is a cyclic term. rego4k does not give it a value.
 
-- **In a rule body**, the expression has a solution in both engines, and the var gets no value. If a later expression
-  reads the var, OPA crashes, and rego4k gives an error: `var v is unbound`.
-- **In a query**, `opa eval` also crashes when it writes the binding of the var. rego4k gives a solution without a
-  binding.
+- **In a rule body**, the expression has a solution, and the var gets no value. A later read of the var gives the error
+  `var v is unbound`.
+- **In a query**, rego4k gives a solution without a binding for the var.
 
 ```rego divergences-object-key-pattern
 ```
