@@ -63,6 +63,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   ├── annotations         The `# METADATA` blocks: their YAML, their fields, their scope and their statement
 │   └── grammar             `Parser`, `RegoTokens`, the state of one parse, OPA's scanner and the lexical rules
 ├── builtins                `Builtin` and `Builtins`: the API of builtins, with their errors
+│   ├── calls               `CallRecorder` and `CallReplay`: a record of the calls of impure builtins, with a `CallFilter` each
 │   └── contexts            The context of each kind of builtin, the provided values and their record, and `ZoneData`
 ├── budgets                 `Budget` and `BudgetMeter`: the limits of the time and the steps of one evaluation
 ├── sources                 `Source`: gives a document one node at a time, when the policy reads it

@@ -1,5 +1,6 @@
 package rego4k.builtins
 
+import rego4k.builtins.calls.CallFilter
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.contexts.ProvidedBuiltinContext
 import rego4k.builtins.contexts.PureBuiltinContext
@@ -13,8 +14,8 @@ import rego4k.types.Type
  * - A [Pure] builtin depends only on its arguments, for example `count`.
  * - A [Provided] builtin also reads a value that the runtime provides: the time of the query, the time zone data, the
  *   local zone or the runtime. For example `time.now_ns`. The query records each provided value that it reads.
- * - An [Impure] builtin depends on something that the runtime cannot give again: randomness or the network. For
- *   example `rand.intn` and `http.send`.
+ * - An [Impure] builtin reaches outside the query: randomness or the network. For example `rand.intn` and `http.send`.
+ *   A record of its calls can give its results again.
  *
  * A [Pure.invoke], [Provided.invoke] or [Impure.invoke] builtin gives one result or is undefined. A [Pure.generative] builtin gives any number
  * of results, for example `walk`.
@@ -127,9 +128,10 @@ sealed class Builtin(
     }
 
     /**
-     * A builtin that depends on something that the runtime cannot give again: randomness or the network. A query that
-     * calls it cannot be reproduced. It gets a [BuiltinContext], which has a memo for the query. A pure `Rego` rejects
-     * an impure builtin.
+     * A builtin whose call reaches outside the query: randomness or the network. A new call can give another result. A
+     * `CallRecorder` can record each call with its [record] filter, and a `CallReplay` gives the recorded results again,
+     * so a query that calls it can be reproduced from the record. It gets a [BuiltinContext], which has a memo for the
+     * query. A pure `Rego` rejects an impure builtin.
      *
      * The constructor is private, because the builtin must give at most one value. The function of the companion makes
      * the implementation.
@@ -139,6 +141,8 @@ sealed class Builtin(
         type: FunctionType,
         calls: Set<String>,
         description: String?,
+        /** The parts of a call that a record may hold (see [CallFilter]). By default, no record holds a call. */
+        val record: CallFilter,
         val impl: (BuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative = false, calls, description) {
         companion object {
@@ -147,8 +151,9 @@ sealed class Builtin(
                 type: FunctionType,
                 calls: Set<String> = emptySet(),
                 description: String? = null,
+                record: CallFilter = CallFilter.NONE,
                 fn: BuiltinContext.(List<Value>) -> Value?,
-            ): Impure = Impure(name, type, calls, description) { context, args -> listOfNotNull(context.fn(args)) }
+            ): Impure = Impure(name, type, calls, description, record) { context, args -> listOfNotNull(context.fn(args)) }
         }
     }
 }
