@@ -8,7 +8,15 @@ import java.math.BigInteger
  * A Rego value. Values are immutable. They have a total order, which is the same as the OPA order:
  * null < boolean < number < string < array < object < set.
  */
-sealed class Value : Comparable<Value> {
+sealed class Value(
+    /**
+     * True for a lazy value, and for a collection that holds one. A lazy value gets its content only when a caller reads
+     * it, and its hash reads all its content. Thus a deferred collection computes its hash only when a caller asks for it.
+     */
+    @property:Rego4kVolatile val deferred: Boolean,
+) : Comparable<Value> {
+    constructor() : this(deferred = false)
+
     @Rego4kVolatile abstract val sortOrder: Int
 
     /**

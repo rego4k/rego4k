@@ -1,6 +1,12 @@
 package rego4k.values
 
-class Arr(val items: List<Value>) : Value(), Iterable<Value> by items {
+/**
+ * A Rego array.
+ *
+ * The constructor with a [hash] is private, because a wrong hash breaks `equals`.
+ */
+class Arr private constructor(val items: List<Value>, private val hash: CollectionHash) : Value(hash.isDeferred), Iterable<Value> by items {
+    constructor(items: List<Value>) : this(items, CollectionHash.ofList(items))
     constructor(vararg items: Value) : this(items.toList())
 
     override val sortOrder = 7
@@ -8,13 +14,10 @@ class Arr(val items: List<Value>) : Value(), Iterable<Value> by items {
     val size get() = items.size
     operator fun get(i: Int) = items[i]
 
-    private val hash =
-        items.hashCode() // The items are complete, so the hash needs no recursion.
-
     override fun equals(other: Any?) =
-        other is Arr && other.hash == hash && compareTo(other) == 0
+        other is Arr && hash.canEqual(other.hash) && compareTo(other) == 0
 
-    override fun hashCode() = hash
+    override fun hashCode() = if (deferred) items.hashCode() else hash.value
 
     companion object {
         val EMPTY = Arr(emptyList())
