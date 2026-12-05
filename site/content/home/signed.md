@@ -7,7 +7,7 @@ This means we can issue a signed attestation that can be trusted by any consumer
 in a [DSSE envelope](https://github.com/secure-systems-lab/dsse). This is the **attestation format** of [SLSA](https://slsa.dev), which supply-chain tools already read.
 
 - The **subject** is the SHA-256 of the input.
-- The **predicate type** is `https://rego4k.dev/decision/v2`.
+- The **predicate type** is `https://rego4k.dev/decision/v3`.
 - The **predicate** holds the:
   - entrypoint
   - output
@@ -22,7 +22,7 @@ in a [DSSE envelope](https://github.com/secure-systems-lab/dsse). This is the **
 cosign verify-blob-attestation \
   --key public_key.pem \
   --signature decision.json \
-  --type https://rego4k.dev/decision/v2 \
+  --type https://rego4k.dev/decision/v3 \
   --insecure-ignore-tlog=true \
   input.json
 ```
