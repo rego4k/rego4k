@@ -1,11 +1,14 @@
 # Builtins
 
-An engine has only the builtins that you give it. Operators such as `==`, `+` and `in` are builtins too.
+An engine only has the builtins that you give it. That includes the operators: `==`, `+` and `in` are builtins too.
 
-A set of builtins is a [`Builtins`](decl:Builtins) value, and `+` **adds** two sets. If two sets have a builtin with the same name, the
-builtin of the set on the **right** replaces the other.
+You pass them as a [`Builtins`](decl:Builtins) value, and you can **add** two sets together with `+`. If both have a
+builtin with the same name, the one on the **right** wins.
 
 ## The sets of OPA's library
+
+We've split up OPA's library, so that your application only gets the code and the dependencies of the builtins that it
+uses. If you don't mind having everything, use the first one:
 
 | Set | Module | What it holds |
 |---|---|---|
@@ -16,16 +19,13 @@ builtin of the set on the **right** replaces the other.
 | `Builtins.yaml` | [`rego4k-builtins-yaml`](/docs/modules/#rego4k-builtins-yaml) | The `yaml.*` builtins. The parser uses `yaml.unmarshal` for `# METADATA` blocks. |
 | `Builtins.httpSend(handler)` | [`rego4k-builtins-http4k-send`](/docs/modules/#rego4k-builtins-http4k-send) | `http.send` on an http4k `HttpHandler`. |
 
-Each module is a **dependency that you choose**, so an application gets only the code and the dependencies of the
-builtins that it uses.
+Some of the pure builtins compile a regex, so you have to choose a **regex engine** for them:
 
-The pure builtins need a **regex engine**, because some of them compile a regex:
-
-- **`Re2Engine`** of [`rego4k-builtins-re2`](/docs/modules/#rego4k-builtins-re2) gives the regex behaviour of
-  [OPA](https://www.openpolicyagent.org).
+- **`Re2Engine`** of [`rego4k-builtins-re2`](/docs/modules/#rego4k-builtins-re2) behaves like
+  [OPA](https://www.openpolicyagent.org). This is the safe choice.
 - **`JavaRegexEngine`** of [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure) uses
-  `java.util.regex`. It needs no dependency, but it differs from OPA in syntax, in semantics and in running time (see
-  [Regex with `java.util.regex`](/divergences/#regex-with-javautilregex)).
+  `java.util.regex`. You don't need another dependency, but it differs from OPA in syntax, in semantics and in running
+  time (see [Regex with `java.util.regex`](/divergences/#regex-with-javautilregex)).
 
 ## Pure, provided and impure
 
@@ -36,37 +36,38 @@ Each builtin has one of three kinds:
   local zone or the runtime. The engine **records** each value that the builtin reads, so it can give the value again.
 - `Builtin.Impure` depends on something that the runtime **cannot give again**, for example the network or randomness.
 
-A query that calls only pure and provided builtins can be **reproduced** from its input, its data and the provided
-values. `Rego(..., pure = true)` **rejects** each impure builtin. See
-[A builtin is pure, provided or impure](/builtins/#a-builtin-is-pure-provided-or-impure).
+If a query only calls pure and provided builtins, you can **reproduce** its result later from its input, its data and
+the provided values. To make sure that you always can, use `Rego(..., pure = true)`, which **rejects** every impure
+builtin.
+
+[A builtin is pure, provided or impure](/builtins/#a-builtin-is-pure-provided-or-impure) explains the reasons behind
+this.
 
 ## A builtin of your own
 
-A builtin of your own uses the **same API** as the builtins of OPA's library. Give it:
-
-- a **name**;
-- a **type** (or a number of arguments of any type);
-- a **function**.
-
-The function gets the **arguments** as values, and gives a value, or `null` for an **undefined** result. A
-`BuiltinException` gives an **error**, as in OPA.
+It's often easier to write a few lines of Kotlin than to express something in Rego. Your own builtins use the **same
+API** as the ones in OPA's library. You need a **name**, a **type** (or just a number of arguments, if they can be of
+any type) and a **function**:
 
 ```kotlin docs-builtins-own
 ```
 
-The **type checker** of the compiler examines each call with the type, so a wrong argument is a **compile error**, as
-in OPA.
+The function gets its **arguments** as values, and returns a value, or `null` if the result is **undefined**. To report
+an **error**, throw a `BuiltinException`.
 
-A **provided** builtin gets a `ProvidedBuiltinContext`. It reads the time of the query from the context, and the
-context **records** the read:
+The type is worth writing. The compiler checks each call against it, so a wrong argument is a **compile error**, as in
+OPA.
+
+If your builtin needs the time, make it a **provided** builtin. It then gets a `ProvidedBuiltinContext`, and when it
+reads the time from there, the context **records** it:
 
 ```kotlin docs-builtins-provided
 ```
 
 ## Only the builtins that a bundle needs
 
-**Tree shaking** of a bundle gives the builtins that its entrypoints can call. `only` **keeps** these builtins of a
-set. Then the engine cannot call any other builtin, for example `http.send`:
+If a policy never needs `http.send`, you might prefer an engine that can't call it. **Tree shaking** tells you which
+builtins the entrypoints of a bundle can call, and `only` **keeps** just those:
 
 ```kotlin docs-builtins-only
 ```
@@ -76,10 +77,9 @@ set. Then the engine cannot call any other builtin, for example `http.send`:
 `Builtins.httpSend(handler)` sends each request of a policy to an [http4k](https://www.http4k.org) `HttpHandler`, with
 the **results of OPA**.
 
-- In **production**, give an http4k client with your filters for authentication, time-outs and metrics.
-- In a **test**, give a handler in memory. See [Tests of Rego](/docs/testing/#httpsend-in-a-test).
+In **production**, this can be an http4k client with your own filters for authentication, time-outs and metrics. In a
+**test**, it can be a handler in memory, so you don't need a server (see [Tests of
+Rego](/docs/testing/#httpsend-in-a-test)).
 
-The **README** of each builtins module has the details. For example:
-
-- the differences of `java.util.regex` from RE2 in [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure);
-- the rules of `http.send` in [`rego4k-builtins-http4k-send`](/docs/modules/#rego4k-builtins-http4k-send).
+For the exact rules of `http.send`, see the README of
+[`rego4k-builtins-http4k-send`](/docs/modules/#rego4k-builtins-http4k-send).

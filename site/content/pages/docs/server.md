@@ -1,34 +1,31 @@
 # The decision server
 
-The decision server is an http4k server that hosts the policies of bundles, as [OPA](https://www.openpolicyagent.org)'s server
-does. It has **OPA's REST API**, so an OPA client works with it.
+If other services need decisions from your policies, you can run a decision server. Ours has
+**[OPA](https://www.openpolicyagent.org)'s REST API**, so an OPA client works with it.
 
-An application **composes** the server from modules, and gets only the code and the dependencies of the modules that it
-uses.
+You **compose** it from modules in your own application, so you only get the code and the dependencies that you use. If
+you're starting from scratch, [Build a custom decision server](/guides/server/) takes you through it step by step.
 
 ## The hosted bundles
 
-`HostedBundles` holds the **bundles** of the server and **one engine**.
+`HostedBundles` holds the **bundles** that you serve, and the **one engine** that evaluates them all. There's a
+**default bundle** at OPA's paths, and you can add others **by name**, which appear below `/bundles/{name}`.
 
-- It has a **default bundle**, at OPA's paths.
-- It has other bundles **by name**, below `/bundles/{name}`.
-- Each bundle has a **function that reads it**.
-
-`reload` reads a bundle again. If the new bundle cannot be read or compiled, the server **keeps the policy** that it
-has. `reloadEvery` reloads each bundle on a **scheduler** of the application.
+You give each bundle a **function that reads it**, so that the server can read it again later:
 
 ```kotlin docs-server-bundles
 ```
 
+`reload` reads one bundle again now, and `reloadEvery` reloads each bundle on your application's own **scheduler**. If
+the new version can't be read or compiled, the server **keeps the policy** that it has.
+
 ## The modules
 
-A `DecisionServer` has an **authentication filter** and a list of `ServerModule`s. A module has a **name**, the
-**routes** that it adds to the one [http4k](https://www.http4k.org) contract of the server, and a **filter**. All the modules use the same
-`HostedBundles`.
+A `DecisionServer` is an **authentication filter** and a list of `ServerModule`s. These are the modules we ship:
 
 | Module | Artifact | The routes |
 |---|---|---|
-| `OpaApi.module(bundles)` | [`rego4k-server-policies`](/docs/modules/#rego4k-server-policies) | OPA's Data API and Query API, `/health` and `GET /bundles`. |
+| `OpaApi.module(bundles)` | [`rego4k-server-policies`](/docs/modules/#rego4k-server-policies) | OPA's Data API, Query API and Compile API, the read part of its Policy API, `/health` and `GET /bundles`. |
 | `SignedDecisions.module(bundles, key)` | [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) | `/v1/signed/data/...`: signed decisions. See [Signed decisions and inputs](/docs/signing/). |
 | `DebuggerModule.module(bundles)` | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) | The debugger below `/debugger`. See [The debugger](/docs/debugger/). |
 | `TreeShaking.module(bundles)` | [`rego4k-server-shaking`](/docs/modules/#rego4k-server-shaking) | The dry run of tree shaking, as JSON (`/v1/shaking`) and as a page below `/shaking`. |
@@ -37,58 +34,57 @@ A `DecisionServer` has an **authentication filter** and a list of `ServerModule`
 ```kotlin docs-server-modules
 ```
 
-The **authentication filter** wraps the routes of each module and `GET /openapi.json`. The server does not
-authenticate a request itself. For a **signed decision**, the filter names the **principal** of the request.
+The server doesn't authenticate requests itself. That's the job of your **authentication filter**, which wraps the
+routes of each module and `GET /openapi.json`. For a **signed decision**, it also has to name the **principal** of the
+request.
 
-`GET /openapi.json` describes the routes of **all the modules**.
+`GET /openapi.json` describes the routes that the modules add to the server. The debugger has its own description, at
+`/debugger/openapi.json`.
 
 ## A module of your own
 
-A module of the application is a `ServerModule` with **contract routes**. The lenses, the bodies and `ApiError` of
-`rego4k.server.api` give the **bodies and the errors of OPA**.
+You can add your own module to the list. It has a **name**, some [http4k](https://www.http4k.org) **contract routes**,
+and a **filter** if you need one.
 
-A route that throws an `ApiError` or a `RegoException` gets the **error body of OPA**.
-[Build a custom decision server](/guides/server/#write-a-module-of-your-own) has an example.
+You'll probably want your routes to look like the rest of the API. The lenses, the bodies and `ApiError` of
+`rego4k.server.api` give you OPA's **bodies and errors**, and a route that throws an `ApiError` or a `RegoException`
+gets OPA's **error body**. There's an example in [the guide](/guides/server/#write-a-module-of-your-own).
 
 ## In a host application
 
-The routes start at `/`. `Mount` serves the server **below a path** of a host application, for example
-`Mount("/tools/policies/opa", server).route`. It removes the **prefix** from each request.
+The routes start at `/`, but you can put the server **below any path** of an existing application with `Mount`, for
+example `Mount("/tools/policies/opa", server).route`.
 
-The modules use no absolute URLs and no global state, so the server works **below any path**, behind the filters of
-the host.
+`Mount` removes the **prefix** from each request, and the modules use no absolute URLs and no global state. So they work
+the same wherever you put them, behind the filters of your application.
 
 ## On the command line
 
-`rego4k run --server` runs the server with the **flags of `opa run --server`**, and flags of rego4k add the other
-modules. See [The command line](/docs/cli/).
+If you don't need to write any code, `rego4k run --server` runs the server with the main **flags of `opa run
+--server`**. It also has flags of its own that add the other modules. See [The command line](/docs/cli/).
 
 The README of [`server`](modules/server/README.md) lists the **external dependencies** of each module.
 
 ## Why http4k and Datastar
 
-We chose [http4k](https://www.http4k.org) and [Datastar](https://data-star.dev) because they share the aims of rego4k:
+We chose [http4k](https://www.http4k.org) and [Datastar](https://data-star.dev) because they want the same things as we
+do: few **dependencies**, simple code, a small surface for **CVEs**, and parts that you **extend** instead of fork.
 
-- as few **dependencies** as possible;
-- simple code;
-- a small surface for **CVEs**;
-- parts that you **extend** instead of fork.
-
-`http4k-core` depends only on the Kotlin standard library and two small libraries of [Fork Handles](https://github.com/fork-handles/forkhandles)
+`http4k-core` depends only on the Kotlin standard library and two small libraries of [Fork
+Handles](https://github.com/fork-handles/forkhandles)
 ([`result4k`](https://github.com/fork-handles/forkhandles/tree/trunk/result4k) and
-[`values4k`](https://github.com/fork-handles/forkhandles/tree/trunk/values4k)). The same collection gives rego4k its
-parser, [`parser4k`](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k). Datastar is one script of **14 KB** when
-compressed.
+[`values4k`](https://github.com/fork-handles/forkhandles/tree/trunk/values4k)). That's also where rego4k gets its
+parser, [`parser4k`](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k). And Datastar is one script of
+**14 KB** when compressed.
 
-Each module of the server has typed **contract routes** and an **OpenAPI** description.
+http4k gives our modules typed **contract routes** with an **OpenAPI** description. It also makes `http.send` easy to
+test, because a policy can send its requests to an **`HttpHandler`**. That's a handler in memory in a unit test, and an
+HTTP client in production.
 
-The pages are **rendered on the server** with kotlinx.html, and Datastar patches them in the browser. The browser runs
-only Datastar's small script, so a new look is a change to Kotlin and CSS:
+With Datastar, we can **render the pages on the server** with kotlinx.html, and patch them in the browser. So if you
+want to change how they look, you only need Kotlin and CSS:
 
 - **`PageFrame`** puts a page inside your own layout and navigation.
-- **`DebuggerComponents`** has one function for each part of the page, with a typed model. Thus a subclass of
+- **`DebuggerComponents`** has one function for each part of the page, with a typed model. A subclass of
   `DefaultComponents` can redraw one part and keep the rest.
 - The **colours and fonts** are CSS variables. The demo maps them to the design of rego4k.dev.
-
-`http.send` runs on an http4k **`HttpHandler`**. The unit tests for `http.send` give the policy a handler in memory,
-and production gives it an HTTP client.

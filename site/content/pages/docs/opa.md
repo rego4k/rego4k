@@ -1,19 +1,22 @@
 # OPA and rego4k
 
-rego4k evaluates Rego (v1 syntax) with the results of OPA 1.23.0.
+Your policies should give the same answer wherever you run them. rego4k evaluates Rego (v1 syntax) with the results of
+OPA 1.23.0, and this page is about how close the two are, and how to use them together.
 
 ## The same results as OPA
 
-rego4k passes all 2538 cases of [OPA's](https://www.openpolicyagent.org/) **v1 conformance suite**. About 2400 more
-cases have results from the **OPA binary**.
+rego4k passes all 2538 cases of [OPA's](https://www.openpolicyagent.org/) **v1 conformance suite**. We've added about
+2400 more cases, and their expected results come from the **OPA binary**.
 
-Before each commit, the **fuzz gate** compares rego4k with the OPA binary on 4500 generated programs, and fails for a
-new difference. [Testing and verification](/verification/) describes each layer and when it runs.
+Before each commit, the **fuzz gate** also compares rego4k with the OPA binary on 4500 generated programs, and fails if
+it finds a new difference. [Testing and verification](/verification/) describes everything we do, and when.
 
 ## The capabilities of OPA as interfaces
 
-[`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) has the **capabilities of OPA as interfaces**, for example `Evaluation`, `Checking`, `Formatting` and
-`WasmBuilding`. Code that is written against an interface can use **OPA or rego4k** as the engine:
+You might not want to choose between OPA and rego4k, or you might want to change your mind later.
+[`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) has the **capabilities of OPA as interfaces**, for example
+`Evaluation`, `Checking`, `Formatting` and `WasmBuilding`. If you write your code against these, you can use **either of
+them** as the engine:
 
 | Engine | Module | What it is |
 |---|---|---|
@@ -24,16 +27,16 @@ new difference. [Testing and verification](/verification/) describes each layer 
 ```kotlin docs-opa-toolchain
 ```
 
-The **contract tests** of `verification/capabilities` run one suite of cases for each capability against each engine.
-The README of [`opa`](modules/opa/README.md) has the table of the capabilities of each engine.
+We run the same **contract tests** for each capability against every engine (`verification/capabilities`). The README of
+[`opa`](modules/opa/README.md) shows which engine has which capabilities.
 
 ## The differences
 
-[Divergences from OPA](/divergences/) lists each case where rego4k gives a **different result** from OPA on purpose,
-and the **faults of OPA** that rego4k does or does not copy. The known differences of the fuzz gate have their reasons
-there.
+There are some cases where rego4k gives a **different result** from OPA on purpose. [Divergences from
+OPA](/divergences/) lists them all with their reasons, along with the **faults of OPA** that we do or don't copy.
 
-[Gaps](/gaps/) lists the **features of OPA** that rego4k does not have, for example v0 Rego and delta bundles.
+There are also **features of OPA** that rego4k doesn't have, such as v0 Rego and delta bundles. Those are in
+[Gaps](/gaps/).
 
-The builtins that compile a **regex** use the engine that you give to `Builtins.Pure.stdlib(regex)`. For the regex
-semantics of OPA (**RE2**), give `Re2Engine`. See [Builtins](/docs/builtins/).
+Watch out for **regexes**. They use the engine that you give to `Builtins.Pure.stdlib(regex)`, and only `Re2Engine` has
+the semantics of OPA (**RE2**). See [Builtins](/docs/builtins/).

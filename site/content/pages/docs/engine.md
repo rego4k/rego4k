@@ -1,20 +1,22 @@
 # Rego and its parts
 
-`Rego` is the engine. It parses, compiles and evaluates Rego (v1 syntax).
+`Rego` is the engine, and it's where you'll start whatever you want to do with rego4k. It parses, compiles and evaluates
+Rego (v1 syntax).
 
-`Rego` is an **interface**, and each of its **parts** is an interface: the parser, the compiler, the evaluator and the
-cache. `Rego(...)` gets the parts by **constructor injection**, with the defaults as default values. Thus you can
-replace or decorate each part, or `Rego` itself.
+It's made of smaller parts: a parser, a compiler, an evaluator and a cache. Each of them is an **interface**, and so is
+`Rego` itself. The defaults work on their own, but you can replace or decorate any part by passing your own to
+`Rego(...)`.
 
 ## Make an engine
 
-`Rego.standard(Re2Engine)` of [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure) gives a new engine with the **pure builtins** of [OPA](https://www.openpolicyagent.org)'s standard
-library. For other builtins or parts, give **named arguments** to `Rego(...)`:
+If you only need the **pure builtins** of [OPA](https://www.openpolicyagent.org)'s standard library, use
+`Rego.standard(Re2Engine)` from [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure). For
+anything else, give **named arguments** to `Rego(...)`:
 
 ```kotlin docs-engine-make
 ```
 
-The parts and the values of `Rego(...)`:
+These are the arguments you can use:
 
 | Parameter | The default | What it does |
 |---|---|---|
@@ -26,59 +28,58 @@ The parts and the values of `Rego(...)`:
 | `clock`, `localZone`, `runtime` | the system clock, the zone of the JVM, `{}` | The values of the provided builtins, for example `time.now_ns`. |
 | `pure` | `false` | If it is true, the engine rejects each impure builtin. |
 
-Make **one engine** and compile the policies when the application starts. Use the **same compiled policy** for all the
-requests.
-
-Many **threads** can use one engine and one policy at the same time.
+You only need **one engine**. Make it when the application starts, compile your policies, and use the **same compiled
+policy** for every request. Many **threads** can use them at the same time.
 
 ## Compile the modules
 
-`compile` takes the **paths** of module files and directories, or the **names and the texts** of modules.
+You can give `compile` the **paths** of files and directories, or the **names and the texts** of modules.
 
-Below a directory, each `.rego` file is a module, and its **name** is its path, as in `opa eval -d`. The name of a
-module is in each **error message**, for example `policies/authz.rego:3: rego_parse_error: ...`.
+If you give it a directory, each `.rego` file below it is a module, and its path is its **name**, as in `opa eval -d`.
+You'll see that name in **error messages**, for example `policies/authz.rego:3: rego_parse_error: ...`.
 
 ```kotlin docs-engine-compile
 ```
 
 ## Keep the compiled policies in a cache
 
-A `RegoCache` keeps each compiled policy by a **SHA-256 hash** of its modules, with the parser and the compiler of the
-engine. An application that compiles the same modules again, for example on each **reload** of a bundle, then compiles
-them only one time.
-
-`RegoCache(maxBytes, maxEntries)` **evicts** the policy with the earliest last use when it is over a limit.
-
-Many engines can **share** a cache. Two engines share a policy only if their parsers are equal and their compilers are
-equal.
+Some applications compile the same modules many times, for example each time they **reload** a bundle. With a
+`RegoCache`, they only pay for it once.
 
 ```kotlin docs-engine-cache
 ```
 
+The cache finds a policy by a **SHA-256 hash** of its modules, along with the parser and the compiler of the engine.
+When it goes over a limit, it **evicts** the policy with the earliest last use.
+
+Several engines can **share** a cache, but they only share a policy if their parsers are equal and their compilers are
+equal.
+
 With the builtins of OPA and a policy of 20 lines, a **compile** takes 230 µs, and a **hit** takes 0.5 µs (2026-12-02).
-The README of [`rego4k-core`](/docs/modules/#rego4k-core) explains how the cache estimates the
-size of a policy, and how it uses its lock.
+If you want to know how the cache estimates the size of a policy or uses its lock, see the README of
+[`rego4k-core`](/docs/modules/#rego4k-core).
 
 ## Decorate a part
 
-Each part is an interface, so a **decorator** of Kotlin (`by`) can wrap the default part. This engine records each
-module that its parser parses:
+Often you don't want to replace a part. You just want to know what it's doing, or add something to it. Each part is an
+interface, so you can wrap the default with Kotlin's `by`. This engine records each module that its parser parses:
 
 ```kotlin docs-engine-decorate
 ```
 
-A `Rego` is an interface too. A decorator of `Rego` can **record** each compile, or **check** each set of modules
-before it compiles them.
+You can do the same with a whole `Rego`, for example to **record** each compile, or to **check** each set of modules
+before it's compiled.
 
 ## Replace a part
 
-Each **component** of rego4k follows one pattern:
-- The component is an **interface**.
-- `Companion.invoke` or a constant of the companion gives the **default**. Thus `Parser()` reads like a constructor.
+We use the same pattern everywhere, so once you've replaced one part, you know how to replace them all:
+
+- Each component is an **interface**.
+- `Companion.invoke` or a constant of the companion gives you the **default**, so that `Parser()` reads like a
+  constructor.
 - A component gets its **parts** as constructor parameters, with the defaults as default values.
 
-Give your implementation in place of the default, or wrap the default in a decorator (see above). The components and
-their defaults:
+These are all the components, with their defaults:
 
 | Interface | Default | Module |
 |---|---|---|
@@ -100,7 +101,8 @@ their defaults:
 | [`DebuggerComponents`](decl:DebuggerComponents) | `DefaultComponents()`, an open class | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) |
 | [`BundleCatalog`](decl:BundleCatalog) | no default in `Debugger`; `ServerCatalog(bundles)` in `DebuggerModule` | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) |
 
-A part with **`@Rego4kVolatile`** can change in any release. To use it, opt in with `@OptIn(Rego4kVolatile::class)`.
+Anything marked **`@Rego4kVolatile`** can change in any release. You can still use it, but you need to opt in with
+`@OptIn(Rego4kVolatile::class)`.
 
 ### `Rego`
 
@@ -109,8 +111,8 @@ injection. See the [declaration](decl:rego4k.Rego) on GitHub.
 
 ### `Parser`
 
-The **parser** of Rego (v1 syntax). It gives the AST of a module or of a query. `Parser()` gives the parser of
-rego4k. See the [declaration](decl:rego4k.parser.grammar.Parser) on GitHub.
+The **parser** of Rego (v1 syntax). It gives the AST of a module or of a query. `Parser()` gives the parser of rego4k.
+See the [declaration](decl:rego4k.parser.grammar.Parser) on GitHub.
 
 ### `Compiler`
 
@@ -119,8 +121,8 @@ The **compiler**. It compiles parsed modules to a `CompiledPolicy`, and queries 
 
 ### `TypeChecker`
 
-The **type checker** of the compiler, with `@Rego4kVolatile`. `TypeChecker(builtins)` gives the type checker of OPA.
-See the [declaration](decl:TypeChecker) on GitHub.
+The **type checker** of the compiler, with `@Rego4kVolatile`. `TypeChecker(builtins)` gives the type checker of OPA. See
+the [declaration](decl:TypeChecker) on GitHub.
 
 ### `Evaluator`
 
@@ -134,9 +136,9 @@ A **cache** of compiled policies. `RegoCache(maxBytes, maxEntries)` evicts the p
 
 ## The layers of core
 
-The packages of [`rego4k-core`](/docs/modules/#rego4k-core) are **layers**: `rego4k` (the engine) uses `caches`, `evaluator`, `compiler` and
-`parser`. The compiler gives a `CompiledPolicy` (`compiler/compiled`), and the evaluator reads only that.
+If you want to read the code, it helps to know that the packages of [`rego4k-core`](/docs/modules/#rego4k-core) are
+**layers**. The engine (`rego4k`) uses `caches`, `evaluator`, `compiler` and `parser`. The compiler gives a
+`CompiledPolicy` (`compiler/compiled`), and that's all the evaluator ever reads.
 
-The README of [`rego4k-core`](/docs/modules/#rego4k-core) shows the **graph**, and a test checks it.
-
-Core has **no builtins**, and its only dependencies are parser4k and tuples4k.
+The README of [`rego4k-core`](/docs/modules/#rego4k-core) has the full **graph**, and a test makes sure that it stays
+true.
