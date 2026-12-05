@@ -101,6 +101,20 @@ class CertificateChainTest {
     }
 
     @Test
+    fun `a tampered certificate in the chain is rejected with a DecisionException, not a crash`() {
+        // The JDK parses an extension of a certificate only when the code reads it, so a corrupt extension could throw a
+        // CertificateParsingException from `verify`, not a DecisionException. Each single-byte change must give a DecisionException.
+        val envelope = Envelope.parse(signed("leaf"))
+        val signature = envelope.signatures.first()
+        val leaf = signature.certificates.first()
+        for (i in leaf.indices) {
+            val corrupt = leaf.copyOf().also { it[i] = (it[i].toInt() xor 0xFF).toByte() }
+            val tampered = Envelope(envelope.payloadType, envelope.payload, listOf(Envelope.Signature(signature.keyId, signature.sig, listOf(corrupt) + signature.certificates.drop(1)))).json()
+            assertThrows<DecisionException>("byte $i") { verifier("root.pem").verify(tampered) }
+        }
+    }
+
+    @Test
     fun `an authority cannot verify the secret algorithm of HMAC`() {
         val e = assertThrows<DecisionException> { Trust.Authorities(file("root.pem"), SignatureAlgorithm.HS256) }
         assertEquals("a certificate holds a public key, so it cannot verify the secret algorithm HS256", e.message)

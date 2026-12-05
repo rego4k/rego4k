@@ -48,18 +48,20 @@ class CertificateChain(val certificates: List<X509Certificate>) {
      */
     fun verify(authorities: List<X509Certificate>, timestamp: Instant) {
         val leaf = leaf
-        val name = leaf.subjectX500Principal.name
-        if (leaf.keyUsage?.get(DIGITAL_SIGNATURE) == false) throw DecisionException("the key usage of the certificate $name has no digitalSignature")
-        val extended = leaf.extendedKeyUsage
-        if (extended != null && CODE_SIGNING !in extended && ANY_EXTENDED_KEY_USAGE !in extended) {
-            throw DecisionException("the extended key usage of the certificate $name has no codeSigning")
-        }
-        val parameters = PKIXBuilderParameters(authorities.map { TrustAnchor(it, null) }.toSet(), X509CertSelector().apply { certificate = leaf }).apply {
-            date = Date.from(timestamp)
-            isRevocationEnabled = false
-            addCertStore(CertStore.getInstance("Collection", CollectionCertStoreParameters(certificates)))
-        }
+        // The JDK parses a certificate extension only when the code reads it. Thus a corrupt extension of a tampered
+        // certificate throws here, not where `der` makes the chain. The catch gives a DecisionException, not a crash.
+        val name = runCatching { leaf.subjectX500Principal.name }.getOrDefault("a certificate")
         try {
+            if (leaf.keyUsage?.get(DIGITAL_SIGNATURE) == false) throw DecisionException("the key usage of the certificate $name has no digitalSignature")
+            val extended = leaf.extendedKeyUsage
+            if (extended != null && CODE_SIGNING !in extended && ANY_EXTENDED_KEY_USAGE !in extended) {
+                throw DecisionException("the extended key usage of the certificate $name has no codeSigning")
+            }
+            val parameters = PKIXBuilderParameters(authorities.map { TrustAnchor(it, null) }.toSet(), X509CertSelector().apply { certificate = leaf }).apply {
+                date = Date.from(timestamp)
+                isRevocationEnabled = false
+                addCertStore(CertStore.getInstance("Collection", CollectionCertStoreParameters(certificates)))
+            }
             CertPathBuilder.getInstance("PKIX").build(parameters)
         } catch (e: GeneralSecurityException) {
             throw DecisionException("the certificate chain of $name does not lead to a trusted authority at $timestamp: ${e.message}", e)
