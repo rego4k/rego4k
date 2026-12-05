@@ -85,7 +85,7 @@ class SignedDecisionTest {
         val refused = server(signed("bob", "authz/loopback"))
         assertEquals(INTERNAL_SERVER_ERROR, refused.status)
         assertEquals(
-            "the query called an impure builtin, and a pure signer does not sign its decision",
+            "the query called an impure builtin, and a pure signer signs its decision only with a complete record of the calls",
             ((JsonReader.parse(refused.bodyString()) as Obj)["message"] as Str).value,
         )
         val impure = SigningServers.server(dangerouslySignImpureDecisions = true)(signed("bob", "authz/loopback"))

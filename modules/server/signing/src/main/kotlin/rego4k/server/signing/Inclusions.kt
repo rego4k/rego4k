@@ -22,6 +22,13 @@ import rego4k.signing.verifier.inclusions.Inclusion
  *   Each caller of the route, and each later reader of a decision, then sees all of the data: for example the lists of
  *   users, the limits, or the keys and tokens in the data files. A caller can also ask for a decision only to read the
  *   data. Turn it on only if each caller may see all of the data, or if the data holds nothing secret.
+ * - [dangerouslyAllowCallsInAttestations]: the server records the calls of impure builtins of each query, for example
+ *   `http.send`, and a request can ask for the record. The policy then gets only what the record holds (see
+ *   `CallFilter`), and a decision with the record can be reproduced. A server sends requests with its own credentials,
+ *   so each caller of the route, and each later reader of a decision, sees what those requests got: for example a
+ *   response body of an internal service. The default filters never record an `Authorization` header, a cookie, the
+ *   query of a URL or the key of a signed token. Turn it on only if each caller may see the responses of the services
+ *   that the policies call.
  * - [default]: the values of a decision for a request with no parameter `include`. A server allows each of them.
  *
  * If [default] has an item that the server does not allow, the constructor throws an [IllegalArgumentException].
@@ -31,12 +38,14 @@ class Inclusions @JvmOverloads constructor(
     val dangerouslyAllowPolicyInAttestations: Boolean = false,
     val dangerouslyAllowDataInAttestations: Boolean = false,
     val default: Set<Inclusion> = emptySet(),
+    val dangerouslyAllowCallsInAttestations: Boolean = false,
 ) {
     /** The items that a request can ask for. */
     val allowed: Set<Inclusion> = listOfNotNull(
         Inclusion.INPUT.takeIf { allowInputInAttestations },
         Inclusion.DATA.takeIf { dangerouslyAllowDataInAttestations },
         Inclusion.POLICY.takeIf { dangerouslyAllowPolicyInAttestations },
+        Inclusion.CALLS.takeIf { dangerouslyAllowCallsInAttestations },
     ).toSet()
 
     init {
@@ -65,7 +74,7 @@ class Inclusions @JvmOverloads constructor(
     }
 
     private companion object {
-        const val OPTIONS = "The options are allowInputInAttestations, dangerouslyAllowPolicyInAttestations and dangerouslyAllowDataInAttestations"
+        const val OPTIONS = "The options are allowInputInAttestations, dangerouslyAllowPolicyInAttestations, dangerouslyAllowDataInAttestations and dangerouslyAllowCallsInAttestations"
 
         /** The ids of [items], for example `input and policy`. */
         fun names(items: Set<Inclusion>): String {
@@ -78,7 +87,7 @@ class Inclusions @JvmOverloads constructor(
 /** The query parameter `include` of a signed decision: the items whose values the decision includes (see [Inclusions]). */
 @Rego4kVolatile val include = Query.optional(
     "include",
-    "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. " +
+    "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data, policy and calls. " +
         "An empty value includes no values. Without the parameter, the decision includes the default values of the server. " +
         "A server refuses an item that it does not allow (400).",
 )

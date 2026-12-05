@@ -61,7 +61,7 @@ class IncludedValuesTest {
         assertEquals("include: the server does not include data in a signed decision. It allows only input and policy", message(data.bodyString()))
         val unknown = server(signed("?include=input,secrets"))
         assertEquals(BAD_REQUEST, unknown.status)
-        assertEquals("include: 'secrets' is not an item of a decision. The items are input, data, policy", message(unknown.bodyString()))
+        assertEquals("include: 'secrets' is not an item of a decision. The items are input, data, policy, calls", message(unknown.bodyString()))
     }
 
     @Test
@@ -79,7 +79,7 @@ class IncludedValuesTest {
         val e = assertThrows<IllegalArgumentException> { Inclusions(allowInputInAttestations = true, default = setOf(Inclusion.INPUT, Inclusion.DATA)) }
         assertEquals(
             "the server does not allow data, so a decision cannot include it by default. " +
-                "The options are allowInputInAttestations, dangerouslyAllowPolicyInAttestations and dangerouslyAllowDataInAttestations",
+                "The options are allowInputInAttestations, dangerouslyAllowPolicyInAttestations, dangerouslyAllowDataInAttestations and dangerouslyAllowCallsInAttestations",
             e.message,
         )
     }

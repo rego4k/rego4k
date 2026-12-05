@@ -57,7 +57,7 @@ class SignDecisionCommand(private val rego: Rego) : Command {
         }
         val include = InclusionFlags.items(line, INCLUDE)
         val bundle = bundle(line)
-        DecisionSigner(bundle, rego, signingKey, pure = true).sign(query, input(line), bundle.data(rego), null, signedInput, include).envelope
+        DecisionSigner(bundle, rego, signingKey, pure = true, recordCalls = line.bool(InclusionFlags.CALLS.name)).sign(query, input(line), bundle.data(rego), null, signedInput, include).envelope
     }
 
     private companion object {

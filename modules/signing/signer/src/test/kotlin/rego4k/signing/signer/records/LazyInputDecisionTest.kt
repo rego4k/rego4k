@@ -1,4 +1,9 @@
-package rego4k.signing.signer
+package rego4k.signing.signer.records
+
+import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.SigningKey
+import rego4k.signing.signer.TestKeys
+import rego4k.signing.signer.reproduce
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue

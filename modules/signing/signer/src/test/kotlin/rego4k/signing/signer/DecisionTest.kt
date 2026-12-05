@@ -250,10 +250,10 @@ class DecisionTest {
         val decision = verifier.verify(signer.sign(Query.Entrypoint("authz/ticket"), alice, data, null).envelope)
         assertEquals(true, decision.calledImpureBuiltin)
         val e = assertThrows<DecisionException> { decision.reproduce(bundle, rego, alice, data) }
-        assertEquals("the query called an impure builtin, so its output cannot be reproduced", e.message)
+        assertEquals("the query called an impure builtin, and the decision has no record of the calls, so its output cannot be reproduced", e.message)
         val pure = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), pure = true)
         val refused = assertThrows<DecisionException> { pure.sign(Query.Entrypoint("authz/ticket"), alice, data, null) }
-        assertEquals("the query called an impure builtin, and a pure signer does not sign its decision", refused.message)
+        assertEquals("the query called an impure builtin, and a pure signer signs its decision only with a complete record of the calls", refused.message)
         assertEquals(false, pure.sign(Query.Entrypoint("authz/allow"), alice, data, null).decision.calledImpureBuiltin)
     }
 }

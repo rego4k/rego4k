@@ -183,7 +183,7 @@ class RunCommandTest {
             listOf("run", "-s", "--upstream-key", "a=$certificates/tls-leaf.pem", "--upstream-algorithm", "ES256", "-b", bundle) to
                 "Error: --upstream-key, --upstream-authority and --signed-input need --signing-key",
             listOf("run", "-s", "--allow-input-in-attestations", "-b", bundle) to
-                "Error: --allow-input-in-attestations, --dangerously-allow-policy-in-attestations, --dangerously-allow-data-in-attestations and --include-in-attestations need --signing-key",
+                "Error: --allow-input-in-attestations, --dangerously-allow-policy-in-attestations, --dangerously-allow-data-in-attestations, --dangerously-allow-calls-in-attestations and --include-in-attestations need --signing-key",
             listOf("run", "-s", "--signing-key", "$certificates/leaf.key", "--signing-algorithm", "ES256", "--include-in-attestations", "data", "-b", bundle) to
                 "Error: --include-in-attestations=data needs --dangerously-allow-data-in-attestations",
             listOf("run", "-s", "--signing-key", "$certificates/leaf.key", "--signing-algorithm", "ES256", "--include-in-attestations", "input", "-b", bundle) to

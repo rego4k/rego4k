@@ -9,6 +9,10 @@ import rego4k.signing.verifier.errors.DecisionException
 import rego4k.signing.verifier.reads.SignedRead
 import rego4k.sources.ValueSource
 import rego4k.sources.reads.document
+import rego4k.builtins.calls.CallFilter
+import rego4k.builtins.calls.CallReplay
+import rego4k.builtins.contexts.ImpureCalls
+import rego4k.errors.RegoException
 import rego4k.values.Value
 
 /**
@@ -22,7 +26,8 @@ import rego4k.values.Value
  * the decision.
  *
  * The checks are, in this order:
- * 1. The query did not call an impure builtin.
+ * 1. The query did not call an impure builtin, or the decision includes the record of the calls. Then a `CallReplay`
+ *    with the [callFilters] of the signer gives each call again, and never calls a builtin.
  * 2. If the query read the time zone data, this JVM has the same version of the data ([ZoneData.version]). The runtime
  *    cannot give other data again.
  * 3. The hash of [bundle] is the policy of the decision. The SHA-256 of [input] and of [data] are the digests of the
@@ -30,14 +35,17 @@ import rego4k.values.Value
  *    the reads of a lazy input, the input is the [input] or else the parts that the values of the reads show, and the
  *    query must read the same parts again.
  * 4. [rego] evaluates the query again with the provided values of the decision: the time, the local zone and the
- *    runtime that the query read. The time of a query that did not read it is the timestamp of the decision. The query calls no impure builtin, reads the same provided values, and gives
+ *    runtime that the query read. The time of a query that did not read it is the timestamp of the decision. The query calls no impure builtin, or makes the calls of the record, reads the same provided values, and gives
  *    the same output.
  *
  * Use a [rego] with the builtins of the engine that made the decision. A different version of rego4k can give a
  * different output, see [Decision.rego4kVersion].
  */
-fun Decision.reproduce(bundle: Bundle?, rego: Rego, input: Value?, data: Value?) {
-    if (calledImpureBuiltin) throw DecisionException("the query called an impure builtin, so its output cannot be reproduced")
+fun Decision.reproduce(bundle: Bundle?, rego: Rego, input: Value?, data: Value?, callFilters: Map<String, CallFilter> = emptyMap()) {
+    val calls = included.calls
+    if (calledImpureBuiltin && calls == null) throw DecisionException("the query called an impure builtin, and the decision has no record of the calls, so its output cannot be reproduced")
+    val replay = calls?.let { CallReplay(it, callFilters) }
+    val impureCalls = replay ?: ImpureCalls.LIVE
     provided.zoneData?.let { recorded ->
         if (recorded != ZoneData.version) {
             throw DecisionException("the query read the time zone data $recorded, but this JVM has the time zone data ${ZoneData.version}")
@@ -59,15 +67,25 @@ fun Decision.reproduce(bundle: Bundle?, rego: Rego, input: Value?, data: Value?)
     }
     val time = provided.time ?: timestamp
     val compiled = policyBundle.compile(rego)
-    val again = if (reads == null) {
-        compiled.decide(policy, this.bundle, policySource, query, inputValue!!, dataValue, principal, time, provided.localZone ?: rego.localZone, provided.runtime ?: rego.runtime)
+    val again = try {
+        if (reads == null) {
+        compiled.decide(policy, this.bundle, policySource, query, inputValue!!, dataValue, principal, time, provided.localZone ?: rego.localZone, provided.runtime ?: rego.runtime, impureCalls)
     } else {
         compiled.decide(
             policy, this.bundle, policySource, query, inputValue?.let(::ValueSource), dataValue, principal, time, provided.localZone ?: rego.localZone,
-            provided.runtime ?: rego.runtime, withValues = false,
+            provided.runtime ?: rego.runtime, withValues = false, impureCalls = impureCalls,
         ).also { if (it.input != this.input) throw DecisionException("the query read other parts of the input, or the input is not the input of the decision") }
+        }
+    } catch (e: RegoException) {
+        if (e.code != CallReplay.ERROR) throw e
+        throw DecisionException("the query did not make the calls of the record: ${e.message}", e)
     }
-    if (again.calledImpureBuiltin) throw DecisionException("the query called an impure builtin when it was evaluated again")
+    try {
+        replay?.finish()
+    } catch (e: RegoException) {
+        throw DecisionException("the query did not make the calls of the record: ${e.message}", e)
+    }
+    if (again.calledImpureBuiltin && replay == null) throw DecisionException("the query called an impure builtin when it was evaluated again")
     if (again.provided != provided) throw DecisionException("the query read other provided values when it was evaluated again")
     if (again.output != output) throw DecisionException("the output of the query is not the output of the decision")
 }

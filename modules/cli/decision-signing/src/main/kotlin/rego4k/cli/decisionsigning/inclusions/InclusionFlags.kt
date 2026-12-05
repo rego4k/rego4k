@@ -17,6 +17,10 @@ import rego4k.signing.verifier.inclusions.Inclusion
  *   files and the `.manifest`. Each reader of the decision, and each caller of a server, then sees the whole policy,
  *   with its rules, its exceptions and each name, limit or address in the Rego. Use it only if the policy has nothing
  *   confidential.
+ * - `--dangerously-allow-calls-in-attestations`: the signer records the calls of impure builtins, for example the
+ *   responses of `http.send`, and a signed decision can include the record. Each reader of the decision then sees what
+ *   those calls got, with the credentials of the signer. The record never holds an `Authorization` header, a cookie, the
+ *   query of a URL or the key of a signed token.
  */
 object InclusionFlags {
     /** `--dangerously-allow-data-in-attestations`: a signed decision can include the data. */
@@ -33,8 +37,16 @@ object InclusionFlags {
             "and each name or limit in them. Safe only if your Rego is not confidential.",
     )
 
+    /** `--dangerously-allow-calls-in-attestations`: the signer records the calls of impure builtins, and a decision can include them. */
+    val CALLS = Flag(
+        "dangerously-allow-calls-in-attestations", null, FlagType.Bool,
+        "Records the calls of impure builtins, such as the responses of http.send, so that a signed decision can include them and be reproduced. " +
+            "Anyone who can get or read a decision then sees what those calls got with your credentials, for example a response of an internal service. " +
+            "Authorization headers, cookies, URL queries and signing keys are never recorded. Safe only if all of them may see those responses.",
+    )
+
     /** The flags that allow the dangerous values. */
-    val flags = listOf(DATA, POLICY)
+    val flags = listOf(DATA, POLICY, CALLS)
 
     /**
      * The items in the values of the flag [flag] of [line], a list with commas, for example `--include input,policy`.
@@ -51,6 +63,7 @@ object InclusionFlags {
         if (Inclusion.INPUT in items && inputFlag != null && !line.bool(inputFlag)) throw UsageException("--$flag=input needs --$inputFlag")
         if (Inclusion.DATA in items && !line.bool(DATA.name)) throw UsageException("--$flag=data needs --${DATA.name}")
         if (Inclusion.POLICY in items && !line.bool(POLICY.name)) throw UsageException("--$flag=policy needs --${POLICY.name}")
+        if (Inclusion.CALLS in items && !line.bool(CALLS.name)) throw UsageException("--$flag=calls needs --${CALLS.name}")
         return items
     }
 }

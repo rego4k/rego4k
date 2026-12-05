@@ -5,6 +5,7 @@ import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.verifier.encodings.ProvidedJson
 import rego4k.encodings.JsonReader
 import rego4k.signing.verifier.errors.DecisionException
+import rego4k.signing.verifier.inclusions.CallsJson
 import rego4k.signing.verifier.inclusions.IncludedValues
 import rego4k.signing.verifier.inclusions.PolicySource
 import rego4k.signing.verifier.inputs.SignedInput
@@ -28,8 +29,8 @@ import java.time.Instant
  *   lazy input, [input] is the digest of the [reads] (see [SignedRead.digest]).
  * - [principal]: the security principal of the system that sent the input, or null if the signer did not name one.
  * - [rego4kVersion]: the version of rego4k that evaluated the query. A fix in rego4k can change an output.
- * - [calledImpureBuiltin]: true if the query called an impure builtin (see `Builtin.Impure`). Then nobody can
- *   reproduce the output from the policy, the input, the data and the provided values.
+ * - [calledImpureBuiltin]: true if the query called an impure builtin (see `Builtin.Impure`). Then a reader can
+ *   reproduce the output only if the decision includes the record of the calls (`IncludedValues.calls`).
  * - [reads]: the parts of a lazy input that the query read, or null for a plain input (see `Prepared.recorded`).
  * - [signedInput]: the input as an upstream system signed it, or null. The signed input is for the same input digest and
  *   the same entrypoint. [of] does not read it: only a [DecisionVerifier] that trusts the upstreams verifies it.
@@ -103,6 +104,7 @@ data class Decision(
             "calledImpureBuiltin" to Bool(calledImpureBuiltin),
             signedInput?.let { SIGNED_INPUT to JsonReader.parse(it.envelope) },
             reads?.let { READS to Arr(it.map { read -> read.json(withValue = true) }) },
+            included.calls?.let { CALLS to CallsJson.write(it) },
         )
         return Statement(listOf(Statement.Subject(if (reads == null) INPUT else READS, input.hex)), PREDICATE_TYPE, Obj.of(*predicate.toTypedArray()))
     }
@@ -121,6 +123,9 @@ data class Decision(
 
         /** The name of the subject of a decision with a lazy input, and the key of the predicate that holds the reads. */
         private const val READS = "reads"
+
+        /** The key of the predicate that holds the record of the calls of impure builtins. */
+        private const val CALLS = "calls"
 
         /** The key of the predicate that holds the DSSE envelope of the signed input. */
         internal const val SIGNED_INPUT = "signedInput"
@@ -155,7 +160,7 @@ data class Decision(
         private fun included(predicate: Obj, source: Obj): IncludedValues {
             val input = predicate[INPUT]?.let { (it as? Obj)?.get(VALUE) ?: throw DecisionException("the input of the predicate has no value") }
             val files = source[FILES]?.let { PolicySource.of(it) ?: throw DecisionException("the files of the policy source of the predicate are not an object of strings") }
-            return IncludedValues(input, (predicate["data"] as? Obj)?.get(VALUE), files)
+            return IncludedValues(input, (predicate["data"] as? Obj)?.get(VALUE), files, predicate[CALLS]?.let(CallsJson::read))
         }
 
         /** Checks that the SHA-256 of each included value is the SHA-256 of its item. */

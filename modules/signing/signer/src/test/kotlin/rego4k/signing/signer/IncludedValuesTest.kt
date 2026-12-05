@@ -151,6 +151,6 @@ class IncludedValuesTest {
         assertEquals(emptySet<Inclusion>(), Inclusion.parse(""))
         assertEquals("input,data,policy", Inclusion.text(setOf(Inclusion.POLICY, Inclusion.INPUT, Inclusion.DATA)))
         val e = assertThrows<IllegalArgumentException> { Inclusion.parse("input,secrets") }
-        assertEquals("'secrets' is not an item of a decision. The items are input, data, policy", e.message)
+        assertEquals("'secrets' is not an item of a decision. The items are input, data, policy, calls", e.message)
     }
 }

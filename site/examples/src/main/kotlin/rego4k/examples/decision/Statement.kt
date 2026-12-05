@@ -20,6 +20,6 @@ import java.util.Base64
  */
 fun statement(): String {
     val signer = DecisionSigner(signingBundle, signingRego, signingKey(), bundleName = BundleName("billing"))
-    val signed = signer.sign(Query.Entrypoint("authz/allow"), Value.of("user" to "alice"), Obj.EMPTY, Principal("https://login.example.com", "billing"), include = Inclusion.entries.toSet())
+    val signed = signer.sign(Query.Entrypoint("authz/allow"), Value.of("user" to "alice"), Obj.EMPTY, Principal("https://login.example.com", "billing"), include = setOf(Inclusion.INPUT, Inclusion.DATA, Inclusion.POLICY))
     return String(Base64.getDecoder().decode(((JsonReader.parse(signed.envelope) as Obj)[Str("payload")] as Str).value))
 }

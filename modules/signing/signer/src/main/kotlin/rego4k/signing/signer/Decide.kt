@@ -1,6 +1,7 @@
 package rego4k.signing.signer
 
 import rego4k.Rego
+import rego4k.builtins.contexts.ImpureCalls
 import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
@@ -20,13 +21,15 @@ import java.time.ZoneId
 /**
  * Evaluates [query] with [input] and [data] at [timestamp], with the [localZone] and the [runtime], and gives the
  * decision for [principal]. [policy] is the hash of the bundle of this policy, [bundle] is its name, if it has one, and
- * [policySource] is the SHA-256 of its source (see `PolicySource`). The decision includes no values.
+ * [policySource] is the SHA-256 of its source (see `PolicySource`). The decision includes no values. [impureCalls] makes
+ * each call of an impure builtin, for example a `CallRecorder` or a `CallReplay`.
  * The principal and the name have no effect on the evaluation. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
  */
 fun Rego.Policy.decide(
     policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Value, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId, runtime: Value,
+    impureCalls: ImpureCalls = ImpureCalls.LIVE,
 ): Decision {
-    val result = prepare(query.source).result(input, data, timestamp = timestamp, localZone = localZone, runtime = runtime)
+    val result = prepare(query.source).result(input, data, timestamp = timestamp, localZone = localZone, runtime = runtime, impureCalls = impureCalls)
     val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
     return Decision(query, output, timestamp, result.provided, policy, bundle, policySource, Sha256.of(input), Sha256.of(data), principal, REGO4K_VERSION, result.calledImpureBuiltin)
 }
@@ -38,10 +41,10 @@ fun Rego.Policy.decide(
  */
 fun Rego.Policy.decide(
     policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Source?, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId,
-    runtime: Value, withValues: Boolean,
+    runtime: Value, withValues: Boolean, impureCalls: ImpureCalls = ImpureCalls.LIVE,
 ): Decision {
     val prepared = prepare(query.source)
-    val recorded = prepared.recorded(input, data) { lazyInput, lazyData -> prepared.result(lazyInput, lazyData, timestamp = timestamp, localZone = localZone, runtime = runtime) }
+    val recorded = prepared.recorded(input, data) { lazyInput, lazyData -> prepared.result(lazyInput, lazyData, timestamp = timestamp, localZone = localZone, runtime = runtime, impureCalls = impureCalls) }
     val result = recorded.result
     val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
     val reads = recorded.reads.compact().filter { it.root == "input" }.map { SignedRead.of(it, withValues) }

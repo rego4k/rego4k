@@ -68,7 +68,7 @@ class CosignTest {
     fun `cosign verifies a signed decision with values`(@TempDir dir: Path) {
         val keys = TestKeys.of(SignatureAlgorithm.ES256)
         dir.resolve("key.pem").writeText(keys.verification.text)
-        assertVerifies(dir, SigningKey("decisions", keys.signing, null), listOf("--key", "key.pem"), Inclusion.entries.toSet())
+        assertVerifies(dir, SigningKey("decisions", keys.signing, null), listOf("--key", "key.pem"), setOf(Inclusion.INPUT, Inclusion.DATA, Inclusion.POLICY))
     }
 
     /** cosign verifies a signed input of [InputSigner] as it verifies a decision, with the predicate type of an input. */

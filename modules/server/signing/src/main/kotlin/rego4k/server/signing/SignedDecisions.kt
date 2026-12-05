@@ -47,7 +47,8 @@ object SignedDecisions {
      * The module that signs the decisions of the [bundles] with the [signingKey].
      *
      * If [dangerouslySignImpureDecisions] is true, the module also signs a decision whose query called an impure builtin,
-     * for example `http.send`. Nobody can evaluate such a query again and get the same facts. Thus an auditor cannot
+     * for example `http.send`, with no record of the calls (see [Inclusions.dangerouslyAllowCallsInAttestations]). Nobody
+     * can evaluate such a query again and get the same facts. Thus an auditor cannot
      * find a wrong output, for example after another service gave a false response. Turn it on only if the readers of
      * the decisions trust the server and those services, and do not need to reproduce the output.
      *
@@ -64,7 +65,7 @@ object SignedDecisions {
     ): ServerModule =
         ServerModule(
             "signing",
-            Routes(Signers(bundles, signingKey, pure = !dangerouslySignImpureDecisions), signedInputs, inclusions, bundles.rego.clock).routes,
+            Routes(Signers(bundles, signingKey, pure = !dangerouslySignImpureDecisions, recordCalls = inclusions.dangerouslyAllowCallsInAttestations), signedInputs, inclusions, bundles.rego.clock).routes,
             DocumentPaths.joined("/v1/signed/data"),
         )
 

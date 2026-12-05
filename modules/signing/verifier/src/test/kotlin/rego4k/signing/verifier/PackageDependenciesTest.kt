@@ -13,7 +13,8 @@ class PackageDependenciesTest {
 
     /**
      * A system that receives decisions only verifies them. Thus the verifier uses only `rego4k-signing-utils`, the values
-     * and the JSON text of core, the provided values of a query, and the reads of a lazy input (`rego4k.sources.reads`).
+     * and the JSON text of core, the provided values of a query, the reads of a lazy input (`rego4k.sources.reads`), and
+     * the record of the calls of impure builtins (`rego4k.builtins.calls`).
      * It does not use the engine, bundles or http4k.
      */
     @Test
@@ -21,7 +22,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.signing.verifier..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackages("rego4k..", "org.http4k..").or(
-                    resideInAnyPackage("rego4k.signing..", "rego4k.values..", "rego4k.encodings..", "rego4k.builtins.contexts..", "rego4k.sources.reads.."),
+                    resideInAnyPackage("rego4k.signing..", "rego4k.values..", "rego4k.encodings..", "rego4k.builtins.contexts..", "rego4k.sources.reads..", "rego4k.builtins.calls.."),
                 ),
             )
             .check(module)

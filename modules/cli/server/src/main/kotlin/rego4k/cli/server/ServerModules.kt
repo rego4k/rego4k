@@ -52,7 +52,7 @@ class ServerModules(line: CommandLine) {
     init {
         if (signingKey == null && signedInputs != null) throw UsageException("--upstream-key, --upstream-authority and --signed-input need --signing-key")
         if (signingKey == null && INCLUSION_FLAGS.any { line.texts(it).isNotEmpty() }) {
-            throw UsageException("--allow-input-in-attestations, --dangerously-allow-policy-in-attestations, --dangerously-allow-data-in-attestations and --include-in-attestations need --signing-key")
+            throw UsageException("--allow-input-in-attestations, --dangerously-allow-policy-in-attestations, --dangerously-allow-data-in-attestations, --dangerously-allow-calls-in-attestations and --include-in-attestations need --signing-key")
         }
     }
 
@@ -106,6 +106,7 @@ class ServerModules(line: CommandLine) {
             dangerouslyAllowPolicyInAttestations = line.bool(InclusionFlags.POLICY.name),
             dangerouslyAllowDataInAttestations = line.bool(InclusionFlags.DATA.name),
             default = InclusionFlags.items(line, INCLUDE, inputFlag = ALLOW_INPUT),
+            dangerouslyAllowCallsInAttestations = line.bool(InclusionFlags.CALLS.name),
         )
 
         /** The principal of each request: the command line authenticates nobody. */

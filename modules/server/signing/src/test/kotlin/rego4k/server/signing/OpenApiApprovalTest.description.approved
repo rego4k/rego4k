@@ -214,7 +214,7 @@
         "operationId": "postBundles_name_V1SignedData",
         "parameters": [
           {
-            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data, policy and calls. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
             "in": "query",
             "name": "include",
             "required": false,
@@ -347,7 +347,7 @@
         "operationId": "postBundles_name_V1SignedData_path",
         "parameters": [
           {
-            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data, policy and calls. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
             "in": "query",
             "name": "include",
             "required": false,
@@ -489,7 +489,7 @@
         "operationId": "postV1SignedData",
         "parameters": [
           {
-            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data, policy and calls. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
             "in": "query",
             "name": "include",
             "required": false,
@@ -613,7 +613,7 @@
         "operationId": "postV1SignedData_path",
         "parameters": [
           {
-            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data and policy. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
+            "description": "The values that the signed decision includes next to their SHA-256, with a comma between them: input, data, policy and calls. An empty value includes no values. Without the parameter, the decision includes the default values of the server. A server refuses an item that it does not allow (400).",
             "in": "query",
             "name": "include",
             "required": false,

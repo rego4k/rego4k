@@ -183,7 +183,7 @@ class DecisionSigningCommandsTest {
         for ((include, error) in listOf(
             "data" to "--include=data needs --dangerously-allow-data-in-attestations",
             "policy" to "--include=policy needs --dangerously-allow-policy-in-attestations",
-            "input,secrets" to "--include: 'secrets' is not an item of a decision. The items are input, data, policy",
+            "input,secrets" to "--include: 'secrets' is not an item of a decision. The items are input, data, policy, calls",
         )) {
             val run = run("sign-decision", "-b", bundle, "-i", input, *signingKey, "--include", include, "authz/allow")
             assertEquals(1, run.exitCode, include)

@@ -64,8 +64,9 @@ If the authentication filter gives a request no principal, the server gives 500.
 
 ### Defaults
 
-- **The server does not sign an impure decision.** If the query calls an impure builtin, for example `http.send` or
-  `rand.intn`, nobody can reproduce the output. Thus the server gives 500 with the code `internal_error`. To sign such
+- **The server does not sign an impure decision without a record of its calls.** If the query calls an impure builtin,
+  for example `http.send` or `rand.intn`, nobody can reproduce the output without a record of the calls (see
+  `dangerouslyAllowCallsInAttestations` below). Thus the server gives 500 with the code `internal_error`. To sign such
   decisions, give `dangerouslySignImpureDecisions = true`. The decision then has `calledImpureBuiltin: true`. **The danger:**
   an auditor cannot find a wrong output, for example after another service gave a false response to `http.send`. Turn it
   on only if the readers of the decisions trust the server and those services, and do not need to reproduce the output.
@@ -99,10 +100,17 @@ SignedDecisions.module(catalog, signingKey, inclusions = inclusions)
   example, it sees the lists of users, the limits, and the keys or tokens in the data files. A caller can ask for a
   decision only to read the data. Turn it on only if each caller may see all of the data, or if the data holds nothing
   secret.
+- `dangerouslyAllowCallsInAttestations`: the server records the calls of impure builtins of each query, for example
+  `http.send`, and a request can ask for the record with `calls`. The policy then gets only what the record holds, on
+  each request, so a caller cannot change what the policy sees. A decision with the record can be reproduced. **The
+  danger:** the server sends requests with its own credentials, so each caller of the route, and each system that later
+  reads a decision, sees what those requests got, for example a response body of an internal service. The default
+  filters never record an `Authorization` header, a cookie, the query of a URL or the key of a signed token. Turn it on
+  only if each caller may see the responses of the services that the policies call.
 - `default`: the values of a decision for a request with no parameter `include`. The server must allow each of them.
   If it does not, the constructor throws an `IllegalArgumentException`.
 
-A request selects the values with the query parameter `include`, a list of `input`, `data` and `policy` with a comma
+A request selects the values with the query parameter `include`, a list of `input`, `data`, `policy` and `calls` with a comma
 between them. An empty value asks for no values. Without the parameter, the decision has the `default` values:
 
 ```sh
@@ -116,7 +124,7 @@ A request for an item that the server does not allow, or for an unknown item, ge
 |---|---|
 | `?include=data` on a server without `dangerouslyAllowDataInAttestations` | `include: the server does not include data in a signed decision. It allows only input and policy` |
 | `?include=input` on a server that allows no values | `include: the server does not include input in a signed decision. It includes no values` |
-| `?include=secrets` | `include: 'secrets' is not an item of a decision. The items are input, data, policy` |
+| `?include=secrets` | `include: 'secrets' is not an item of a decision. The items are input, data, policy, calls` |
 
 A verifier checks each value against its SHA-256 (see
 [Values in a signed decision](../../signing/verifier/README.md#values-in-a-signed-decision)). A decision with the

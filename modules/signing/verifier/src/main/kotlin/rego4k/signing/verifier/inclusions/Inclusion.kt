@@ -22,6 +22,14 @@ enum class Inclusion(val id: String) {
      * their Rego confidential, so a decision server includes it only with the option `dangerouslyAllowPolicyInAttestations`.
      */
     POLICY("policy"),
+
+    /**
+     * The record of the calls of impure builtins, for example the responses of `http.send`, with only the parts that
+     * the filters of the signer allow (see `CallFilter`). A decision with it can be reproduced. A server can send
+     * requests with its own credentials, so a decision server includes it only with the option
+     * `dangerouslyAllowCallsInAttestations`.
+     */
+    CALLS("calls"),
     ;
 
     companion object {
