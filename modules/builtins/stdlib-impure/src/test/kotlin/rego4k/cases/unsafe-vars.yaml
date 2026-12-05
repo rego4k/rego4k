@@ -198,7 +198,7 @@ cases:
     f(x) := 0
   query: "x := data.p.f(1) with data.p.f as count"
   want_result: []
-# OPA binds a var to an object whose key refers to the var: a cyclic term. OPA crashes if it reads the var.
+# A var that an object key of its own pattern binds is a cyclic term. rego4k leaves the var unbound.
 - note: "unsafevars/an object key refers to the var that the object binds"
   query: "x := [1 | v = {v: 1}]"
   want_result: [{"x": [1]}]
