@@ -3,18 +3,10 @@ like the current time, and the policy itself.
 
 This means we can issue a signed attestation that can be trusted by any consumer that trusts your rego4k app's signing key.
 
+Optionally, the attestation also holds a record of the calls of impure builtins such as `http.send`, so that the decision can be reproduced.
+
 [`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) signs each decision as an [in-toto Statement v1](https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md) 
 in a [DSSE envelope](https://github.com/secure-systems-lab/dsse). This is the **attestation format** of [SLSA](https://slsa.dev), which supply-chain tools already read.
-
-- The **subject** is the SHA-256 of the input.
-- The **predicate type** is `https://rego4k.dev/decision/v3`.
-- The **predicate** holds the:
-  - entrypoint
-  - output
-  - time
-  - hashes of the policy bundle and the data 
-  - any platform-provided values that the query read
-  - the principal that sent the input
 
 [cosign](https://docs.sigstore.dev/cosign/), the signing tool of the Sigstore project, can verify the attestation with:
 

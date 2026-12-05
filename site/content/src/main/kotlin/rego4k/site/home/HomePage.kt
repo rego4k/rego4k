@@ -235,7 +235,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         band(
             "debugger",
             "band band-wide",
-            { +"Host a step-through Rego debugger inside your site" },
+            { +"Host a step-through, time-travelling Rego debugger inside your site" },
             wide = true
         ) {
             figure("screenshot band-example") {
@@ -264,7 +264,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         band("parts", "band band-split flip", { +"Hackable, composable, pluggable" }) {
             unsafe { +parts.html("ReplaceableParts.kt", "rego4k-core", "band-example") }
         }
-        band("http4k", "band band-split", { +"http4k + Datastar integrations to build your own policy server" }) {
+        band("http4k", "band band-split", { +"http4k + Datastar integrations to build your own policy server, with bridges into Spring, Ktor, etc." }) {
             unsafe { +http4k.html("AdminApplication.kt", "rego4k-server-core, rego4k-server-debugger", "band-example") }
         }
     }
@@ -321,7 +321,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
                 "time.date",
                 "opa.runtime"
             )
-            kind("Builtin.Impure", "something that nobody can give again", "rand.intn", "http.send", "uuid.rfc4122")
+            kind("Builtin.Impure", "something outside the query", "rand.intn", "http.send", "uuid.rfc4122")
         }
     }
 
@@ -479,10 +479,10 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             "ast" to "The AST as Kotlin data",
             "shaking" to "Tree shaking",
             "signed" to "Signed in-toto statements for SLSA",
-            "debugger" to "Host a step-through Rego debugger inside your site",
+            "debugger" to "Host a step-through, time-travelling Rego debugger inside your site",
             "deterministic" to "Reproducible decisions, by choice",
             "parts" to "Hackable, composable, pluggable",
-            "http4k" to "http4k + Datastar integrations to build your own policy server",
+            "http4k" to "http4k + Datastar integrations to build your own policy server, with bridges into Spring, Ktor, etc.",
         )
     }
 }
