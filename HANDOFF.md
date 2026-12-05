@@ -618,8 +618,9 @@ The modules are:
   against the command line, `OpaServer` against `opa run --server`, `OpaServer` against rego4k's server, and the
   embedded `Toolchain`. A case names each engine that differs, with the reason. See its README for the differences.
 - `modules/testing` (see its README): the Rego tests of policies, as `opa test` of OPA 1.23.0 runs them.
-  - `modules/testing/core` (`rego4k-testing-core`): `TestRunner(rego, filter, strictBuiltinErrors, traced)` gives a
-    `TestResult` for each test rule. `PrettyReport` gives the text of `opa test` and `opa test -v`. `PolicyFiles` reads
+  - `modules/testing/core` (`rego4k-testing-core`): `TestRunner(rego, filter, strictBuiltinErrors, traced, parallel)`
+    runs up to `parallel` tests at the same time (by default the number of processors) and gives a `TestResult` for each
+    test rule in file and rule order. `PrettyReport` gives the text of `opa test` and `opa test -v`. `PolicyFiles` reads
     the files of `opa test <path>` (each `.json` and `.yaml` file is data at the path of its directory) and of
     `opa test --bundle <path>`. Its README lists the behaviour of `opa test` and the differences.
   - The runner parses the modules, and `TestRules` does the two rewrites of OPA's runner: a second rule of a test gets
