@@ -1,5 +1,7 @@
-We ship an OPA-compatible http server and command line jar. But primarily we are a **toolkit** you can use to build 
-applications that require policy-as-code as one part of a larger offering.
+We ship a batteries-included, OPA-compatible http server and command line jar that work on their own. 
+
+But primarily we are a **toolkit** you can use to build applications that require policy-as-code as one part of a larger 
+offering.
 
 The engine, the builtins, the bundles, the servers and the debugger are **separate Maven modules**, so you add only the 
 ones that you need. See [Modules](/docs/modules/).
@@ -13,4 +15,4 @@ by **constructor injection**. You can **wrap, replace or decorate** any part, an
 
 We use a `@Rego4kVolatile` annotation to indicate code that is not intended to be part of the public API, rather than 
 making members `internal` or `private`. This means you can `@OptIn` and use anything we have built that you might find
-useful.
+useful, whether that was our intention or not.
