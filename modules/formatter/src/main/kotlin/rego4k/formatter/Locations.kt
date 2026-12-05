@@ -68,11 +68,15 @@ import rego4k.optins.Rego4kVolatile
         return i
     }
 
-    /** The [Loc] of the text from [start] to [end]. */
+    /**
+     * The [Loc] of the text from [start] to [end]. The location of a term in parentheses keeps the row and the column of
+     * the inner term, but its text spans the parentheses. Thus `offset + text.length` of such a value can reach past the
+     * end of the source, for example in `r := (1 < 3)` without a line break after it. The end clamps to the source.
+     */
     fun loc(start: Int, end: Int): Loc {
         var line = lineStarts.binarySearch(start)
         if (line < 0) line = -line - 2
-        return Loc(line + 1, start - lineStarts[line] + 1, start, text.substring(start, end))
+        return Loc(line + 1, start - lineStarts[line] + 1, start, text.substring(start, minOf(end, text.length)))
     }
 }
 

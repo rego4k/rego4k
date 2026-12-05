@@ -87,4 +87,10 @@ class FormatterTest {
     fun `a source that does not parse gives the error of the parser`() {
         assertThrows<RegoException> { Formatter.format("package a\np := \n") }
     }
+
+    /** The fuzzer found this: a value in parentheses at the end of the source, without a line break, crashed the formatter. */
+    @Test
+    fun `a value in parentheses at the end of the source formats`() {
+        assertEquals("package p\n\nr4 := 1 < 3\n", Formatter.format("package p\n\nr4 := (1 < 3)"))
+    }
 }
