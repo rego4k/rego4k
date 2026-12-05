@@ -1,3 +1,5 @@
+@file:JvmName("StandardBuiltins")
+
 package rego4k.full
 
 import rego4k.builtins.Builtins
@@ -23,3 +25,6 @@ import rego4k.yaml.yaml
  */
 fun Builtins.Companion.stdlib(regex: RegexEngine): Builtins =
     Builtins.Pure.stdlib(regex) + Builtins.Provided.stdlib + Builtins.Impure.stdlib + Builtins.yaml
+
+/** All builtins of OPA's standard library that rego4k provides, for callers that do not use Kotlin companion extensions. */
+fun stdlib(regex: RegexEngine): Builtins = Builtins.stdlib(regex)

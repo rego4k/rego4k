@@ -1,3 +1,5 @@
+@file:JvmName("BuiltinArgs")
+
 package rego4k.builtins
 
 import rego4k.values.*

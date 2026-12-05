@@ -1,3 +1,5 @@
+@file:JvmName("ProvidedBuiltins")
+
 package rego4k.provided
 
 import rego4k.builtins.Builtins
@@ -20,3 +22,6 @@ private val provided by lazy { Builtins.of(Time.all + Opa.all) }
  */
 val Builtins.Provided.stdlib: Builtins
     get() = rego4k.provided.provided
+
+/** The provided builtins of OPA's standard library, for callers that do not use Kotlin object extensions. */
+fun stdlib(): Builtins = Builtins.Provided.stdlib

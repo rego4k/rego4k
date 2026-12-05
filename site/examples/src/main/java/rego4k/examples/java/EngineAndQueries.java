@@ -15,9 +15,9 @@ import rego4k.evaluator.tracers.TraceEvent;
 import rego4k.evaluator.tracers.explanations.Explanation;
 import rego4k.parser.grammar.Parser;
 import rego4k.partial.PartialResult;
-import rego4k.provided.ProvidedKt;
+import rego4k.provided.ProvidedBuiltins;
 import rego4k.re2.Re2Engine;
-import rego4k.stdlib.StdlibKt;
+import rego4k.stdlib.PureBuiltins;
 import rego4k.values.Obj;
 import rego4k.values.Value;
 
@@ -47,8 +47,8 @@ public final class EngineAndQueries {
      * Builds a pure engine with a fixed clock, zone, and cache.
      */
     public static Rego reproducibleEngine(Instant fixedTime, RegoCache cache) {
-        Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE)
-            .plus(ProvidedKt.getStdlib(Builtins.Provided.INSTANCE));
+        Builtins builtins = PureBuiltins.stdlib(Re2Engine.INSTANCE)
+            .plus(ProvidedBuiltins.stdlib());
         return Rego.builder(builtins)
             .clock(InstantSource.fixed(fixedTime))
             .localZone(ZoneId.of("Europe/London"))
@@ -152,7 +152,7 @@ public final class EngineAndQueries {
      */
     public static List<String> decorateParser(Path policies) {
         List<String> parsed = new ArrayList<>();
-        Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE);
+        Builtins builtins = PureBuiltins.stdlib(Re2Engine.INSTANCE);
         Parser delegate = Parser.create(builtins);
         Parser recording = new Parser() {
             @Override

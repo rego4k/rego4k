@@ -1,3 +1,5 @@
+@file:JvmName("YamlBuiltins")
+
 package rego4k.yaml
 
 import rego4k.types.ScalarType
@@ -46,3 +48,6 @@ private val yamlBuiltins = Builtins.of(
  * ```
  */
 val Builtins.Companion.yaml: Builtins get() = yamlBuiltins
+
+/** The `yaml.*` builtins of OPA, for callers that do not use Kotlin companion extensions. */
+fun yaml(): Builtins = Builtins.yaml

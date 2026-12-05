@@ -1,3 +1,5 @@
+@file:JvmName("ImpureBuiltins")
+
 package rego4k.impure
 
 import rego4k.builtins.Builtins
@@ -29,3 +31,6 @@ private val impure by lazy {
  */
 val Builtins.Impure.stdlib: Builtins
     get() = rego4k.impure.impure
+
+/** The impure builtins of OPA's standard library, for callers that do not use Kotlin object extensions. */
+fun stdlib(): Builtins = Builtins.Impure.stdlib

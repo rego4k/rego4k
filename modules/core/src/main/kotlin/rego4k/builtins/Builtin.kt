@@ -72,6 +72,8 @@ sealed class Builtin(
         val impl: (PureBuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative, calls, description) {
         companion object {
+            @JvmStatic
+            @JvmName("create")
             operator fun invoke(
                 name: String,
                 type: FunctionType,
@@ -80,7 +82,14 @@ sealed class Builtin(
                 fn: PureBuiltinContext.(List<Value>) -> Value?,
             ): Pure = Pure(name, type, isGenerative = false, calls, description) { context, args -> listOfNotNull(context.fn(args)) }
 
+            /** A pure builtin with [name], [type], and implementation [fn], for Java callers. */
+            @JvmStatic
+            fun of(name: String, type: FunctionType, fn: PureBuiltinContext.(List<Value>) -> Value?): Pure =
+                invoke(name, type, fn = fn)
+
             /** A builtin with [arity] arguments of any type, and a result of any type. */
+            @JvmStatic
+            @JvmName("of")
             operator fun invoke(name: String, arity: Int, fn: PureBuiltinContext.(List<Value>) -> Value?): Pure =
                 invoke(name, Type.anyFunction(arity), fn = fn)
 
@@ -95,6 +104,7 @@ sealed class Builtin(
              * Builtin.Pure.generative("walk", Type.function("x" to Type.ANY, result = "output" to ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args -> nodesOf(args[0]) }
              * ```
              */
+            @JvmStatic
             fun generative(name: String, type: FunctionType, description: String? = null, fn: PureBuiltinContext.(List<Value>) -> List<Value>): Pure =
                 Pure(name, type, isGenerative = true, calls = emptySet(), description) { context, args -> context.fn(args) }
         }
@@ -117,6 +127,8 @@ sealed class Builtin(
         val impl: (ProvidedBuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative = false, calls, description) {
         companion object {
+            @JvmStatic
+            @JvmName("create")
             operator fun invoke(
                 name: String,
                 type: FunctionType,
@@ -124,6 +136,11 @@ sealed class Builtin(
                 description: String? = null,
                 fn: ProvidedBuiltinContext.(List<Value>) -> Value?,
             ): Provided = Provided(name, type, calls, description) { context, args -> listOfNotNull(context.fn(args)) }
+
+            /** A provided builtin with [name], [type], and implementation [fn], for Java callers. */
+            @JvmStatic
+            fun of(name: String, type: FunctionType, fn: ProvidedBuiltinContext.(List<Value>) -> Value?): Provided =
+                invoke(name, type, fn = fn)
         }
     }
 
@@ -146,6 +163,8 @@ sealed class Builtin(
         val impl: (BuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative = false, calls, description) {
         companion object {
+            @JvmStatic
+            @JvmName("create")
             operator fun invoke(
                 name: String,
                 type: FunctionType,
@@ -154,6 +173,11 @@ sealed class Builtin(
                 record: CallFilter = CallFilter.NONE,
                 fn: BuiltinContext.(List<Value>) -> Value?,
             ): Impure = Impure(name, type, calls, description, record) { context, args -> listOfNotNull(context.fn(args)) }
+
+            /** An impure builtin with [name], [type], and implementation [fn], for Java callers. */
+            @JvmStatic
+            fun of(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> Value?): Impure =
+                invoke(name, type, fn = fn)
         }
     }
 }

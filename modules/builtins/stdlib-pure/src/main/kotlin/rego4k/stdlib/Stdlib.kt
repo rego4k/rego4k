@@ -1,3 +1,5 @@
+@file:JvmName("PureBuiltins")
+
 package rego4k.stdlib
 
 import rego4k.builtins.Builtin
@@ -97,3 +99,6 @@ fun Builtins.Pure.stdlib(regex: RegexEngine): Builtins {
     val regexes = RegexCache(regex)
     return pureWithoutRegex + Builtins.of(Regex.all(regexes) + JsonSchema(regexes).all)
 }
+
+/** The pure builtins of OPA's standard library, for callers that do not use Kotlin object extensions. */
+fun stdlib(regex: RegexEngine): Builtins = Builtins.Pure.stdlib(regex)

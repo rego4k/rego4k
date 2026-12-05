@@ -17,6 +17,8 @@ import rego4k.compiler.Compiler;
 import rego4k.errors.RegoException;
 import rego4k.evaluator.Evaluator;
 import rego4k.evaluator.QueryResult;
+import rego4k.full.StandardBuiltins;
+import rego4k.impure.ImpureBuiltins;
 import rego4k.partial.PartialResult;
 import rego4k.re2.Re2Engine;
 import rego4k.signing.verifier.Decision;
@@ -24,7 +26,8 @@ import rego4k.signing.verifier.Principal;
 import rego4k.signing.verifier.Sha256;
 import rego4k.signing.verifier.bundles.BundleName;
 import rego4k.signing.verifier.inputs.SignedInput;
-import rego4k.stdlib.StdlibKt;
+import rego4k.stdlib.PureBuiltins;
+import rego4k.yaml.YamlBuiltins;
 import rego4k.testing.Outcome;
 import rego4k.testing.junit.RegoTests;
 import rego4k.values.Bool;
@@ -161,7 +164,7 @@ class JavaErgonomicsTest {
 
     @Test
     void buildersSupportAllOptions() {
-        Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE);
+        Builtins builtins = PureBuiltins.stdlib(Re2Engine.INSTANCE);
         Builtins withMeta = builtins.plus(RegoKt.getMetadataBuiltins());
         Rego rego = Rego.builder(builtins)
             .compiler(Compiler.create(withMeta.getTypes(), builtins.getGenerative()))
@@ -217,6 +220,17 @@ class JavaErgonomicsTest {
 
         QueryResult closedResult = CustomBuiltins.callProvidedBuiltin(Instant.parse("2026-06-15T22:00:00Z"));
         assertEquals(List.of(), closedResult.getExpressions());
+
+        QueryResult diceResult = CustomBuiltins.callImpureBuiltin();
+        assertEquals(List.of(List.of(new Num(4))), diceResult.getExpressions());
+        assertTrue(diceResult.getCalledImpureBuiltin());
+
+        assertEquals("bob", CustomBuiltins.callInMemoryHttpSend());
+
+        Builtins all = StandardBuiltins.stdlib(Re2Engine.INSTANCE);
+        assertTrue(all.contains("http.send"));
+        assertTrue(ImpureBuiltins.stdlib().contains("http.send"));
+        assertTrue(YamlBuiltins.yaml().contains("yaml.unmarshal"));
     }
 
     @Test
