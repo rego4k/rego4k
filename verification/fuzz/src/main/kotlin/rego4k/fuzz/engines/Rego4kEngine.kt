@@ -66,17 +66,30 @@ fun outcome(rego: Rego, case: FuzzCase): Outcome = try {
         fun json(values: List<Value>) = values.map { Json.parse(JsonWriter.write(it).toString()) }
         return Outcome.Solutions(residualRows(case.query, json(result.queriesJson()), json(result.supportJson())))
     }
-    val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict).map { row ->
-        val bindings = Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v })
-        Json.parse(JsonWriter.write(bindings).toString()).text()
-    }
-    Outcome.Solutions(rows)
-} catch (e: RegoException) {
-    Outcome.Failure(e.code, e.message)
-} catch (e: Exception) {
-    Outcome.Failure("rego4k_crash", e.toString())
-} catch (e: StackOverflowError) {
-    Outcome.Failure("rego4k_crash", e.toString())
-} catch (e: OutOfMemoryError) {
-    Outcome.Failure("rego4k_crash", e.toString())
+    Outcome.Solutions(bindingRows(policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict)))
+} catch (e: Throwable) {
+    failure(e)
+}
+
+/**
+ * The outcome of the [prepared] query with the [input], [data] and [strict] flag, as [outcome] gives it for a fresh
+ * compile. It catches an exception, so many threads can share one [prepared] query and compare their outcomes.
+ */
+fun outcome(prepared: Rego.Policy.Prepared, input: Value?, data: Value, strict: Boolean): Outcome = try {
+    Outcome.Solutions(bindingRows(prepared.eval(input, data, strict)))
+} catch (e: Throwable) {
+    failure(e)
+}
+
+/** Each solution as the canonical JSON of its bindings, without the vars that the compiler makes (`$...` and `__localq...`). */
+private fun bindingRows(solutions: List<Map<String, Value>>): List<String> = solutions.map { row ->
+    val bindings = Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v })
+    Json.parse(JsonWriter.write(bindings).toString()).text()
+}
+
+/** The outcome of an exception: a [RegoException] keeps its code, and any other exception is a `rego4k_crash`. */
+private fun failure(e: Throwable): Outcome = when (e) {
+    is RegoException -> Outcome.Failure(e.code, e.message)
+    is Exception, is StackOverflowError, is OutOfMemoryError -> Outcome.Failure("rego4k_crash", e.toString())
+    else -> throw e
 }

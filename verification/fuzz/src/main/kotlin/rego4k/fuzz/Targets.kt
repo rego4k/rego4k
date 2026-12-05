@@ -19,6 +19,7 @@ import rego4k.fuzz.shaking.ShakenResultsInOpa
 import rego4k.fuzz.shaking.UnreachableCode
 import rego4k.fuzz.signing.SignedDecisions
 import rego4k.fuzz.suite.suiteCases
+import rego4k.fuzz.threads.ConcurrentResults
 import rego4k.fuzz.targets.Target
 import rego4k.re2.Re2Engine
 import java.io.File
@@ -44,6 +45,7 @@ fun targets(tools: Tools): List<Target<*>> = with(tools) {
         SignedDecisions(),
         BundleArchives(opa),
         EvaluationBudget(),
+        ConcurrentResults(programs),
     )
 }
 

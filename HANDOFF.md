@@ -1920,7 +1920,12 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
        arguments (`numbers.range`, `numbers.range_step`, `net.cidr_expand`). The query must stop with
        `eval_cancel_error`. The sizes are bounded, so a query that does not stop uses bounded memory. The step budget
        does not depend on the speed of the machine, so the target is deterministic.
-    4. One compiled policy on many threads gives the same results as on one thread.
+    4. Done (`threads/results`): the target compiles one policy of a generated program and prepares its query one
+       time. Then many threads evaluate the same prepared query at the same time, with the same input and data, and each
+       thread compares its outcome with the single-threaded outcome. At the same time, the threads compile and evaluate
+       small policies that share a small `RegoCache`, so the cache evicts and recompiles them under contention, and each
+       thread checks that a cached policy gives the value of its own key. The property breaks if a thread gets a
+       different outcome, if the cache returns the policy of another key, or if a thread throws.
     5. The REST API: random and broken requests to rego4k and to `opa run --server`.
     6. The formatter compared with `opa fmt` on generated programs. The formatted text must also parse to the same AST.
     7. The port of Go's X.509 parser, on damaged certificates.
