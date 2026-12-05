@@ -182,6 +182,8 @@ sources and the Javadoc for an IDE.
   uses an empty Gradle home. With a full cache, 52 lines were missing in the file.
 - JavaFX has one jar for each platform. The configuration `javafxOfAllPlatforms` of the debugger holds them all, so
   the file is correct on Linux and on macOS.
+- An IDE reads the `.module` and `.pom` files of `org.apache.groovy` to find the sources of Gradle's Groovy. The file
+  trusts those metadata files, and still checks any Groovy jar.
 
 Some resolutions have no lock:
 - The classpaths of the two settings scripts. They are empty, because the settings scripts apply no plugin. Gradle
