@@ -32,6 +32,7 @@ import rego4k.types.Type
 import rego4k.values.Bool
 import rego4k.values.Obj
 import rego4k.values.Value
+import java.nio.file.Path
 import java.time.Instant
 import java.time.InstantSource
 import java.time.ZoneId
@@ -94,6 +95,12 @@ interface Rego {
      */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy
 
+    /** Compiles one module [source] with the name [fileName], using the [cache]. */
+    fun compile(fileName: String, source: String): Policy = compile(mapOf(RegoFileName(fileName) to RegoFile(source)))
+
+    /** Compiles the `.rego` files at [paths] (each a file or directory), using the [cache]. */
+    fun compileFiles(vararg paths: Path): Policy = compile(*paths)
+
     /** Compiles parsed [modules] with the [compiler], without the [cache]. */
     fun compileModules(modules: List<Module>): Policy
 
@@ -114,6 +121,7 @@ interface Rego {
          * If [strictBuiltinErrors] is true, an error in a builtin stops the query. If it is false, the call is undefined.
          * The [tracer] gets each step of the evaluation. See [Tracer].
          */
+        @JvmOverloads
         fun query(
             query: String,
             input: Value? = null,
@@ -128,9 +136,11 @@ interface Rego {
          * solution, or bindings. This is `ResultSet.Allowed()` of OPA's `rego` package. Use it for a decision such as
          * `data.authz.allow`. Do not count the solutions of [query] for a decision, because `false` gives a solution.
          */
+        @JvmOverloads
         fun allowed(query: String, input: Value? = null, data: Value = Obj.EMPTY): Boolean = prepare(query).allowed(input, data)
 
         /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
+        @JvmOverloads
         fun eval(query: String, input: Value? = null, data: Value = Obj.EMPTY): Value? =
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
@@ -140,6 +150,7 @@ interface Rego {
          * true: the residual queries, and the support modules that they refer to. See [PartialResult]. The [options]
          * control the inlining of rules and the calls of nondeterministic builtins.
          */
+        @JvmOverloads
         fun partial(
             query: String,
             input: Value? = null,
@@ -166,6 +177,7 @@ interface Rego {
 
         inner class Prepared @Rego4kVolatile constructor(private val query: CompiledQuery) {
             /** Evaluates the query. See [Policy.query]. */
+            @JvmOverloads
             fun eval(
                 input: Value? = null,
                 data: Value = Obj.EMPTY,
@@ -175,6 +187,7 @@ interface Rego {
                 result(input, data, strictBuiltinErrors, tracer = tracer).solutions
 
             /** Evaluates the query, and returns true if it allows. See [Policy.allowed]. */
+            @JvmOverloads
             fun allowed(input: Value? = null, data: Value = Obj.EMPTY): Boolean = result(input, data).let { result ->
                 result.solutions.singleOrNull()?.isEmpty() == true && result.expressions.singleOrNull()?.singleOrNull() == Bool.TRUE
             }
@@ -192,12 +205,54 @@ interface Rego {
              * audit.write(recorded.reads.compact())
              * ```
              */
+            @JvmOverloads
             fun recorded(
                 input: Source? = null,
                 data: Value = Obj.EMPTY,
                 mounts: Map<List<String>, Source> = emptyMap(),
                 evaluate: (Value?, Value) -> QueryResult = { lazyInput, lazyData -> result(lazyInput, lazyData) },
             ): Recorded = recorded(compiled, input, data, mounts, evaluate)
+
+            /** Starts a fluent query configuration for [result], for callers that do not use Kotlin named arguments. */
+            fun query(): Query = Query()
+
+            /** Fluent configuration for one [result] evaluation. */
+            inner class Query {
+                private var input: Value? = null
+                private var data: Value = Obj.EMPTY
+                private var strictBuiltinErrors: Boolean = false
+                private var timestamp: Instant? = null
+                private var localZone: ZoneId? = null
+                private var runtime: Value? = null
+                private var tracer: Tracer? = null
+                private var impureCalls: ImpureCalls = ImpureCalls.LIVE
+                private var printHook: PrintHook = PrintHook.NONE
+                private var budget: Budget? = null
+
+                fun input(input: Value?) = apply { this.input = input }
+                fun data(data: Value) = apply { this.data = data }
+                fun strictBuiltinErrors(strict: Boolean) = apply { this.strictBuiltinErrors = strict }
+                fun timestamp(timestamp: Instant) = apply { this.timestamp = timestamp }
+                fun localZone(localZone: ZoneId) = apply { this.localZone = localZone }
+                fun runtime(runtime: Value) = apply { this.runtime = runtime }
+                fun tracer(tracer: Tracer?) = apply { this.tracer = tracer }
+                fun impureCalls(impureCalls: ImpureCalls) = apply { this.impureCalls = impureCalls }
+                fun printHook(printHook: PrintHook) = apply { this.printHook = printHook }
+                fun budget(budget: Budget) = apply { this.budget = budget }
+
+                fun execute(): QueryResult = result(
+                    input = input,
+                    data = data,
+                    strictBuiltinErrors = strictBuiltinErrors,
+                    timestamp = timestamp ?: rego.clock.instant(),
+                    localZone = localZone ?: rego.localZone,
+                    runtime = runtime ?: rego.runtime,
+                    tracer = tracer,
+                    impureCalls = impureCalls,
+                    printHook = printHook,
+                    budget = budget ?: rego.budget,
+                )
+            }
 
             /**
              * Evaluates the query at [timestamp], with the [localZone] and the [runtime], and returns the solutions with
@@ -208,6 +263,7 @@ interface Rego {
              * [printHook] gets the output of each call of `print` (see [PrintHook]). If the evaluation uses more than
              * its [budget], it stops with the error `eval_cancel_error` (see [Budget]).
              */
+            @JvmOverloads
             fun result(
                 input: Value? = null,
                 data: Value = Obj.EMPTY,
@@ -227,7 +283,48 @@ interface Rego {
         }
     }
 
+    /** Fluent builder for [Rego] for callers that do not use Kotlin named arguments. */
+    class Builder(private val builtins: Builtins = Builtins.NONE) {
+        private var parser: Parser? = null
+        private var compiler: Compiler? = null
+        private var evaluator: Evaluator = Evaluator()
+        private var cache: RegoCache = RegoCache.NONE
+        private var clock: InstantSource = InstantSource.system()
+        private var localZone: ZoneId = ZoneId.systemDefault()
+        private var runtime: Value = Obj.EMPTY
+        private var budget: Budget = Budget.UNLIMITED
+        private var pure: Boolean = false
+
+        fun parser(parser: Parser) = apply { this.parser = parser }
+        fun compiler(compiler: Compiler) = apply { this.compiler = compiler }
+        fun evaluator(evaluator: Evaluator) = apply { this.evaluator = evaluator }
+        fun cache(cache: RegoCache) = apply { this.cache = cache }
+        fun clock(clock: InstantSource) = apply { this.clock = clock }
+        fun localZone(localZone: ZoneId) = apply { this.localZone = localZone }
+        fun runtime(runtime: Value) = apply { this.runtime = runtime }
+        fun budget(budget: Budget) = apply { this.budget = budget }
+        fun pure(pure: Boolean) = apply { this.pure = pure }
+
+        fun build(): Rego = invoke(
+            builtins = builtins,
+            parser = parser ?: Parser(builtins),
+            compiler = compiler ?: Compiler((builtins + metadataBuiltins).types, builtins.generative),
+            evaluator = evaluator,
+            cache = cache,
+            clock = clock,
+            localZone = localZone,
+            runtime = runtime,
+            budget = budget,
+            pure = pure,
+        )
+    }
+
     companion object {
+        /** Starts a fluent [Builder] for a [Rego] with [builtins]. */
+        @JvmStatic
+        @JvmOverloads
+        fun builder(builtins: Builtins = Builtins.NONE): Builder = Builder(builtins)
+
         /**
          * The engine of rego4k ([RegoEngine]), with its parts:
          * - [builtins]: the builtins. The engine adds `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the
@@ -250,6 +347,9 @@ interface Rego {
          * val limited = Rego(Builtins.Pure.stdlib(Re2Engine), budget = Budget(time = 2.seconds, steps = 1_000_000))
          * ```
          */
+        @JvmStatic
+        @JvmOverloads
+        @JvmName("create")
         operator fun invoke(
             builtins: Builtins = Builtins.NONE,
             parser: Parser = Parser(builtins),

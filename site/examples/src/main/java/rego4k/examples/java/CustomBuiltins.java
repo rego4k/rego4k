@@ -4,9 +4,6 @@ import rego4k.Rego;
 import rego4k.builtins.ArgumentsKt;
 import rego4k.builtins.Builtin;
 import rego4k.builtins.Builtins;
-import rego4k.builtins.contexts.ImpureCalls;
-import rego4k.builtins.contexts.PrintHook;
-import rego4k.budgets.Budget;
 import rego4k.evaluator.QueryResult;
 import rego4k.re2.Re2Engine;
 import rego4k.stdlib.StdlibKt;
@@ -14,12 +11,10 @@ import rego4k.types.FunctionType;
 import rego4k.types.ScalarType;
 import rego4k.types.Type;
 import rego4k.values.Bool;
-import rego4k.values.Obj;
 import rego4k.values.Str;
 import rego4k.values.Value;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
@@ -52,13 +47,12 @@ public final class CustomBuiltins {
             (ctx, args) -> new Str("hello " + ArgumentsKt.str(args, 0))
         );
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE).plus(hello);
-        Rego rego = regoWithBuiltins(builtins);
-        Rego.Policy policy = EngineAndQueries.compileString(
-            rego,
+        Rego rego = Rego.create(builtins);
+        Rego.Policy policy = rego.compile(
             "greetings.rego",
             "package greetings\n\nmessage := greetings.hello(input.name)\n"
         );
-        return policy.eval("data.greetings.message", input, Obj.EMPTY);
+        return policy.eval("data.greetings.message", input);
     }
 
     /**
@@ -77,39 +71,14 @@ public final class CustomBuiltins {
             }
         );
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE).plus(open);
-        Rego rego = regoWithBuiltins(builtins);
-        Rego.Policy policy = EngineAndQueries.compileString(
-            rego,
+        Rego rego = Rego.create(builtins);
+        Rego.Policy policy = rego.compile(
             "office.rego",
             "package office\n\nallow if office.open()\n"
         );
-        return policy.prepare("data.office.allow").result(
-            null,
-            Obj.EMPTY,
-            false,
-            at,
-            ZoneId.of("UTC"),
-            Obj.EMPTY,
-            null,
-            ImpureCalls.Companion.getLIVE(),
-            PrintHook.Companion.getNONE(),
-            Budget.UNLIMITED
-        );
-    }
-
-    private static Rego regoWithBuiltins(Builtins builtins) {
-        Builtins withMetadata = builtins.plus(rego4k.RegoKt.getMetadataBuiltins());
-        return Rego.Companion.invoke(
-            builtins,
-            rego4k.parser.grammar.Parser.Companion.invoke(builtins, rego4k.parser.grammar.MetadataBlocks.ANNOTATIONS),
-            rego4k.compiler.Compiler.Companion.invoke(withMetadata.getTypes(), builtins.getGenerative()),
-            rego4k.evaluator.Evaluator.Companion.invoke(),
-            rego4k.caches.RegoCache.Companion.getNONE(),
-            java.time.InstantSource.system(),
-            ZoneId.systemDefault(),
-            Obj.EMPTY,
-            Budget.UNLIMITED,
-            false
-        );
+        return policy.prepare("data.office.allow")
+            .query()
+            .timestamp(at)
+            .execute();
     }
 }

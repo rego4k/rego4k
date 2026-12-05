@@ -56,7 +56,7 @@ public final class SigningAndServer {
         Value input,
         Instant fixedTime
     ) throws IOException {
-        Rego rego = EngineAndQueries.reproducibleEngine(fixedTime, RegoCache.Companion.getNONE());
+        Rego rego = EngineAndQueries.reproducibleEngine(fixedTime, RegoCache.NONE);
         Bundle bundle = Bundle.Companion.read(bundlePath);
         String leafKeyPem = Files.readString(certificatesDir.resolve("leaf.key"));
         String chainPem = Files.readString(certificatesDir.resolve("leaf.pem"))

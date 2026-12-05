@@ -23,6 +23,7 @@ fun interface ImpureCalls {
 
     companion object {
         /** Calls each impure builtin. */
+        @JvmField
         val LIVE = ImpureCalls { _, _, call -> call() }
     }
 }

@@ -21,6 +21,9 @@ interface Parser {
 
     companion object {
         /** The parser of this package. See [RegoParser] for the [builtins] and the [metadataBlocks]. */
+        @JvmStatic
+        @JvmOverloads
+        @JvmName("create")
         operator fun invoke(builtins: Builtins = Builtins.NONE, metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS): Parser =
             RegoParser(builtins, metadataBlocks)
     }
