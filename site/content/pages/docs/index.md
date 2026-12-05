@@ -1,12 +1,15 @@
 # rego4k docs
 
+This is the technical reference for rego4k. If you're new here, you might want to start with one of the
+[guides](/guides/).
+
 ## I want to
 
 - **Evaluate a policy** in my Kotlin service: [Make an engine](/docs/engine/#make-an-engine), then
   [the forms of a result](/docs/queries/#the-forms-of-a-result).
 - **Load policies** from a directory: [Compile the modules](/docs/engine/#compile-the-modules).
 - **Load a bundle**: [Read and compile a bundle](/docs/bundles/#read-and-compile-a-bundle).
-- **Convert JSON** from a JSON library to the input of a query: [From JSON](/docs/values/#from-json).
+- **Convert JSON** from my JSON library to the input of a query: [From JSON](/docs/values/#from-json).
 - **Convert Kotlin data** to a value: [From Kotlin data](/docs/values/#from-kotlin-data).
 - **Use the regex semantics of [OPA](https://www.openpolicyagent.org)** (RE2): [The differences](/docs/opa/#the-differences).
 - **Sign each decision**, and verify it with cosign: [Sign a decision](/docs/signing/#sign-a-decision), then
@@ -14,7 +17,7 @@
 - **Step through a policy** in the browser: [Run the debugger alone](/docs/debugger/#run-it-alone).
 - **Shrink a bundle** to the rules of its entrypoints: [Tree shaking](/docs/bundles/#tree-shaking).
 - **Run my Rego tests** in JUnit: [In JUnit](/docs/testing/#in-junit).
-- **Test `http.send`** with no network: [`http.send` in a test](/docs/testing/#httpsend-in-a-test).
+- **Test `http.send`** without a network: [`http.send` in a test](/docs/testing/#httpsend-in-a-test).
 - **Add a builtin** of my own: [A builtin of your own](/docs/builtins/#a-builtin-of-your-own).
 - **Host policies** on a decision server: [The hosted bundles](/docs/server/#the-hosted-bundles).
 - **Replace the `opa` command line**: [Run it](/docs/cli/#run-it).
@@ -23,17 +26,14 @@
 
 ## The code on these pages
 
-Each block of Kotlin and Rego on these pages is a part of a program in
-[`site/examples`](site/examples/README.md). The generator of the site reads the lines between `// example <name>` and
-`// example end` from the program. Below each block, a link goes to these lines on GitHub. A test runs each program
-and examines its result, in each build. Thus a page cannot show code that does not compile, or code that gives another
-result. A test of the site fails if a page of the docs has a block of Kotlin or Rego that is not from `site/examples`.
+It's annoying when the code in the docs doesn't work. So every example of Kotlin and Rego here is part of a real program in
+[`site/examples`](site/examples/README.md), and each build runs them all and checks the results. The link below each example
+takes you to its lines on GitHub.
 
-The programs read the policy of the guides, `authz.rego`. An admin can do anything, and a viewer can read:
+Many of the examples use the same small policy, `authz.rego`. An admin can do anything, and a viewer can read:
 
 ```rego guide-policy
 ```
-
 
 ## The sections
 
@@ -52,5 +52,5 @@ The programs read the policy of the guides, `authz.rego`. An admin can do anythi
 | [The command line](/docs/cli/) | `rego4k` and the commands of `opa`, and a command line with your own builtins. |
 | [OPA and rego4k](/docs/opa/) | The capabilities of OPA as interfaces, and the differences from OPA. |
 
-The README of each module has the details of the module, for example its packages, its tests and its dependencies.
-[Modules](/modules/) lists them.
+If you need to know more about a module, such as its packages or its tests, it has its own README. [Modules](/modules/)
+links to them all.

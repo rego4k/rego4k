@@ -23,6 +23,7 @@ repository holds no generated HTML.
 |---|---|
 | `pages/` | The Markdown pages. `pages/guides/library.md` is the page `/guides/library/`, and `pages/docs/index.md` is the page `/docs/`. `Contents` (in `rego4k.site.pages`) gives their order in the navigation, and the sections of the sidebar of the docs. |
 | `home/` | The prose of each band of the home page, one Markdown file for each band. The template of the home page (`HomePage`) holds the layout, the headings, the facts and the paths. |
+| `VOICE.md` | The voice of the text on the pages, with examples. Read it before you write or change a page. |
 | `design-system/` | The design system: `tokens.css`, `components.html` (the specimen), `DESIGN.md` (its rules and its change log), `assets/` (the logo and the favicon) and `fonts/` (JetBrains Mono). See `DESIGN.md`. |
 | `src/main/kotlin` | The generator. |
 | `src/test/kotlin` | The tests of the site, and the build files that the home page and the guides show (`BuildFilesTest`). |

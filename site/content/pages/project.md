@@ -41,7 +41,7 @@ The **build enforces** part of it:
   thousands of inputs, and include inputs that fail.
 
 **Prose** (KDoc, comments, Markdown, commit messages) is in **Simplified Technical English**. See
-[AGENTS.md](AGENTS.md).
+[AGENTS.md](AGENTS.md). The pages of this site have [a voice of their own](site/content/VOICE.md).
 
 ## Build
 

@@ -1,13 +1,13 @@
 # Test your Rego with JUnit
 
-[`rego4k-testing-junit`](/docs/modules/#rego4k-testing-junit) makes each Rego test a JUnit test, so Gradle, Maven and the IDE run it and show it next to the
-Kotlin tests. The outcomes are the outcomes of `opa test`.
+Teams usually run their Rego tests with `opa test`. If the rest of your tests run in Gradle or Maven, that means a second
+tool, and a second set of results to look at.
 
-Teams write **Rego tests** for their policies: rules whose names start with `test_`. **`opa test`** runs them, apart
-from the build of the application.
+[`rego4k-testing-junit`](/docs/modules/#rego4k-testing-junit) turns each Rego test into a JUnit test instead. Gradle,
+Maven and your IDE can then run them right next to your Kotlin tests, with the same outcomes as `opa test`.
 
-Each block of Kotlin on this page is a part of the complete test class
-[`PolicyTests`](site/examples/src/test/kotlin/rego4k/examples/junit/PolicyTests.kt) in `site/examples`.
+The Kotlin on this page comes from one test class,
+[`PolicyTests`](site/examples/src/test/kotlin/rego4k/examples/junit/PolicyTests.kt).
 
 ## Add the dependencies
 
@@ -16,64 +16,63 @@ Each block of Kotlin on this page is a part of the complete test class
 
 ## Write the Rego tests
 
-Put the tests **next to the policies**, as for `opa test`. These are the tests of the policy `authz.rego` of the
-guides:
+If you already have tests for `opa test`, you can skip to the next section.
+
+Otherwise, put them next to your policies, in rules whose names start with `test_`. These are the tests for
+`authz.rego`, the policy that all the guides use:
 
 ```rego guide-policy-tests
 ```
 
-- A test rule with **test cases** (`test_sums[tc.note] if { ... }`) is a container in JUnit, with a test for each
-  case.
-- A rule whose name starts with **`todo_test_`** is a skipped test.
+A test rule can also have **test cases** (`test_sums[tc.note] if { ... }`). JUnit shows it as a container, with a test for
+each case. And if a test isn't ready yet, start its name with `todo_test_`, and JUnit will skip it.
 
 ## Run them with JUnit
 
-**`RegoTests.junit`** runs the tests of the files at the paths, as `opa test <path>` does, and gives JUnit 5 dynamic
-tests to a `@TestFactory`:
+Give `RegoTests.junit` the paths that you'd give to `opa test`, and return the result from a `@TestFactory`:
 
 ```kotlin junit-policies
 ```
 
-- Each **package** is a container, with a dynamic test for each test rule.
-- A **failure** or an **error** fails its dynamic test. The message is the text of `opa test -v` for the test: the
-  `print` output, the error, and the notes and the failures of the trace.
-- The **source** of each test is the file and the line of the rule, so the IDE goes to the rule from the test.
-- If a module does not **parse or compile**, the factory throws the error.
+You'll see a container for each package, with a test for each of its test rules. Each test knows the file and the line of
+its rule, so your IDE can take you straight there.
 
-To run the tests of a **bundle**, with its manifest, give a `TestRunner` and the bundle. With **`traced = true`**, a
-failure shows the trace:
+When a test fails, its message is what `opa test -v` would print: the `print` output, the error, and the notes and failures
+from the trace. If a module doesn't parse or compile, the factory throws the error.
+
+If you want to test a **bundle**, along with its manifest, pass a `TestRunner` and the bundle. Set `traced = true` to see
+the trace when a test fails:
 
 ```kotlin junit-bundle
 ```
 
 ## Fix the time of a test
 
-A policy that reads the time gives a different result on another day. Give the engine a **fixed clock**, so that the
-test gives the same result on each day.
-
-`time.now_ns` is a **provided builtin**, so add `Builtins.Provided.stdlib`.
+Policies that read the time are awkward to test, because a test that passes today can fail tomorrow. This one only passes
+during working hours:
 
 ```rego guide-hours
 ```
 
+To get the same result every day, give the engine a **fixed clock**. You'll also need to add `Builtins.Provided.stdlib`,
+because `time.now_ns` is a [provided builtin](/builtins/#a-query-result-can-be-reproduced):
+
 ```kotlin junit-clock
 ```
 
-See [A query result can be reproduced](/builtins/#a-query-result-can-be-reproduced).
-
 ## Run them on the command line
 
-**`rego4k test`**, the `test` command of [rego4k's command line](modules/cli/opa/README.md), runs the tests as
-`opa test` does, with the text and the exit codes of `opa test`.
+Sometimes you just want to run the tests from a terminal. For that, use `rego4k test`, which is part of
+[rego4k's command line](modules/cli/opa/README.md). It gives the same text and exit codes as `opa test`.
 
-From the repository, with [just](https://just.systems/), a command runner:
+You can try it from a clone of the repository with [just](https://just.systems/), a command runner:
 
 ```sh
 just test-rego -v ./policies
 ```
 
-A test of rego4k runs **45 `opa test` commands**, with different flags, on 26 directories of policies, through both
-`opa` and `rego4k`. It compares their output and exit codes.
+To check that the two match, we run 47 `opa test` commands with different flags, on 26 directories of policies, through
+both `opa` and `rego4k`. Then we compare their output and exit codes.
 
-The README of [`rego4k-testing-core`](/docs/modules/#rego4k-testing-core) lists the
-**differences** from `opa test`, for example the flags `--coverage` and `--bench`, which rego4k does not have.
+`opa test` can still do some things that rego4k can't, like `--coverage` and `--bench`. The README of
+[`rego4k-testing-core`](/docs/modules/#rego4k-testing-core) lists all the differences.

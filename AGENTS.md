@@ -100,7 +100,10 @@ A small commit is easier to review and to understand. If a change is wrong, a sm
 
 ## Writing: use Simplified Technical English
 
-Write all prose in Simplified Technical English (STE, ASD-STE100). This includes:
+The pages of the site (the Markdown of `site/content/pages` and `site/content/home`, and the text of `HomePage`) do not
+use Simplified Technical English. They follow the voice in `site/content/VOICE.md`. Rule 16 below applies to them too.
+
+Write all other prose in Simplified Technical English (STE, ASD-STE100). This includes:
 - KDoc and code comments.
 - Markdown files, for example `HANDOFF.md` and `verification/benchmark/README.md`.
 - Commit messages.
