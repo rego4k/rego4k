@@ -58,9 +58,12 @@ body {
 #navigation .theme-choice button:hover { color: var(--color-text); }
 #navigation .theme-choice button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-text); }
 
-/* A page that fills the window, as the debugger: the navigation, and the content in all the height below it. */
-body.window { display: flex; flex-direction: column; height: 100vh; }
-body.window main { flex: 1; min-height: 0; }
+/* A page that fills a wide window, as the debugger: the navigation, and the content in all the height below it. In a
+   narrow window, the page scrolls. 901px: the width at which the IDE has columns (see sources.css). */
+@media (min-width: 901px) {
+  body.window { display: flex; flex-direction: column; height: 100vh; }
+  body.window main { flex: 1; min-height: 0; }
+}
 
 /* The pages of the policies. */
 .page main { max-width: var(--page-max); margin: 0 auto; padding: var(--space-8) var(--gutter) var(--space-16); }
@@ -102,7 +105,7 @@ body.window main { flex: 1; min-height: 0; }
 
 /* The page of the decisions: an IDE (see sources.css) in all the height below the navigation. The editor of the input
    fills its column. */
-.decisions main > .ide { height: 100%; }
+@media (min-width: 901px) { .decisions main > .ide { height: 100%; } }
 .decisions h1 { margin: var(--space-1) var(--space-2) var(--space-2); }
 .decisions h1 a { color: var(--color-text); text-decoration: none; }
 .decisions h1 a:hover { color: var(--color-accent); }
@@ -127,6 +130,7 @@ body.window main { flex: 1; min-height: 0; }
 .decisions .example-description code { font: var(--text-xs) var(--font-mono); }
 .decisions .input .text-editor { flex: 1 1 auto; min-height: var(--space-24); }
 .decisions .input textarea.text { height: 100%; resize: none; }
+@media (max-width: 900px) { .decisions .input .text-editor { flex: none; height: 30vh; } }
 .decisions .input textarea.signed-input { font: var(--text-xs)/var(--leading-code) var(--font-mono); padding: var(--space-2) var(--space-3); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); resize: vertical; }
 .decisions .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: var(--space-2) 0 0; font-size: var(--text-sm); }
 .decisions .hint, .decisions .time { color: var(--color-muted); }

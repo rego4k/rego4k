@@ -16,8 +16,8 @@ import kotlinx.html.title
  * function writes the document. It must call [PageElements.head] in the `head`, and [PageElements.content] one time in
  * the `body` at the place of the page.
  *
- * The page fills the height of its box, and the document does not scroll, so give the element around the content a
- * height. Each response of an action patches only the elements of the page, so the parts of the frame stay. [DEFAULT] is
+ * In a wide window, the page fills the height of its box, and the document does not scroll, so give the element around
+ * the content a height there. In a narrow window, the document scrolls. Each response of an action patches only the elements of the page, so the parts of the frame stay. [DEFAULT] is
  * the frame of a page when it runs alone. [DebuggerComponents] gives the look of the parts of the debugger.
  *
  * ```

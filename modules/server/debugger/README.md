@@ -86,6 +86,10 @@ its own box, so the toolbar stays in view while you step. Give the element aroun
 example with a flex layout of your page. The stylesheet of the debugger sets `html, body { height: 100% }`, and limits
 its other rules to the element `#debugger`, so it does not change your navigation.
 
+In a window of at most 900 px, for example on a phone, the parts stack and the page scrolls. The element around the
+content then needs no height. In a replay, the step buttons stay at the top of the window, and the status line stays at
+the bottom. After **Debug**, the page scrolls to the code.
+
 The stylesheets take each colour and font from a custom property of `sources.css`, for example `--bg`, `--panel`,
 `--accent`, `--accent-text`, `--tok-keyword`, `--sans` and `--mono`. To give the debugger the look of your application,
 set these properties on an element around the debugger, for example the `body`. Your values win over the defaults on
@@ -120,7 +124,7 @@ Your pages can also show the files of a bundle as the debugger shows them, witho
 - `on` and `bind` give an element an action of your own routes and a signal.
 - `sourceStyles` writes `sources.css` in the `head`: the colours of the light and the dark theme, the classes of the
   tokens, the explorer, the code view and the editors. An element with the class `ide` is the layout of the debugger:
-  a grid of columns that fills its box, and each column scrolls in its own box. A narrow window stacks the columns.
+  a grid of columns that fills its box, and each column scrolls in its own box. A narrow window stacks the columns, and the page scrolls.
   The debugger writes `debugger.css` after it.
 
 ### The web components
@@ -134,7 +138,7 @@ Datastar.
 | Tag | Script | Attributes | Signals | Kotlin |
 |---|---|---|---|---|
 | `<rego-editor>` | `rego-editor.js` | `language`: `rego`, `json` or `text`. `errors`: the id of the element with the parse errors. | The `textarea` binds the signal of its field, for example `editor`. | `textEditor` |
-| `<scroll-into-view>` | `scroll-into-view.js` | None. The element is hidden. | None. | `scrollIntoView` |
+| `<scroll-into-view>` | `scroll-into-view.js` | `page`: scroll the page, not the box around the parent. The element is hidden. | None. | `scrollIntoView`, `scrollPageIntoView` |
 | `<theme-switch>` | `theme-switch.js` | None. The host writes its buttons. | The action `@choose(choice)`, and the local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. | `Themes` |
 
 To use a component on a page of your application, do these steps:

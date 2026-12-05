@@ -73,10 +73,11 @@ body.alone { margin: 0; background: var(--bg); }
 .text-error { color: var(--error); font-family: var(--mono); font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
 
 /* An IDE: a grid of columns that fills the height of its box. The page does not grow: each part scrolls in its own
-   box. Thus a change of a part does not move the layout. A narrow window stacks the parts. */
+   box. Thus a change of a part does not move the layout. A narrow window stacks the parts, and the page scrolls. */
 .ide { box-sizing: border-box; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
 .ide > * { min-height: 0; overflow: auto; }
 @media (max-width: 900px) {
-  .ide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
-  .ide > nav { max-height: 120px; }
+  .ide { display: flex; flex-direction: column; }
+  .ide > nav { align-self: stretch; max-height: 120px; }
+  .ide .code { max-height: 55vh; }
 }

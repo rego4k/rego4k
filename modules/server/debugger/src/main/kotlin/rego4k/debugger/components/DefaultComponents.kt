@@ -68,8 +68,11 @@ open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : Debu
         // the explorer, the source gets its width.
         main(if (replaying) "ide replaying" else "ide editing") {
             classWhen("explorer-closed", toggles.explorer, open = false)
+            // A phone shows the code and the step buttons first: the page scrolls to them, and the explorer closes.
+            if (replaying) scrollPageIntoView()
             nav("explorer") {
                 id = "explorer-panel"
+                if (replaying) closeWhenNarrow(toggles.explorer)
                 explorerPanel(parts)
             }
             section("sources") {

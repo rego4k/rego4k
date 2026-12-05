@@ -67,7 +67,24 @@ fun FlowContent.scrollIntoView() {
     webComponent(SCROLL_INTO_VIEW) { attributes["hidden"] = "" }
 }
 
-/** The tag of the web component of [scrollIntoView]. */
+/**
+ * When this element shows, the browser scrolls the page, so that the element starts at the top of the window. If the
+ * whole element is in view, the page does not scroll. For example, the source of a replay on a phone, below the
+ * navigation of a host. The function writes the web component of [scrollIntoView] with the attribute `page`.
+ */
+fun FlowContent.scrollPageIntoView() {
+    webComponent(SCROLL_INTO_VIEW) {
+        attributes["hidden"] = ""
+        attributes["page"] = ""
+    }
+}
+
+/** When this element shows in a narrow window, where the parts of an IDE stack (see `sources.css`), the [toggle] closes. */
+fun Tag.closeWhenNarrow(toggle: Toggle) {
+    attributes["data-init"] = "matchMedia('(max-width: 900px)').matches && (${signal(toggle)} = false)"
+}
+
+/** The tag of the web component of [scrollIntoView] and [scrollPageIntoView]. */
 const val SCROLL_INTO_VIEW = "scroll-into-view"
 
 /** The JavaScript condition that the `KeyboardEvent` `evt` is the [key]. */

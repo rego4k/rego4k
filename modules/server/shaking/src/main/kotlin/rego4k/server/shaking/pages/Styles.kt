@@ -3,12 +3,15 @@ package rego4k.server.shaking.pages
 /**
  * The styles of the tree shaking page, after `sources.css` of the debugger, which has the colours, the explorer, the code
  * view, the marks of the deleted and the added lines, and the IDE layout. The rules style only the element of the page,
- * so a host keeps its own font and colours. The page fills the height of its box, and each column scrolls in its own box.
+ * so a host keeps its own font and colours. In a wide window, the
+ * page fills the height of its box, and each column scrolls in its own box. In a narrow window, the page scrolls.
  */
 const val STYLES = """
-html, body { height: 100%; }
-.shaking-signals { height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 var(--sans); }
-#shaking { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
+@media (min-width: 901px) {
+  html, body, .shaking-signals, #shaking { height: 100%; }
+}
+.shaking-signals { background: var(--bg); color: var(--text); font: 14px/1.4 var(--sans); }
+#shaking { display: flex; flex-direction: column; box-sizing: border-box; }
 #shaking > header { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border); }
 #shaking h1 { font-size: 16px; margin: 0; }
 #shaking h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
@@ -54,7 +57,5 @@ html, body { height: 100%; }
 #shaking .legend { max-height: none; margin-bottom: 6px; }
 #shaking .legend .line { white-space: normal; }
 #shaking .panel .files li { cursor: default; }
-@media (max-width: 900px) {
-  #shaking main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-}
+@media (max-width: 900px) { #shaking .explorer { max-height: 240px; } }
 """

@@ -165,7 +165,7 @@ class BrowserTest {
      */
     private fun console(browser: Browser) = browser.console().split('\n').filter { it.isNotEmpty() && "fontshare.com" !in it }
 
-    private companion object {
+    companion object {
         /** A server of the [demo] on a free port. */
         fun serve(demo: Demo): HttpServer = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
             createContext("/", HttpExchangeHandler(demo))

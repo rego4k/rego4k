@@ -54,13 +54,15 @@
 .status.error { color: var(--error); }
 .status.note { color: var(--muted); }
 
-/* The debugger fills the height of its box, and the page itself does not scroll: each column scrolls in its own box.
-   Thus a step that changes the size of a panel does not move the layout, and the toolbar stays in view. A host page
+/* In a wide window, the debugger fills the height of its box, and the page itself does not scroll: each column scrolls in
+   its own box. Thus a step that changes the size of a panel does not move the layout, and the toolbar stays in view. A host page
    that frames the debugger gives the box of the debugger a height. The box is the element .debugger-signals, which holds
    the signals of the page and the element #debugger. */
-html, body { height: 100%; }
-.debugger-signals { height: 100%; }
-#debugger { height: 100%; display: flex; flex-direction: column; }
+@media (min-width: 901px) {
+  html, body { height: 100%; }
+  .debugger-signals, #debugger { height: 100%; }
+}
+#debugger { display: flex; flex-direction: column; }
 #debugger > header { flex: 0 0 auto; }
 /* The element main is an IDE (see sources.css) below the header: the explorer, the sources and, in a replay, the
    panels. If the user closes the explorer, its column is only as wide as its button. */
@@ -70,8 +72,6 @@ html, body { height: 100%; }
 :where(#debugger) main.editing.explorer-closed { grid-template-columns: 40px minmax(0, 1fr); }
 :where(#debugger) main.replaying.explorer-closed { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr); }
 @media (max-width: 900px) {
-  :where(#debugger) main.editing, :where(#debugger) main.editing.explorer-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  :where(#debugger) main.replaying, :where(#debugger) main.replaying.explorer-closed { grid-template-columns: minmax(0, 1fr); }
   /* While the page edits, the explorer has the actions on the files above the tree, so it gets more height. */
   :where(#debugger) main.editing > nav { max-height: 240px; }
 }
@@ -203,4 +203,17 @@ html, body { height: 100%; }
 @media (max-width: 900px) {
   /* The panels stack below the source, and the call stack is shorter. */
   .stack { max-height: 200px; }
+  /* In a replay, the code takes about half of the window, and the step buttons stay at the top of the window while the page
+     scrolls. The boxes around the buttons go away, so that the buttons stick in all the height of the element main. */
+  :where(#debugger) main.replaying :is(.sources, .source-bar) { display: contents; }
+  :where(#debugger) main.replaying .code { flex: none; height: 55vh; max-height: none; }
+  :where(#debugger) main.replaying .controls { position: sticky; top: 0; z-index: 2; flex-wrap: nowrap; justify-content: space-between; }
+  :where(#debugger) main.replaying .controls button { min-width: 44px; min-height: 44px; justify-content: center; }
+  :where(#debugger) main.replaying .query { flex: none; }
+  /* The closed explorer is one row with a name. */
+  :where(#debugger) main.explorer-closed > .explorer .collapse { display: flex; align-items: center; gap: 6px; }
+  :where(#debugger) main.explorer-closed > .explorer .collapse::before { content: "Files"; }
+  /* The status line is at the bottom of the window. Above the code, a longer status would move the code at a step. */
+  #debugger:has(main.replaying) > header { order: 1; position: sticky; bottom: 0; z-index: 2; max-height: 30vh; overflow: auto; background: var(--bg); border-top: 1px solid var(--border); }
+  #debugger:has(main.replaying) h1 { display: none; }
 }
