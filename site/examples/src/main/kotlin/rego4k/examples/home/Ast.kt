@@ -23,7 +23,10 @@ val someInExpr =
             value = Var("role"),
             collection = Ref(
                 head = Var("input"),
-                path = listOf(Scalar(Str("user")), Scalar(Str("roles"))),
+                path = listOf(
+                    Scalar(Str("user")),
+                    Scalar(Str("roles")),
+                ),
             ),
         ),
     )

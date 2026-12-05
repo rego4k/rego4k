@@ -11,7 +11,10 @@ fun auditedRego(): Rego {
     val rego =
         // example home-pure
         // rejects each impure builtin when the builtins are registered
-        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, pure = true)
+        Rego(
+            Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,
+            pure = true,
+        )
         // example end
     return rego
 }

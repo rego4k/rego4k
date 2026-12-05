@@ -50,9 +50,16 @@ fun adminApplication(adminLogin: Filter, adminHome: HttpHandler): HttpHandler {
         }
     }
     // example home-http4k
-    val opa = DecisionServer(Filter.NoOp, listOf(OpaApi.module(bundles)))
+    val opa = DecisionServer(
+        Filter.NoOp,
+        listOf(OpaApi.module(bundles)),
+    )
     // your navigation around it
-    val debugger = Debugger(rego, catalog = myCatalog, frame = adminFrame)
+    val debugger = Debugger(
+        rego,
+        catalog = myCatalog,
+        frame = adminFrame,
+    )
     val application = adminLogin.then(
         routes(
             "/admin" bind GET to adminHome,

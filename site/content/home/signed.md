@@ -19,7 +19,12 @@ in a [DSSE envelope](https://github.com/secure-systems-lab/dsse). This is the **
 [cosign](https://docs.sigstore.dev/cosign/), the signing tool of the Sigstore project, can verify the attestation with:
 
 ```bash
-cosign verify-blob-attestation --type https://rego4k.dev/decision/v2`
+cosign verify-blob-attestation \
+  --key public_key.pem \
+  --signature decision.json \
+  --type https://rego4k.dev/decision/v2 \
+  --insecure-ignore-tlog=true \
+  input.json
 ```
 
 [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier) is a **client-side** library allowing verification of attestations on the JVM.

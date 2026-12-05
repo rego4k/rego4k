@@ -112,6 +112,15 @@ class BrowserTest {
         assertEquals(emptyList<String>(), console(browser))
     }
 
+    /** The reader of the home page sees each line of code on a laptop: no block of code has a scrollbar. */
+    @Test
+    fun `no code of the home page scrolls at 1280 px`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.resize(1280, HEIGHT)
+        browser.open("http://localhost:${server.address.port}/")
+        assertEquals("", browser.text("Array.from(document.querySelectorAll('.code pre')).filter(e => e.scrollWidth > e.clientWidth).map(e => e.closest('.code').querySelector('figcaption').textContent + ': ' + e.scrollWidth + ' > ' + e.clientWidth).join()"))
+    }
+
     /** The files of the tree shaking band: first with the deleted lines marked, and without them after a click on After. */
     @Test
     fun `the switch of the tree shaking band hides the deleted lines, and shows them again`(@TempDir storage: File) {

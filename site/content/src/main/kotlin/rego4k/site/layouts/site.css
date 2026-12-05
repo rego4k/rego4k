@@ -154,6 +154,8 @@ a.chip:hover { border-color: var(--color-accent); }
 /* Getting started: the paths, and the build file */
 .start { padding-block: var(--space-16) var(--space-24); }
 .start-grid { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: start; }
+/* The code of the start section needs the wider column: the names of the modules do not break over lines. */
+@media (min-width: 75rem) { .start-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); } }
 .paths { list-style: none; margin: 0; padding: 0; }
 .paths > li { border-top: var(--line) solid var(--color-border); padding-block: var(--space-6); }
 .paths > li:first-child { border-top: var(--line-strong) solid var(--color-text); }

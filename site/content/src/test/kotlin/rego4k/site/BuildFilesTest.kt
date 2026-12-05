@@ -14,7 +14,9 @@ class BuildFilesTest {
         val buildFile = $$"""
             // example home-build-file
             dependencies {
-                implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
+                implementation(
+                    platform("dev.rego4k:rego4k-bom:$rego4kVersion")
+                )
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
                 // the regex engine of OPA

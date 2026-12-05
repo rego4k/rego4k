@@ -20,7 +20,9 @@ fun timedRego(log: (String) -> Unit): Rego {
         // a decorator of the default parser
         parser = object : Parser by parser {
             override fun parseModule(source: String, file: String) =
-                logTime("parse") { parser.parseModule(source, file) }
+                logTime("parse") {
+                    parser.parseModule(source, file)
+                }
         },
         cache = RegoCache(maxBytes = 64_000_000),
     )
