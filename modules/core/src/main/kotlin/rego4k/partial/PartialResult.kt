@@ -1,6 +1,12 @@
 package rego4k.partial
 
 import rego4k.ast.Body
+import rego4k.ast.terms.Call
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Var
+import rego4k.partial.terms.arrayOf
+import rego4k.partial.terms.transform
 import rego4k.ast.encodings.AstJson
 import rego4k.partial.saves.SupportModule
 import rego4k.partial.saves.SupportRule
@@ -26,8 +32,9 @@ class PartialResult(val queries: List<Body>, val support: List<SupportModule>) {
         )
     }
 
+    /** [b] as JSON. A call `print(a, b)` is OPA's call `internal.print([a, b])`. */
     private fun body(b: Body): Value = Arr(b.mapIndexed { i, e ->
-        JSON.expr(e, i)
+        JSON.expr(transform(e) { t -> if (t is Call && t.opName == "print") Call(PRINT, listOf(arrayOf(t.args))) else null }, i)
     })
 
     private fun rule(r: SupportRule): Value {
@@ -43,5 +50,8 @@ class PartialResult(val queries: List<Body>, val support: List<SupportModule>) {
 
     private companion object {
         val JSON = AstJson(notNodes = false)
+
+        /** The operator of OPA's call of `print`. */
+        val PRINT = Ref(Var("internal"), listOf(Scalar(Str("print"))))
     }
 }

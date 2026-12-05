@@ -156,7 +156,9 @@ class Eval(
                 val t = k.term
                 when {
                     t is Call && Saved.isEquality(e) -> unify(t.args[0], t.args[1]) { cont(iter, advance) }
-                    t is Call && t.opName == "print" -> cont(iter, advance)
+                    // OPA saves a call of `print` if an arg is unknown. `print` has no output arg.
+                    t is Call && t.opName == "print" ->
+                        if (unknownExpr(e, bindings)) saveCall(-1, listOf<Term>(t.op) + t.args) { cont(iter, advance) } else cont(iter, advance)
                     t is Call -> evalCall(listOf<Term>(t.op) + t.args) { cont(iter, advance) }
                     else -> {
                         val rterm = Var("\$_term_${queryId}_$index")
