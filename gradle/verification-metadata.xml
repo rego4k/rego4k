@@ -7,6 +7,7 @@
          <trust file=".*-javadoc[.]jar" regex="true" reason="Only an IDE reads it"/>
          <trust file=".*-sources[.]jar" regex="true" reason="Only an IDE reads it"/>
          <trust file="gradle-[0-9.]+-src[.]zip" regex="true" reason="Only an IDE reads it"/>
+         <trust group="org[.]apache[.]groovy" file=".*[.](module|pom)" regex="true" reason="Only an IDE reads it, to find the sources of Gradle's Groovy"/>
       </trusted-artifacts>
    </configuration>
    <components>
