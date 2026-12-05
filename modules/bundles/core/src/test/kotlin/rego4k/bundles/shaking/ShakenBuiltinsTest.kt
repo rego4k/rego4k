@@ -40,6 +40,12 @@ class ShakenBuiltinsTest {
     }
 
     @Test
+    fun `lists the builtins in the with modifiers of print, because the compiler examines them before it removes them`() {
+        val authz = "package authz\n\nallow if print(1) with input.user as lower(\"A\")\n"
+        assertEquals(setOf("lower"), builtins("authz/policy.rego" to authz))
+    }
+
+    @Test
     fun `lists the builtins that a listed builtin calls`() {
         val authz = "package authz\n\nallow if http.send({\"method\": \"get\", \"url\": input.url}).status_code == 200\n"
         assertEquals(setOf("equal", "http.send", "time.parse_duration_ns", "yaml.unmarshal"), builtins("authz/policy.rego" to authz))
