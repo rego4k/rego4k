@@ -117,7 +117,8 @@ Then a reader has the facts of the decision without access to the system that ma
 data, and of the object of the files. If a SHA-256 is not the SHA-256 in the decision, the verification fails, for
 example with `the SHA-256 of the included input is not the digest of the subject input`. Thus a decision with values
 stays verifiable. `Bundle.hash` covers the data files too, so a verifier cannot compute it from the source alone. The
-SHA-256 of the source is the digest that the files prove.
+SHA-256 of the source is the digest that the files prove. The signer states that the source is from the bundle with
+the hash in `policy.sha256`. To check this, compare `policy.source.sha256` with `Bundle.policySource().sha256` of the bundle.
 
 `Decision.included` gives the values. `Decision.reproduce` uses an included value if the caller does not give the item.
 A decision that includes the input, the data and the policy source reproduces itself:

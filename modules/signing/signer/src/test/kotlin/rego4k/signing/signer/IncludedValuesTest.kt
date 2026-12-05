@@ -130,6 +130,14 @@ class IncludedValuesTest {
     }
 
     @Test
+    fun `a decision of a bundle with a wasm module reproduces itself, though the source has no wasm module`() {
+        val manifest = """{"revision": "r1", "roots": [""], "wasm": [{"entrypoint": "authz/allow", "module": "/policy.wasm"}]}"""
+        val files = bundle.files().filter { (path, _) -> path != ".manifest" } + listOf(".manifest" to manifest.toByteArray(), "/policy.wasm" to ByteArray(4))
+        val signer = DecisionSigner(Bundle.of(files), rego, SigningKey("decisions", keys.signing, null))
+        verifier.verify(signer.sign(Query.Entrypoint("authz/allow"), alice, data, null, include = all).envelope).reproduce(null, rego, null, null)
+    }
+
+    @Test
     fun `an included source of another policy does not reproduce the output`() {
         val decision = verifier.verify(sign(all).envelope)
         val other = PolicySource(mapOf("authz/policy.rego" to "package authz\n\nallow := false\n"))

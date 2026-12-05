@@ -1,5 +1,7 @@
 package rego4k.signing.signer
 
+import rego4k.RegoFile
+import rego4k.RegoFileName
 import rego4k.bundles.Bundle
 import rego4k.bundles.files.Manifest
 import rego4k.signing.verifier.inclusions.PolicySource
@@ -10,6 +12,10 @@ fun Bundle.policySource(): PolicySource =
 
 /**
  * The bundle of this source: its `.rego` files and its `.manifest`, with no data files. `Decision.reproduce` compiles it
- * if the decision includes the policy source and the caller gives no bundle.
+ * if the decision includes the policy source and the caller gives no bundle. This function does not call `Bundle.of`,
+ * because `Bundle.of` rejects a manifest that names a wasm module if the module is missing, and a source has none.
  */
-fun PolicySource.bundle(): Bundle = Bundle.of(files.map { (path, text) -> path to text.toByteArray() })
+fun PolicySource.bundle(): Bundle = Bundle(
+    modules = (files - Manifest.FILE_NAME).map { (path, text) -> RegoFileName(path) to RegoFile(text) }.toMap(),
+    manifest = files[Manifest.FILE_NAME]?.let(::Manifest),
+)
