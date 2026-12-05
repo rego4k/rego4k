@@ -31,22 +31,48 @@ jobs:
             build/bench/*.json
             build/bench/worker-*.log
 
-  # The seed is the date. A new difference does not fail the job: examine the report.
+  # The seed is the date. A new difference does not fail the job: examine the report, in the summary of the job and in the
+  # artifact. On main, the job commits the report to verification/reports only if the targets with findings changed
+  # (verification/reports/README.md). A push with the GITHUB_TOKEN starts no workflow.
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: write # to push the report to main
+    concurrency:
+      group: reports
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/bench-tools
       - run: ./gradlew fuzzNightly
+      - if: always()
+        run: cat build/fuzz-nightly/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-nightly
           path: build/fuzz-nightly/
+      - name: commit
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew recordReport -Prun=build/fuzz-nightly -Ptitle="Nightly run" -PonlyNews
+          git add verification/reports
+          if git diff --cached --quiet; then
+            echo "The targets with findings did not change."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "reports: the nightly fuzz run, with findings in other targets"
+          gh auth setup-git # gives the token of GH_TOKEN to this step only
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
 
   mutation:
     runs-on: ubuntu-latest
