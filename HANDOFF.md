@@ -161,18 +161,27 @@ They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. If `DEVCONTAINER` is `true`, the
 variable `builds` of the `justfile` is the build directory of the devcontainer.
 
-## Dependency locks
+## Dependency locks and checksums
 Each project has a `gradle.lockfile` for its configurations and a `buildscript-gradle.lockfile` for the plugins of its
 build file. The lock mode is `STRICT`: if a configuration has no lock state, its resolution fails. `settings.gradle.kts`
 and `gradle/plugins/settings.gradle.kts` turn on the locks for each project. To change the version of a dependency:
 1. Change the version in `gradle/libs.versions.toml`.
-2. Run `just lock` (`./gradlew allDependencies --write-locks`). It writes all the lock files again, also in `gradle/plugins`.
-3. Examine the changes of the lock files with `git diff`. Then commit them with the change of `libs.versions.toml`.
+2. Run `just lock`. It writes all the lock files again, also in `gradle/plugins`, and `gradle/verification-metadata.xml`.
+   It takes 2 to 5 minutes, because it uses an empty Gradle home and downloads all the dependencies again.
+3. Examine the changes with `git diff`. Then commit them with the change of `libs.versions.toml`.
 
 The lock of a version is a `strictly` constraint. If you increase a version and do not run `just lock`, the build fails
 with "Cannot find a version of ... that satisfies the version constraints" and "Dependency version enforced by
 Dependency Locking". If you decrease a version and do not run `just lock`, the build uses the locked version. A new
 dependency or a new configuration also needs `just lock`.
+
+`gradle/verification-metadata.xml` holds the SHA-256 of each file that Gradle downloads: the dependencies, the plugins and
+the POMs. If a file has another checksum or no checksum, the build fails with "Dependency verification failed". Gradle does not check the
+sources and the Javadoc for an IDE.
+- A build with a full cache does not read the parent POMs again, so it writes no checksum for them. Thus `just lock`
+  uses an empty Gradle home. With a full cache, 52 lines were missing in the file.
+- JavaFX has one jar for each platform. The configuration `javafxOfAllPlatforms` of the debugger holds them all, so
+  the file is correct on Linux and on macOS.
 
 Some resolutions have no lock:
 - The classpaths of the two settings scripts. They are empty, because the settings scripts apply no plugin. Gradle

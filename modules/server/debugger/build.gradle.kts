@@ -34,6 +34,13 @@ val javafxPlatform = System.getProperty("os.name").lowercase().let { os ->
     }
 }
 
+// The jars of JavaFX for all the platforms. No task uses them. `just lock` resolves them, so that
+// `gradle/verification-metadata.xml` has their checksums on each platform, for example for the CI and for a Mac.
+val javafxOfAllPlatforms = configurations.create("javafxOfAllPlatforms") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 dependencies {
     api(project(":core"))
     api(project(":server-core"))
@@ -58,6 +65,9 @@ dependencies {
     testImplementation(libs.graal.js)
     for (javafx in listOf(libs.javafx.base, libs.javafx.graphics, libs.javafx.controls, libs.javafx.media, libs.javafx.web)) {
         testFixturesImplementation(variantOf(javafx) { classifier(javafxPlatform) })
+        for (platform in listOf("linux", "linux-aarch64", "mac", "mac-aarch64", "win")) {
+            javafxOfAllPlatforms(variantOf(javafx) { classifier(platform) })
+        }
     }
     testFixturesImplementation(libs.openjfx.monocle)
 }

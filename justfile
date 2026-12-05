@@ -83,9 +83,18 @@ fuzz:
 soak hours="48":
     ./gradlew --no-daemon fetchOpa soak -Phours={{hours}}
 
-# Write the dependency lock files again, for example after a change of gradle/libs.versions.toml. The trees go to /dev/null.
+# Write the dependency lock files and the checksums of the dependencies again, for example after a change of
+# gradle/libs.versions.toml. The new Gradle home is empty, so Gradle downloads each file that has a checksum. Thus no file
+# of an earlier build can hide a missing checksum.
 lock:
-    ./gradlew allDependencies --write-locks > /dev/null
+    #!/usr/bin/env bash
+    set -euo pipefail
+    home=$(mktemp -d)
+    trap 'rm -rf "$home"' EXIT
+    # Gradle adds checksums to the list and does not remove old ones. Without its list, it writes a new list.
+    sed -i.old '/<components>/,/<\/components>/d' gradle/verification-metadata.xml
+    rm gradle/verification-metadata.xml.old
+    GRADLE_USER_HOME="$home" ./gradlew --no-daemon allDependencies --write-locks --write-verification-metadata sha256 > /dev/null
 
 # Run the benchmark of all the engines, and write build/bench/report.html. It takes a long time.
 bench:
