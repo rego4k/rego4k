@@ -187,3 +187,21 @@ cases:
   query: "x := 1"
   want_error_code: rego_compile_error
   want_error: "with keyword cannot partially replace virtual document(s)"
+# OPA drops the modifiers of a call of `print` or `rego.metadata.*` before it examines the targets. Thus it drops the
+# modifiers in their values too.
+- note: "with-targets/a modifier in a with value of print is not examined"
+  modules:
+  - |
+    package p
+
+    r if { print(1) with input as {x | x := true with walk as 1} }
+  query: "x := data.p.r"
+  want_result: [{"x": true}]
+- note: "with-targets/a modifier in a with value of rego.metadata.rule is not examined"
+  modules:
+  - |
+    package p
+
+    r if { rego.metadata.rule() with input as {x | x := true with walk as 1} }
+  query: "x := data.p.r"
+  want_result: [{"x": true}]

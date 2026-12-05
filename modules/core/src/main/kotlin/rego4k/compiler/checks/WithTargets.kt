@@ -1,16 +1,20 @@
 package rego4k.compiler.checks
 
 import rego4k.ast.Body
+import rego4k.ast.Expr
 import rego4k.ast.Rule
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.traversals.exprs
+import rego4k.ast.traversals.nodes
 import rego4k.compiler.isPrintCall
 import rego4k.compiler.metadataCall
 import rego4k.errors.RegoException
 import rego4k.values.Str
 import rego4k.optins.Rego4kVolatile
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * The check of the targets of `with` modifiers (`validateWith` in OPA). A target must be one of these:
@@ -32,9 +36,18 @@ import rego4k.optins.Rego4kVolatile
      * The errors of the modifiers of [rule], at each depth. [globals] gives the ref of each name of a rule or an import.
      * As in OPA, the check ignores the modifiers of a call of `print` (see [isPrintCall]), and the modifiers of a call of
      * `rego.metadata.*` (see [metadataCall]): OPA replaces that expression with one that has no modifiers before its check.
+     * Thus the check ignores the modifiers in the closures of such a modifier too.
      */
-    fun check(rule: Rule, globals: Map<String, Ref>): List<RegoException> =
-        rule.exprs().filter { !it.isPrintCall && it.metadataCall == null }.flatMap { e -> e.with.mapNotNull { check(resolve(it.target, globals), e.location) } }.toList()
+    fun check(rule: Rule, globals: Map<String, Ref>): List<RegoException> {
+        val dropped: MutableSet<Expr> = Collections.newSetFromMap(IdentityHashMap())
+        return rule.exprs().flatMap { e ->
+            when {
+                e in dropped -> emptyList()
+                e.isPrintCall || e.metadataCall != null -> emptyList<RegoException>().also { dropped += nodes(e.with.map { it.value }).filterIsInstance<Expr>() }
+                else -> e.with.mapNotNull { check(resolve(it.target, globals), e.location) }
+            }
+        }.toList()
+    }
 
     /** The errors of the modifiers of a query. As OPA does, the check examines only the expressions at the top level. */
     fun check(query: Body): List<RegoException> =
