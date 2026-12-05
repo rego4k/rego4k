@@ -28,6 +28,21 @@ body {
 #navigation a:hover { color: var(--color-accent); }
 #navigation .home { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-4); font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
 #navigation .home .wordmark span { color: var(--color-accent); }
+/* A wide window has no menu: its links are in the navigation. In a narrow window, the links are in a list below the mark
+   and the button of the menu. */
+#navigation .menu { display: contents; }
+#navigation .menu-button { display: none; }
+@media (max-width: 900px) {
+  #navigation { gap: var(--space-2); padding-block: var(--space-1); }
+  #navigation .home { min-height: 44px; margin-right: 0; }
+  #navigation .menu-button { display: block; margin-left: auto; min-height: 44px; padding: 0 var(--space-4); font: var(--weight-bold) var(--text-sm) var(--font-body); color: var(--color-text); background: transparent; border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); cursor: pointer; }
+  #navigation .menu { display: none; }
+  #navigation .menu.open { display: flex; flex-direction: column; flex: 1 0 100%; padding-bottom: var(--space-3); }
+  #navigation .menu a { display: flex; align-items: center; min-height: 44px; border-bottom: var(--line) solid var(--color-border); }
+  #navigation .menu .outside { margin-left: 0; }
+  #navigation .theme-choice { align-self: start; margin-top: var(--space-3); }
+  #navigation .theme-choice button { min-height: 44px; padding: 0 var(--space-4); }
+}
 
 /* The links of a page to its docs on rego4k.dev: a short line below the navigation. */
 .docs-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1) var(--space-4); padding: var(--space-1) var(--gutter); font-size: var(--text-xs); }
@@ -38,12 +53,7 @@ body {
 #modules .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
 #modules .chip { display: inline-block; font-family: var(--font-mono); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-text); text-decoration: none; }
 #modules .chip:hover { color: var(--color-accent); }
-@media (max-width: 48rem) {
-  body.window #modules { flex-wrap: nowrap; }
-  body.window #modules > span { display: none; }
-  body.window #modules .chips { flex-wrap: nowrap; overflow-x: auto; min-width: 0; padding-bottom: var(--space-3); }
-  body.window #modules .chip { white-space: nowrap; }
-}
+@media (max-width: 900px) { body.window #modules { display: none; } }
 .docs-link { color: var(--color-muted); text-decoration: none; }
 .docs-link:hover { color: var(--color-accent); text-decoration: underline; }
 #decision p.docs { margin: 0 0 var(--space-1); font-size: var(--text-xs); }

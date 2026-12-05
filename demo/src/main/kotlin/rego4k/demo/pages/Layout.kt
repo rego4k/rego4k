@@ -8,7 +8,9 @@ import kotlinx.html.a
 import kotlinx.html.footer
 import kotlinx.html.li
 import kotlinx.html.ul
+import kotlinx.html.ButtonType
 import kotlinx.html.body
+import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.head
 import kotlinx.html.html
@@ -172,24 +174,40 @@ internal const val FONTSHARE = "https://api.fontshare.com/v2/css?f[]=cabinet-gro
 /**
  * The navigation at the top of each page, in the look of rego4k.dev: the mark and the wordmark, the pages of the demo,
  * with Decisions on the first bundle and its first example (see [DECISIONS]), then the site and the code of rego4k on the right, and the control of the theme (see `themeChoice`).
+ * In a narrow window, they are in a menu that the button **Menu** opens, and Escape closes. The signal `_menu` is true
+ * while the menu is open. It is local to the page: Datastar does not send a signal with a `_`.
  */
 private fun FlowContent.navigation() {
     nav {
         id = "navigation"
+        attributes["data-signals"] = """{"_menu": false}"""
+        attributes["data-on:keydown"] = "evt.key === 'Escape' && (\$_menu = false)"
         a("/", classes = "home") {
             unsafe { +MARK }
             span("wordmark") { +"rego"; span { +"4k" } }
             +" "
             span("product") { +"demo" }
         }
-        a("/") { +"Policies" }
-        a(DECISIONS) { +"Decisions" }
-        a("/debugger/") { +"Debugger" }
-        a("/shaking/") { +"Tree shaking" }
-        a("/openapi") { +"OpenAPI" }
-        a("https://rego4k.dev", classes = "outside") { +"rego4k.dev" }
-        a("https://github.com/rego4k/rego4k") { +"GitHub" }
-        themeChoice()
+        button(type = ButtonType.button, classes = "menu-button") {
+            id = "menu-button"
+            attributes["aria-controls"] = "menu"
+            attributes["aria-expanded"] = "false"
+            attributes["data-attr:aria-expanded"] = "String(\$_menu)"
+            attributes["data-on:click"] = "\$_menu = !\$_menu"
+            +"Menu"
+        }
+        div("menu") {
+            id = "menu"
+            attributes["data-class:open"] = "\$_menu"
+            a("/") { +"Policies" }
+            a(DECISIONS) { +"Decisions" }
+            a("/debugger/") { +"Debugger" }
+            a("/shaking/") { +"Tree shaking" }
+            a("/openapi") { +"OpenAPI" }
+            a("https://rego4k.dev", classes = "outside") { +"rego4k.dev" }
+            a("https://github.com/rego4k/rego4k") { +"GitHub" }
+            themeChoice()
+        }
     }
 }
 

@@ -5,6 +5,7 @@ import org.http4k.core.NoOp
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -51,6 +52,28 @@ class PhoneTest {
         assertEquals("", browser.errors())
     }
 
+    @Test
+    fun `the navigation is one row, and its menu opens the pages and has the control of the theme`() {
+        for (path in listOf("/", "/debugger/", "/shaking/", "/openapi")) {
+            browser.open(base, path)
+            assertTrue(browser.text("document.getElementById('navigation').offsetHeight").toInt() < 70) { path }
+            assertEquals(listOf("menu"), hidden(listOf("menu-button", "menu"))) { path }
+            assertEquals("menu false", menuButton())
+            browser.click("menu-button", inView("#theme-dark"))
+            assertEquals("menu true", menuButton())
+            browser.click("theme-dark", "document.documentElement.dataset.theme === 'dark'")
+            browser.eval("document.getElementById('theme-dark').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+            browser.waitUntil("document.getElementById('menu').offsetHeight === 0")
+            assertEquals("menu false", menuButton())
+            browser.click("menu-button", inView("#menu a"))
+            browser.eval("[...document.querySelectorAll('#menu a')].find(a => a.textContent === 'Tree shaking').click()")
+            browser.waitUntil("location.pathname === '/shaking/' && document.readyState === 'complete'")
+        }
+    }
+
+    /** The element that the button of the menu controls, and if it is open, as a screen reader says it. */
+    private fun menuButton() = browser.text("(b => b.getAttribute('aria-controls') + ' ' + b.getAttribute('aria-expanded'))(document.getElementById('menu-button'))")
+
     private fun line() = browser.text("document.querySelector('#code .line.current .number').textContent")
 
     /** The ids that are not in view, of the elements with the [ids]. */
@@ -61,6 +84,6 @@ class PhoneTest {
 
         /** The JavaScript condition that the user sees the middle of the element of the [selector]: no other element covers it. */
         fun inView(selector: String) = "(e => { const r = e.getBoundingClientRect(); " +
-            "return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(document.querySelector('$selector'))"
+            "return r.height > 0 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(document.querySelector('$selector'))"
     }
 }
