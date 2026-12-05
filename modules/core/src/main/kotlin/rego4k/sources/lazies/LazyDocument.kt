@@ -14,7 +14,7 @@ import rego4k.values.Value
 
 /**
  * A document of one evaluation that gets each value from [source] when the policy reads it. The [recorder] gets each
- * read, with the [root] (`input` or `data`) and the path below [prefix]. The [source] gets the path without [prefix].
+ * read, with the [root] (`input` or `data`) and the path.
  *
  * The document keeps each node that it read. Thus one evaluation sees one snapshot of the source. Use a new document for
  * each evaluation, and only in one thread at a time.
@@ -23,7 +23,6 @@ class LazyDocument(
     private val source: Source,
     private val root: String,
     private val recorder: ReadRecorder = ReadRecorder.NONE,
-    private val prefix: List<Value> = emptyList(),
 ) {
     /**
      * The first error of the source, or null. A builtin can catch the error of a read, for example `http.send` for its
@@ -58,7 +57,7 @@ class LazyDocument(
     internal fun missing(path: List<Value>): RegoException = fail(path, "the source gives the key, but no value")
 
     private fun record(path: List<Value>, aspect: Aspect, value: Value?, recovered: Boolean) =
-        recorder.record(Read(root, prefix + path, aspect, value, recovered))
+        recorder.record(Read(root, path, aspect, value, recovered))
 
     private fun <T> call(path: List<Value>, get: () -> T): T {
         failure?.let { throw it }
@@ -70,7 +69,7 @@ class LazyDocument(
     }
 
     private fun fail(path: List<Value>, message: String): RegoException {
-        val ref = root + (prefix + path).joinToString("") { "[$it]" }
+        val ref = root + path.joinToString("") { "[$it]" }
         return RegoException(RegoException.SOURCE, "$ref: $message").also { failure = it }
     }
 }

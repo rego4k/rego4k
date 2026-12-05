@@ -30,6 +30,8 @@
   modules as OPA's AST JSON. See "Partial evaluation (design)" in `HANDOFF.md`.
 - `sources/`: a `Source` gives a document one node at a time, so that a policy reads only the parts that it needs.
   `LazyDocument` makes the lazy value of a source, and records each read.
+  `Prepared.recorded` evaluates a query with a lazy input and with sources at paths of `data` (`MountedSource`), and
+  gives the result with the record of the reads.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
 - `caches/`: `RegoCache`, a cache of compiled policies by a hash of their inputs. See
   [The cache of compiled policies](#the-cache-of-compiled-policies).

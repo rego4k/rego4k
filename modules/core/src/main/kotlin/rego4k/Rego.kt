@@ -27,6 +27,7 @@ import rego4k.partial.PartialResult
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.Tracer
 import rego4k.parser.grammar.Parser
+import rego4k.sources.Source
 import rego4k.types.Type
 import rego4k.values.Bool
 import rego4k.values.Obj
@@ -177,6 +178,26 @@ interface Rego {
             fun allowed(input: Value? = null, data: Value = Obj.EMPTY): Boolean = result(input, data).let { result ->
                 result.solutions.singleOrNull()?.isEmpty() == true && result.expressions.singleOrNull()?.singleOrNull() == Bool.TRUE
             }
+
+            /**
+             * Evaluates the query with documents that the policy reads one part at a time, and records the reads. The
+             * [input] gives each part of the input. A source of [mounts] gives a document at a path of `data`, for
+             * example `listOf("external", "users")`, next to the base [data]. No rule and no other data can be at that path.
+             *
+             * [evaluate] gets the lazy input and data. By default it calls [result]. Give your own to set a time, a budget or
+             * a tracer. If a source fails, the query throws the error `source_error` (see [Source]).
+             *
+             * ```
+             * val recorded = policy.prepare("data.authz.allow").recorded(input = requests, mounts = mapOf(listOf("users") to directory))
+             * audit.write(recorded.reads.compact())
+             * ```
+             */
+            fun recorded(
+                input: Source? = null,
+                data: Value = Obj.EMPTY,
+                mounts: Map<List<String>, Source> = emptyMap(),
+                evaluate: (Value?, Value) -> QueryResult = { lazyInput, lazyData -> result(lazyInput, lazyData) },
+            ): Recorded = recorded(compiled, input, data, mounts, evaluate)
 
             /**
              * Evaluates the query at [timestamp], with the [localZone] and the [runtime], and returns the solutions with

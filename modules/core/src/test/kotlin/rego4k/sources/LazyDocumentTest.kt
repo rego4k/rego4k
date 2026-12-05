@@ -95,10 +95,10 @@ class LazyDocumentTest {
 
     @Test
     fun `an error of the source stops each later read, and the document keeps it`() {
-        val failing = LazyDocument({ path -> if (path.isEmpty()) Node.Object { setOf(Str("a")) } else error("no connection") }, "data", prefix = listOf(Str("users")))
+        val failing = LazyDocument({ path -> if (path.isEmpty()) Node.Object { setOf(Str("a")) } else error("no connection") }, "data")
         val value = failing.value as Obj
         val error = assertThrows(RegoException::class.java) { value["a"] }
-        assertEquals("""source_error: data["users"]["a"]: no connection""", error.fullMessage)
+        assertEquals("""source_error: data["a"]: no connection""", error.fullMessage)
         assertEquals(error, assertThrows(RegoException::class.java) { value["b"] })
         assertEquals(error, failing.failure)
     }
