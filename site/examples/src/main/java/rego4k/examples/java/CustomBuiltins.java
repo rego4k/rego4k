@@ -55,7 +55,7 @@ public final class CustomBuiltins {
         );
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE).plus(hello);
         Rego rego = regoWithBuiltins(builtins);
-        Rego.Policy policy = EngineAndQueries.compileStringBypassingCache(
+        Rego.Policy policy = EngineAndQueries.compileString(
             rego,
             "greetings.rego",
             "package greetings\n\nmessage := greetings.hello(input.name)\n"
@@ -83,7 +83,7 @@ public final class CustomBuiltins {
         );
         Builtins builtins = StdlibKt.stdlib(Builtins.Pure.INSTANCE, Re2Engine.INSTANCE).plus(open);
         Rego rego = regoWithBuiltins(builtins);
-        Rego.Policy policy = EngineAndQueries.compileStringBypassingCache(
+        Rego.Policy policy = EngineAndQueries.compileString(
             rego,
             "office.rego",
             "package office\n\nallow if office.open()\n"

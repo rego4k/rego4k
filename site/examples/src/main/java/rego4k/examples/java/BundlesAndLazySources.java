@@ -7,6 +7,8 @@ import rego4k.budgets.Budget;
 import rego4k.builtins.contexts.ImpureCalls;
 import rego4k.builtins.contexts.PrintHook;
 import rego4k.bundles.Bundle;
+import rego4k.bundles.files.Manifest;
+import rego4k.bundles.hashing.BundleHash;
 import rego4k.bundles.hashing.HashKt;
 import rego4k.bundles.hashing.RevisionHashTreatment;
 import rego4k.bundles.shaking.ShakeKt;
@@ -60,8 +62,8 @@ public final class BundlesAndLazySources {
         ByteArrayOutputStream archive = new ByteArrayOutputStream();
         bundle.write(archive);
 
-        // BundleHash is an @JvmInline value class, so HashKt.hash returns a raw String in Java.
-        String hash = HashKt.hash(bundle, RevisionHashTreatment.EXCLUDED);
+        BundleHash hash = HashKt.hash(bundle, RevisionHashTreatment.EXCLUDED);
+        Manifest manifest = bundle.getManifest();
 
         // ShakeKt.shake loses Java varargs because wasmModules follows vararg entrypoints.
         ShakenBundle shaken = ShakeKt.shake(
@@ -70,7 +72,7 @@ public final class BundlesAndLazySources {
             new String[]{"authz/allow"},
             WasmModules.Companion.getDROP()
         );
-        return new BundleSummary(allowed, archive.size(), hash, shaken.getBuiltins());
+        return new BundleSummary(allowed, archive.size(), hash, manifest, shaken.getBuiltins());
     }
 
     /**
@@ -150,7 +152,7 @@ public final class BundlesAndLazySources {
     }
 
     /** Summary of the bundle operations. */
-    public record BundleSummary(boolean allowed, int archiveBytes, String hash, Set<String> shakenBuiltins) {
+    public record BundleSummary(boolean allowed, int archiveBytes, BundleHash hash, Manifest manifest, Set<String> shakenBuiltins) {
     }
 
     /** Result of a lazy evaluation and how many times the unused field was loaded. */

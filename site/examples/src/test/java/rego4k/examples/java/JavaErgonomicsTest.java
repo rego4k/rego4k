@@ -6,23 +6,17 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import rego4k.Rego;
-import rego4k.RegoFile;
-import rego4k.RegoFileName;
 import rego4k.budgets.Budget;
-import rego4k.bundles.Bundle;
 import rego4k.caches.RegoCache;
 import rego4k.caches.lru.CacheStatistics;
 import rego4k.caches.lru.LruCache;
 import rego4k.errors.RegoException;
 import rego4k.evaluator.QueryResult;
-import rego4k.examples.docs.signing.SignaturesKt;
 import rego4k.partial.PartialResult;
-import rego4k.server.bundles.HostedBundles;
-import rego4k.signing.signer.DecisionSigner;
-import rego4k.signing.signer.SignedDecision;
 import rego4k.signing.verifier.Decision;
 import rego4k.signing.verifier.Principal;
-import rego4k.signing.verifier.inputs.InputClaim;
+import rego4k.signing.verifier.Sha256;
+import rego4k.signing.verifier.bundles.BundleName;
 import rego4k.signing.verifier.inputs.SignedInput;
 import rego4k.testing.Outcome;
 import rego4k.testing.junit.RegoTests;
@@ -49,7 +43,7 @@ import java.util.concurrent.ScheduledExecutorService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -94,7 +88,7 @@ class JavaErgonomicsTest {
         assertFalse(explanation.isEmpty());
 
         String filteringSource = Files.readString(DATA_FILTERING);
-        Rego.Policy filteringPolicy = EngineAndQueries.compileStringBypassingCache(standard, "example.rego", filteringSource);
+        Rego.Policy filteringPolicy = EngineAndQueries.compileString(standard, "example.rego", filteringSource);
         PartialResult partial = EngineAndQueries.partialEvaluate(
             filteringPolicy,
             "data.example.allow == true",
@@ -105,7 +99,7 @@ class JavaErgonomicsTest {
 
         List<String> printed = new ArrayList<>();
         Rego reproducible = EngineAndQueries.reproducibleEngine(FIXED_TIME, RegoCache.Companion.getNONE());
-        Rego.Policy clockPolicy = EngineAndQueries.compileStringBypassingCache(
+        Rego.Policy clockPolicy = EngineAndQueries.compileString(
             reproducible,
             "clock.rego",
             "package clock\n\nhour := h if {\n  print(\"checking\")\n  h := time.clock([time.now_ns(), \"UTC\"])[0]\n}\n"
@@ -138,20 +132,14 @@ class JavaErgonomicsTest {
     }
 
     @Test
-    void compileModulesBypassesCacheWhileBundleWorkaroundUsesIt() {
+    void compileStringUsesCache() {
         LruCache cache = RegoCache.Companion.invoke(1024 * 1024, 10, InstantSource.system());
         Rego rego = EngineAndQueries.reproducibleEngine(FIXED_TIME, cache);
         String source = "package demo\n\nallow := true\n";
 
-        Rego.Policy firstBypass = EngineAndQueries.compileStringBypassingCache(rego, "demo.rego", source);
-        Rego.Policy secondBypass = EngineAndQueries.compileStringBypassingCache(rego, "demo.rego", source);
-        assertNotSame(firstBypass.getCompiled(), secondBypass.getCompiled());
-        assertEquals(0L, cache.getStatistics().getHits());
-        assertEquals(0L, cache.getStatistics().getMisses());
-
-        Rego.Policy firstCached = EngineAndQueries.compileStringWithCacheViaBundle(rego, "demo.rego", source);
-        Rego.Policy secondCached = EngineAndQueries.compileStringWithCacheViaBundle(rego, "demo.rego", source);
-        assertSame(firstCached.getCompiled(), secondCached.getCompiled());
+        Rego.Policy first = EngineAndQueries.compileString(rego, "demo.rego", source);
+        Rego.Policy second = EngineAndQueries.compileString(rego, "demo.rego", source);
+        assertSame(first.getCompiled(), second.getCompiled());
         assertEquals(1L, cache.getStatistics().getMisses());
         assertEquals(1L, cache.getStatistics().getHits());
     }
@@ -198,7 +186,8 @@ class JavaErgonomicsTest {
         BundlesAndLazySources.BundleSummary summary = BundlesAndLazySources.inspectBundle(POLICIES, input);
         assertTrue(summary.allowed());
         assertTrue(summary.archiveBytes() > 0);
-        assertEquals(64, summary.hash().length());
+        assertEquals(64, summary.hash().getHex().length());
+        assertNull(summary.manifest());
         assertTrue(summary.shakenBuiltins().contains("equal"));
 
         BundlesAndLazySources.LazyEvaluation lazy = BundlesAndLazySources.evaluateLazyInput(POLICIES);
@@ -215,22 +204,20 @@ class JavaErgonomicsTest {
     @Test
     void signingAndDecisionServer() throws IOException {
         Value input = ValuesAndJson.inputFromJavaCollections();
-        // Java cannot construct DecisionSigner, so the Kotlin example signs the envelope first.
-        SignedDecision signed = SignaturesKt.signedDecision(input, InstantSource.fixed(FIXED_TIME));
-        Decision decision = SigningAndServer.verifyAndReproduce(
-            signed.getEnvelope(),
-            POLICIES,
-            CERTIFICATES,
-            input,
-            FIXED_TIME
-        );
+        Decision decision = SigningAndServer.signVerifyAndReproduce(POLICIES, CERTIFICATES, input, FIXED_TIME);
         assertEquals(Bool.Companion.getTRUE(), decision.getOutput());
         assertEquals(new Principal("https://login.example.com", "billing"), decision.getPrincipal());
         assertEquals(FIXED_TIME, decision.getTimestamp());
+        assertEquals(new BundleName("billing"), decision.getBundle());
+        assertEquals(Sha256.Companion.of(input), decision.getInput());
+        assertEquals(64, decision.getPolicy().getHex().length());
+        assertEquals(64, decision.getData().getHex().length());
+        assertEquals(64, decision.getPolicySource().getHex().length());
         assertEquals("https://rego4k.dev/decision/v3", Decision.PREDICATE_TYPE);
 
         SignedInput signedInput = SigningAndServer.signAndVerifyInput(CERTIFICATES, input, FIXED_TIME);
         assertEquals(FIXED_TIME, signedInput.getClaim().getTimestamp());
+        assertEquals(Sha256.Companion.of(input), signedInput.getClaim().getInput());
 
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         try {
@@ -256,50 +243,17 @@ class JavaErgonomicsTest {
         assertTrue(TestingAndTools.evaluateWithToolchain(POLICIES, ValuesAndJson.inputFromJavaCollections()));
     }
 
-    /**
-     * Proves via reflection that the {@code @JvmInline} value classes make several public APIs
-     * uncallable from Java without internal markers or impossible due to hyphen-mangled names.
-     */
     @Test
-    void valueClassBlockersAreUncallableInBytecode() {
-        // RegoFileName and RegoFile have no public constructors.
-        assertEquals(0, RegoFileName.class.getConstructors().length);
-        assertEquals(0, RegoFile.class.getConstructors().length);
-
-        // Budget has no non-synthetic public constructor with parameters, and Budget.time is mangled.
+    void remainingBudgetBlockerAndStrictError() {
+        // Budget still has no non-synthetic public constructor with parameters, and Budget.time is mangled.
         long budgetParameterizedConstructors = Arrays.stream(Budget.class.getConstructors())
             .filter(c -> !c.isSynthetic() && c.getParameterCount() > 0)
             .count();
         assertEquals(0L, budgetParameterizedConstructors);
         assertTrue(hasMangledMethod(Budget.class, "getTime-"));
 
-        // DecisionSigner has zero non-synthetic public constructors, so Java cannot instantiate it.
-        long decisionSignerConstructors = Arrays.stream(DecisionSigner.class.getConstructors())
-            .filter(c -> !c.isSynthetic())
-            .count();
-        assertEquals(0L, decisionSignerConstructors);
-
-        // Decision and SignedInput hash/bundle methods are mangled with hyphens.
-        assertTrue(hasMangledMethod(Decision.class, "getPolicy-"));
-        assertTrue(hasMangledMethod(Decision.class, "getInput-"));
-        assertTrue(hasMangledMethod(Decision.class, "getData-"));
-        assertTrue(hasMangledMethod(Decision.class, "getPolicySource-"));
-        assertTrue(hasMangledMethod(Decision.class, "getBundle-"));
-        assertTrue(hasMangledMethod(SignedInput.class, "checkFor-"));
-        assertTrue(hasMangledMethod(InputClaim.class, "getInput-"));
-
-        // HostedBundles multi-bundle and reload operations are mangled with hyphens.
-        assertTrue(hasMangledMethod(HostedBundles.class, "reload-"));
-        assertTrue(hasMangledMethod(HostedBundles.class, "host-"));
-        assertTrue(hasMangledMethod(HostedBundles.class, "policy-"));
-        assertTrue(hasMangledMethod(HostedBundles.Companion.class, "getDEFAULT-"));
-
-        // Bundle.manifest getter is mangled with a hyphen.
-        assertTrue(hasMangledMethod(Bundle.class, "getManifest-"));
-
-        // RegoException on strict builtin error still works when all 10 args are passed.
         Rego rego = EngineAndQueries.standardEngine();
-        Rego.Policy numbers = EngineAndQueries.compileStringBypassingCache(
+        Rego.Policy numbers = EngineAndQueries.compileString(
             rego,
             "numbers.rego",
             "package numbers\n\nn := to_number(input.text)\n"
