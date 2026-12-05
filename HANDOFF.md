@@ -374,10 +374,16 @@ The modules are:
   - The verifier has no engine, bundles, builtins or http4k, so that a system that receives decisions gets little
     code. Its tests use the signer. The packages start with `rego4k.signing`. See `modules/signing/README.md`.
   - The format is an in-toto Statement v1 (`statements/`) in a DSSE envelope (`envelopes/`). The subject is the input.
-    The predicate type is `https://rego4k.dev/decision/v1`, on the domain of the project, so that it does not change
-    when the repository moves. The site will serve a description of the format at that URL. A verifier rejects the
-    statements of another version. The README compares it with a JWS.
+    The predicate type is `https://rego4k.dev/decision/v2`, on the domain of the project, so that it does not change
+    when the repository moves. The site serves a description of the format at that URL (`/decision/v2/`). A verifier
+    rejects the statements of another version, and v1 is removed. The README compares it with a JWS.
   - The input and the data are hashed with `CanonicalJson`. The policy is `Bundle.hash(RevisionHashTreatment.INCLUDED)`.
+    `policy.source.sha256` is the SHA-256 of the `.rego` files and the `.manifest` (`PolicySource`), because
+    `Bundle.hash` also covers the data files and the examples.
+  - A decision can include the values of the input, the data and the policy source (`rego4k.signing.verifier.inclusions`:
+    `Inclusion`, `IncludedValues`, `PolicySource`). `DecisionSigner.sign(..., include)` sets them. `Decision.of` checks
+    each value against its SHA-256. `Decision.reproduce(bundle?, rego, input?, data?)` uses an included value for a
+    null item. `CosignTest` (cosign v2.5.3) verifies a decision with values: cosign does not read the predicate.
   - An ECDSA signature has the DER form (`SignatureEncoding.DER`), as cosign uses. Bundles use the JWS form.
   - The task `writeVersion` writes the version of the build into `REGO4K_VERSION` (a generated source file).
   - `CosignTest` runs only if `COSIGN_BIN` names a cosign v2 binary. cosign v3 reads only Sigstore bundles. cosign
@@ -434,10 +440,15 @@ The modules are:
   - Not done: the `ast` of the Policy API, the writes of data, YAML bodies, and signed decisions of the Query API.
     Decision logs are out of scope.
   - `HostedBundles.reloadEvery(period, scheduler, failed)` reloads each bundle on an interval.
-- `modules/server/signing` (`rego4k-server-signing`): `SignedDecisions.module(bundles, signingKey, signImpure)`
-  (module `signing`) serves `POST /v1/signed/data/{path}` (the DSSE envelope), also below `/bundles/{name}`.
+- `modules/server/signing` (`rego4k-server-signing`): `SignedDecisions.module(bundles, signingKey, dangerouslySignImpureDecisions,
+  signedInputs, inclusions)` (module `signing`) serves `POST /v1/signed/data/{path}` (the DSSE envelope), also below
+  `/bundles/{name}`.
+  - `Inclusions(allowInputInAttestations, dangerouslyAllowPolicyInAttestations, dangerouslyAllowDataInAttestations,
+    default)` says which values a decision can include. The query parameter `include` (for example `input,policy`)
+    selects within them, and a request for more gets 400 `invalid_parameter`. By default, a decision has only hashes.
+    `rego4k run --server` has the same options as flags, and `--include-in-attestations` for the default.
   - The authentication filter sets `SignedDecisions.principal` (a `RequestKey`). The module does not sign an impure
-    decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.
+    decision unless `dangerouslySignImpureDecisions` is true. It signs a decision that read only pure and provided builtins.
   - `Signers` keeps one `DecisionSigner` for each bundle, for the policy that `HostedBundles` gives now.
 - `modules/server/debugger` (`rego4k-server-debugger`) also holds `DebuggerModule.module(bundles, path)` (module
   `debugger`): the debugger below a path, with the `Rego` of the hosted bundles and `ServerCatalog` as its catalog.
@@ -706,7 +717,8 @@ The modules are:
     responses of `fetch`), and the keys work. Datastar is ready when it has bound the query field. The jars of JavaFX
     come from Maven Central, with the native libraries of each platform. The container has no Chromium and no Firefox.
   - The container has no Pango, so JavaFX writes errors of `libjavafx_font_pango` and `GlyphLayout` to the output of the
-    tests. They do not stop the tests. Without Pango, WebKit draws no glyphs for the characters U+0070 to U+007F (`p` to `~`)
+    tests. They do not stop the tests, with one exception: WebKit draws a native radio button as a JavaFX control, which
+    needs Pango, and then no page of the test loads. Give each radio button `appearance: none`. Without Pango, WebKit draws no glyphs for the characters U+0070 to U+007F (`p` to `~`)
     in a font that has no glyph for U+007F. `BrowserTest` writes `build/screenshots/debugger.png`. For a screenshot with all
     the glyphs in the container, run the test with a `FONTCONFIG_FILE` that selects fonts with a glyph for U+007F. The
     container has no such font. A copy of DejaVu works if its `cmap` maps U+007F too: change the end of the segment
@@ -1725,8 +1737,8 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
      and `id` (a random UUID). The input stays in the body, so a decision does not hold the input, and cosign can sign
      and verify the envelope with the input as a file. A reader accepts the in-toto `_type` of version 0.1, because
      `cosign attest-blob` of cosign v2 writes it.
-   - The decision holds the whole envelope in the optional field `signedInput`. The predicate type stays
-     `decision/v1`. `DecisionVerifier(trust, upstreams)` verifies it and checks the digest and the entrypoint. A
+   - The decision holds the whole envelope in the optional field `signedInput`. A new optional field
+     does not change the predicate type. `DecisionVerifier(trust, upstreams)` verifies it and checks the digest and the entrypoint. A
      verifier with no `upstreams` ignores it.
    - The application gives `SignedInputs(upstreams, required, window, seenIds)` to `SignedDecisions.module`. With no
      `SignedInputs`, the module ignores a signed input. The body of the request holds `signedInput` next to `input`.
@@ -1817,7 +1829,7 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
     `/workspace/.scratch/lazy-input-spike.patch` (a lazy `Obj`, a resolver, a record, and the tests `LazySpikeTest`,
     `LazyDebugTest` and `LazyCostTest`). The patch does not pass `check`: it has no KDoc, and the names are the names
     of the spike. Its record holds hashes, but the specification says that a read holds its value. The owner answered
-    the questions on 2026-12-04, except the reproduction of a decision from a partial input. Do the work in these
+    all the questions on 2026-12-04: a decision with the values of its reads reproduces itself. Do the work in these
     steps, and commit after each step:
     1. Add `deferred` to `Value` as a field, and compute it in the loop of the hash of `Obj`, `Arr` and `SetV`. Make
        `Obj` open. Run `benchGate` before and after, and compare the ratios.
@@ -1834,6 +1846,8 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
        `rego4k-http4k-json` for any http4k `Json<NODE>` and for a Kondor converter. The laziness stops at one path of
        the builder.
     7. Add `DirtyCheck` with the two phases, `ReadRecord.digests`, and tests with a source that changes.
-    8. Change the signed decision to `decision/v2`, and remove `v1`: `reads`, the option `digests` or `values` of the
-       signer, and the subject `reads` for a lazy input. Change the verifier and its README.
+    8. Change the signed decision to `decision/v3`, and remove `v2`: `reads`, and the subject `reads` for a lazy input.
+       The values of the reads use the options of v2 (`Inclusion`, `Inclusions`): an included input or data holds only
+       the paths that the policy read. `Decision.reproduce` builds a partial input from the values of the reads.
+       Change the verifier and its README.
     9. Add the highlight of the reads to the debugger and the demo, with a test in `DatastarWebDriver`.

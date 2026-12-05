@@ -596,16 +596,25 @@ A signed decision (see "A signed decision" in `modules/signing/verifier/README.m
 SHA-256 of the canonical JSON of the whole input. A lazy input has no whole value. To compute the hash would read the
 whole input, and then the first goal fails.
 
+Version 2 of the format (`https://rego4k.dev/decision/v2`) can already include the values of the input, the data
+and the policy source, next to their SHA-256 (see [The values of a signed decision](/docs/signing/#the-values-of-a-signed-decision)).
+A decision server allows each value with an option: `allowInputInAttestations`, `dangerouslyAllowPolicyInAttestations`
+and `dangerouslyAllowDataInAttestations`. A request selects the values with the query parameter `include`.
+
 Nothing uses rego4k in production yet, so the format changes with no compatibility. The predicate type becomes
-`https://rego4k.dev/decision/v2`, and `decision/v1` is removed. The signer writes only `v2`, and the verifier reads only
-`v2`. The predicate type keeps a version for the next change.
+`https://rego4k.dev/decision/v3`, and `decision/v2` is removed. The signer writes only `v3`, and the verifier reads only
+`v3`. The predicate type keeps a version for the next change.
 
 The changes of the format:
 
 - The predicate gets the field `reads`: the compact record. The signer serializes each read with the root, the path and
   the aspect. `recovered` is in it if it is true.
-- The signer has an option for the values of the reads. With `digests`, the default, each read has the SHA-256 of the
-  canonical JSON (`CanonicalJson`) of its value. With `values`, each read has the value. An `absent` read has neither.
+- The values of the reads use the options of version 2. By default, each read has the SHA-256 of the canonical JSON
+  (`CanonicalJson`) of its value. If the decision includes the input, each read of the input also has its value. If
+  it includes the data, each read of `data` (a mount too) has its value. An `absent` read has neither. The options
+  and their names do not change, and `dangerouslyAllowDataInAttestations` still guards the data.
+- With a lazy input or a mount, the included `input` and `data` hold only the paths that the policy read, not the
+  whole document. The plain part of `data` stays whole, as in version 2.
 - The subject has the name `input` and the digest of the whole input when the input is a plain value, for example a
   signed input. The subject has the name `reads` and the digest of the canonical JSON of the serialized `reads` when the
   input is lazy. The name of the subject says what the digest means.
@@ -613,13 +622,15 @@ The changes of the format:
 
 **A digest does not hide a value.** The digest of a value with few possible values, for example `true` or a role, does
 not hide the value. A reader can compute the digests of all the candidates. The record holds the values, so the
-application decides what the signer writes: digests, values, or no reads.
+application decides what the signer writes: digests, values, or no reads. A digest of a read of the data has the same
+risk as the value for such a value, so the docs of `dangerouslyAllowDataInAttestations` must say it.
 
-**Reproduce a decision.** This is open (see "Questions for the owner"). A decision with reads can be reproduced from a
-**partial input**: the parts of the input that the record names. The spike showed that each case of the suite gives the
-same outcome with such an input. For an unread value whose key the policy read, the partial input needs a key with a
-placeholder value. The record holds the values of the reads. Thus a decision that the signer writes with `values` holds
-enough to reproduce itself without the original input.
+**Reproduce a decision.** The owner decided this on 2026-12-04: yes, a decision with the values of its reads
+reproduces itself. Version 2 already does this for a decision that includes its whole input, data and policy source.
+With reads, `Decision.reproduce` builds a **partial input** from the values of the reads: the parts of the input that
+the record names. The spike showed that each case of the suite gives the same outcome with such an input. For an
+unread value whose key the policy read, the partial input needs a key with a placeholder value. `reproduce-decision`
+then needs no `-i`. A decision with only the digests of its reads still needs the input from the caller.
 
 ### The debugger
 
@@ -682,8 +693,8 @@ OPA has no lazy input. Here, compatibility means three things:
 
 ### Questions for the owner
 
-- **The partial input.** Must `reproduce-decision` accept a partial input, with a placeholder for each unread value
-  whose key the policy read? A decision that holds the values of its reads could also reproduce itself, with no input.
+The owner answered all the questions on 2026-12-04. A decision with the values of its reads reproduces itself (see
+"Signed decisions").
 
 ## Ideas to specify
 
