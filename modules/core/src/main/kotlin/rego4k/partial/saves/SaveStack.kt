@@ -2,6 +2,8 @@ package rego4k.partial.saves
 
 import rego4k.ast.Body
 import rego4k.ast.Expr
+import rego4k.ast.exprkinds.ExprKind
+import rego4k.ast.exprkinds.Not
 import rego4k.ast.With
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
@@ -15,21 +17,26 @@ import rego4k.values.Bool
  * plugged already.
  */
 class Saved(val expr: Expr, val b1: Bindings?, val b2: Bindings?) {
-    /** The expression with its terms plugged and namespaced for [caller] (OPA's `saveStackElem.Plug`). */
+    /**
+     * The expression with its terms plugged and namespaced for [caller] (OPA's `saveStackElem.Plug`). A `not` of one
+     * term is OPA's negated expression, so its terms are plugged too.
+     */
     fun plug(caller: Bindings): Expr {
         if (b1 == null && b2 == null) return expr
-        val kind = when (val k = expr.kind) {
-            is TermExpr -> {
-                val t = k.term
-                when {
-                    t is Call && isEquality(expr) -> TermExpr(t.copy(args = listOf(b1!!.plugNamespaced(t.args[0], caller), b2!!.plugNamespaced(t.args[1], caller))))
-                    t is Call -> TermExpr(t.copy(args = t.args.map { b1!!.plugNamespaced(it, caller) }))
-                    else -> TermExpr(b1!!.plugNamespaced(t, caller))
-                }
+        return expr.copy(kind = plugKind(expr, caller), with = expr.with.map { With(it.target, b1!!.plugNamespaced(it.value, caller)) })
+    }
+
+    private fun plugKind(e: Expr, caller: Bindings): ExprKind = when (val k = e.kind) {
+        is TermExpr -> {
+            val t = k.term
+            when {
+                t is Call && isEquality(e) -> TermExpr(t.copy(args = listOf(b1!!.plugNamespaced(t.args[0], caller), b2!!.plugNamespaced(t.args[1], caller))))
+                t is Call -> TermExpr(t.copy(args = t.args.map { b1!!.plugNamespaced(it, caller) }))
+                else -> TermExpr(b1!!.plugNamespaced(t, caller))
             }
-            else -> k
         }
-        return expr.copy(kind = kind, with = expr.with.map { With(it.target, b1!!.plugNamespaced(it.value, caller)) })
+        is Not -> if (k.expr.kind is TermExpr) Not(k.expr.copy(kind = plugKind(k.expr, caller))) else k
+        else -> k
     }
 
     companion object {
