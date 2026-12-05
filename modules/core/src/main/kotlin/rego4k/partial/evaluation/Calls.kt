@@ -18,7 +18,7 @@ import rego4k.partial.saves.SupportRule
 import rego4k.partial.terms.terms
 import rego4k.partial.terms.termVars
 import rego4k.partial.terms.valueOf
-import rego4k.compiler.TEMPLATE_STRING
+import rego4k.ast.terms.TEMPLATE_STRING
 import rego4k.values.Arr
 import rego4k.values.Bool
 import rego4k.values.Null

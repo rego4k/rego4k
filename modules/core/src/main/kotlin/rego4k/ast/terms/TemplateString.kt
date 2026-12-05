@@ -4,6 +4,8 @@ import rego4k.ast.sources.Location
 import rego4k.ast.traversals.equalNodes
 
 import rego4k.ast.Expr
+import rego4k.optins.Rego4kVolatile
+import rego4k.values.Str
 
 /**
  * A template string. It has literal text and `{...}` placeholders.
@@ -32,3 +34,9 @@ data class TemplateString(
     override fun equals(other: Any?) = other is TemplateString && equalNodes(this, other)
     override fun hashCode() = hash
 }
+
+/**
+ * The function that OPA makes of a template string (`internal.template_string`). The checks of OPA examine its calls
+ * (see [rego4k.compiler.checks.safevars.Expansion]). The evaluator evaluates a template string itself.
+ */
+@Rego4kVolatile val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_string"))))

@@ -23,7 +23,7 @@ import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.TemplateString
-import rego4k.compiler.TEMPLATE_STRING
+import rego4k.ast.terms.TEMPLATE_STRING
 import rego4k.evaluator.rules.indexes.OpaRewrites
 import rego4k.partial.terms.bodyVars
 import rego4k.partial.terms.transform

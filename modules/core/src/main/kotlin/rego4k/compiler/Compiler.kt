@@ -3,29 +3,19 @@ package rego4k.compiler
 import rego4k.ast.Body
 import rego4k.ast.Module
 import rego4k.compiler.checks.RuleGraph
-import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.stages.PolicyCompile
 import rego4k.compiler.stages.QueryCompile
 import rego4k.compiler.typecheck.TypeChecker
 import rego4k.optins.Rego4kVolatile
-import rego4k.ast.terms.Scalar
-import rego4k.values.Str
 import rego4k.types.FunctionType
 import rego4k.types.Type
 import rego4k.types.ScalarType
-import rego4k.ast.terms.Ref
-import rego4k.ast.terms.Var
+import rego4k.ast.terms.TEMPLATE_STRING
 import rego4k.ast.terms.refToName
 import rego4k.errors.RegoException
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.parser.body
-
-/**
- * The function that OPA makes of a template string (`internal.template_string`). The checks of OPA examine its calls
- * (see [rego4k.compiler.checks.safevars.Expansion]). The evaluator evaluates a template string itself.
- */
-@Rego4kVolatile val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_string"))))
 
 /** The types of the functions that a policy can call without a rule: the [builtins], and the call of a template string (see [TEMPLATE_STRING]). */
 fun functionTypes(builtins: Map<String, FunctionType>): Map<String, FunctionType> =

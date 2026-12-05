@@ -13,7 +13,6 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
-import rego4k.compiler.TEMPLATE_STRING
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
 import rego4k.optins.Rego4kVolatile

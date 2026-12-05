@@ -63,11 +63,18 @@ import rego4k.optins.Rego4kVolatile
         val term = when (val k = e.kind) {
             is SomeDecl -> return@DeepRecursiveFunction emptyList()
             is SomeIn -> eq(k.value, iterated(k))
-            is TermExpr -> equality(k.term)
+            is TermExpr -> templateOutput(equality(k.term))
             is Logic.And -> return@DeepRecursiveFunction listOf(e.copy(kind = Logic.And(operand(k.left), operand(k.right))))
             is Logic.Or -> return@DeepRecursiveFunction listOf(e.copy(kind = Logic.Or(operand(k.left), operand(k.right))))
             is Every -> return@DeepRecursiveFunction listOf(if (nested) e.copy(kind = k.copy(body = nestedBody(k.body))) else e)
             is Not -> {
+                val call = (k.expr.kind as? TermExpr)?.term as? Call
+                if (call != null) {
+                    // Another call is in the `not` only if the module enables `not { }`. Then it stays, as in OPA.
+                    val moved = mutableListOf<Expr>()
+                    val args = call.args.map { if (it is Call && it.op == TEMPLATE_STRING) expand(it, moved, e) else it }
+                    return@DeepRecursiveFunction moved.flatMap(::dynamics) + e.copy(kind = Not(k.expr.copy(kind = TermExpr(call.copy(args = args)))))
+                }
                 val block = k.expr.kind as? Block
                 if (!nested || block == null) return@DeepRecursiveFunction listOf(e)
                 return@DeepRecursiveFunction listOf(e.copy(kind = Not(k.expr.copy(kind = Block(nestedBody(block.body))))))
@@ -111,6 +118,17 @@ import rego4k.optins.Rego4kVolatile
     /** [t] with a call of `:=`, or in a module of `==` with two operands, made a call of `=`. */
     private fun equality(t: Term): Term =
         if (t is Call && (t.opName == "assign" || module && t.opName == "equal" && t.args.size == 2)) eq(t.args[0], t.args[1]) else t
+
+    /**
+     * [t] with a template string that the compiler of rego4k moved into a var as a call with the var as its output:
+     * `$local0 = internal.template_string(["a"])` becomes `internal.template_string(["a"], $local0)`. OPA's compiler
+     * makes the template string a call before it moves it. Only the partial evaluator makes such calls.
+     */
+    private fun templateOutput(t: Term): Term {
+        val (output, template) = (t as? Call)?.takeIf { it.opName == "eq" && it.args.size == 2 }?.args ?: return t
+        val moved = output is Var && output.name.startsWith("$") && !output.name.startsWith("\$_")
+        return if (moved && template is Call && template.op == TEMPLATE_STRING) template.copy(args = template.args + output) else t
+    }
 
     /**
      * [t] with each call and each ref with a collection as its head moved into a new expression in [moved]

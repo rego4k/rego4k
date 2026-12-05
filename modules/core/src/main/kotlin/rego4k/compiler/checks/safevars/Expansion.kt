@@ -18,7 +18,6 @@ import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.resolution.UniqueNames
-import rego4k.compiler.TEMPLATE_STRING
 import rego4k.compiler.uniqueKeys
 import rego4k.compiler.isPrintCall
 import rego4k.values.Str
