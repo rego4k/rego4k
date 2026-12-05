@@ -8,6 +8,7 @@ import rego4k.signing.verifier.errors.DecisionException
 import rego4k.signing.verifier.inclusions.IncludedValues
 import rego4k.signing.verifier.inclusions.PolicySource
 import rego4k.signing.verifier.inputs.SignedInput
+import rego4k.signing.verifier.reads.SignedRead
 import rego4k.signing.verifier.statements.Statement
 import rego4k.values.*
 import java.time.DateTimeException
@@ -23,11 +24,13 @@ import java.time.Instant
  *   of the bundle, also the data files.
  * - [bundle]: the name of the bundle in a server that hosts more than one bundle, or null if the signer did not name one.
  * - [policySource]: the SHA-256 of the source of the policy, the `.rego` files and the `.manifest` (see [PolicySource]).
- * - [input] and [data]: the SHA-256 of the canonical JSON form of the input and of the data that the query got.
+ * - [input] and [data]: the SHA-256 of the canonical JSON form of the input and of the data that the query got. With a
+ *   lazy input, [input] is the digest of the [reads] (see [SignedRead.digest]).
  * - [principal]: the security principal of the system that sent the input, or null if the signer did not name one.
  * - [rego4kVersion]: the version of rego4k that evaluated the query. A fix in rego4k can change an output.
  * - [calledImpureBuiltin]: true if the query called an impure builtin (see `Builtin.Impure`). Then nobody can
  *   reproduce the output from the policy, the input, the data and the provided values.
+ * - [reads]: the parts of a lazy input that the query read, or null for a plain input (see `Prepared.recorded`).
  * - [signedInput]: the input as an upstream system signed it, or null. The signed input is for the same input digest and
  *   the same entrypoint. [of] does not read it: only a [DecisionVerifier] that trusts the upstreams verifies it.
  * - [included]: the values of the input, the data and the policy source that the decision includes next to their
@@ -38,7 +41,7 @@ import java.time.Instant
  * ```
  * {"_type": "https://in-toto.io/Statement/v1",
  *  "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
- *  "predicateType": "https://rego4k.dev/decision/v2",
+ *  "predicateType": "https://rego4k.dev/decision/v3",
  *  "predicate": {"entrypoint": "authz/allow", "output": true, "timestamp": "2026-12-01T10:00:00Z",
  *                "provided": {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e"},
  *                "input": {"value": {"user": "alice"}},
@@ -74,6 +77,7 @@ data class Decision(
     val calledImpureBuiltin: Boolean,
     val signedInput: SignedInput? = null,
     val included: IncludedValues = IncludedValues(),
+    val reads: List<SignedRead>? = null,
 ) {
     /** The in-toto Statement of the decision. A signer signs it. */
     fun statement(): Statement {
@@ -98,13 +102,14 @@ data class Decision(
             "rego4kVersion" to Str(rego4kVersion),
             "calledImpureBuiltin" to Bool(calledImpureBuiltin),
             signedInput?.let { SIGNED_INPUT to JsonReader.parse(it.envelope) },
+            reads?.let { READS to Arr(it.map { read -> read.json(withValue = true) }) },
         )
-        return Statement(listOf(Statement.Subject(INPUT, input.hex)), PREDICATE_TYPE, Obj.of(*predicate.toTypedArray()))
+        return Statement(listOf(Statement.Subject(if (reads == null) INPUT else READS, input.hex)), PREDICATE_TYPE, Obj.of(*predicate.toTypedArray()))
     }
 
     companion object {
         /** The type of the predicate of a decision in an in-toto Statement. */
-        const val PREDICATE_TYPE = "https://rego4k.dev/decision/v2"
+        const val PREDICATE_TYPE = "https://rego4k.dev/decision/v3"
 
         /** The name of the subject of a decision, and the key of the predicate that holds the included input. */
         private const val INPUT = "input"
@@ -113,6 +118,9 @@ data class Decision(
         private const val VALUE = "value"
         private const val SOURCE = "source"
         private const val FILES = "files"
+
+        /** The name of the subject of a decision with a lazy input, and the key of the predicate that holds the reads. */
+        private const val READS = "reads"
 
         /** The key of the predicate that holds the DSSE envelope of the signed input. */
         internal const val SIGNED_INPUT = "signedInput"
@@ -123,8 +131,11 @@ data class Decision(
          */
         fun of(statement: Statement): Decision {
             if (statement.predicateType != PREDICATE_TYPE) throw DecisionException("the predicate type is not $PREDICATE_TYPE")
-            val input = statement.subject.singleOrNull { it.name == INPUT } ?: throw DecisionException("the statement has no subject $INPUT")
             val p = statement.predicate
+            val reads = p[READS]?.let { (it as? Arr)?.items?.map(SignedRead::of) ?: throw DecisionException("the reads of the predicate are not an array") }
+            val subject = if (reads == null) INPUT else READS
+            val input = statement.subject.singleOrNull { it.name == subject } ?: throw DecisionException("the statement has no subject $subject")
+            if (reads != null && SignedRead.digest(reads).hex != input.sha256) throw DecisionException("the digest of the reads is not the digest of the subject $READS")
             val query = (p["entrypoint"] as? Str)?.let { Query.Entrypoint(it.value) }
                 ?: (p["query"] as? Str)?.let { Query.Text(it.value) }
                 ?: throw DecisionException("the predicate has no string entrypoint or query")
@@ -134,7 +145,7 @@ data class Decision(
             val decision = Decision(
                 query, p["output"], timestamp, provided(p), Sha256(sha256(p, "policy")), bundle(p), Sha256(digest(source, "policy source")),
                 Sha256(input.sha256), Sha256(sha256(p, "data")), principal(p), string(p, "rego4kVersion"), calledImpureBuiltin.value,
-                included = included(p, source),
+                included = included(p, source), reads = reads,
             )
             decision.checkIncluded()
             return decision

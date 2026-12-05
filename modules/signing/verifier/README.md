@@ -50,7 +50,7 @@ statement is the input. The predicate is the decision:
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-  "predicateType": "https://rego4k.dev/decision/v2",
+  "predicateType": "https://rego4k.dev/decision/v3",
   "predicate": {
     "entrypoint": "authz/allow",
     "output": true,
@@ -142,7 +142,7 @@ We do not add a digest of the provided values to the subject or to the predicate
 
 ## The version of the predicate
 
-The predicate type ends with the version of the format: `https://rego4k.dev/decision/v2`. A change that a verifier of
+The predicate type ends with the version of the format: `https://rego4k.dev/decision/v3`. A change that a verifier of
 the old version cannot read, for example a new required field, gets a new version. A verifier rejects a statement of
 another version, with the message `the predicate type is not https://rego4k.dev/decision/v<n>`.
 
@@ -151,7 +151,23 @@ know it ignores it. The signature covers it, as it covers all the statement.
 
 Version 2 added the required `source` of `policy`, and the values of the input, the data and the policy source. A
 verifier of version 1 would read a decision with values, but it would not check the values against their SHA-256.
-Version 1 is removed: the signer writes only version 2, and the verifier reads only version 2.
+Version 1 is removed.
+
+Version 3 added the reads of a lazy input, and the subject `reads` (see "The reads of a lazy input"). A verifier of
+version 2 would look for the subject `input`. The meaning of the digest of the subject changed, so the format has a new
+version. Version 2 is removed: the signer writes only version 3, and the verifier reads only version 3.
+
+## The reads of a lazy input
+
+`DecisionSigner.sign` with a `Source` evaluates the query with a lazy input (see `Prepared.recorded` in
+[`rego4k-core`](../../core/README.md)). The query reads only the parts of the input that it needs, and the decision holds
+these reads in `reads` (`SignedRead`): the root, the path, the aspect, and the SHA-256 of the canonical JSON of what the
+read gave. An `absent` read has no SHA-256. With `Inclusion.INPUT`, each read holds its value too.
+
+The subject of the decision has the name `reads`, and its digest is the SHA-256 of the canonical JSON of `reads`
+without the values. `Decision.of` checks the digest, and the SHA-256 of each value. `Decision.reproduce` builds the
+parts of the input from the values of the reads, or takes the whole input from the caller. The query must read the
+same parts again, with the same digests.
 
 ## The principal
 
@@ -217,7 +233,7 @@ in files (`CosignTest` in `rego4k-signing-signer`):
 cosign verify-blob-attestation --certificate leaf.pem --certificate-chain intermediate-and-root.pem \
   --certificate-identity https://decisions.example.com --certificate-oidc-issuer-regexp '.*' \
   --insecure-ignore-sct=true --insecure-ignore-tlog=true \
-  --signature decision.json --type https://rego4k.dev/decision/v2 input.json
+  --signature decision.json --type https://rego4k.dev/decision/v3 input.json
 ```
 
 cosign needs a chain that ends with the root. `Trust.Authorities` can also trust an intermediate.
@@ -245,7 +261,7 @@ cosign v2 verifies a signed decision with a key (`CosignTest` in `rego4k-signing
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \
-  --type https://rego4k.dev/decision/v2 --insecure-ignore-tlog=true input.json
+  --type https://rego4k.dev/decision/v3 --insecure-ignore-tlog=true input.json
 ```
 
 `input.json` must hold the canonical JSON form of the input, because cosign compares its SHA-256 with the subject.

@@ -238,8 +238,8 @@ code that it describes.
 - [Builtins: pure, provided and impure](https://rego4k.dev/builtins/): how an engine gets its builtins, how a query
   result can be reproduced, and how rego4k reads JSON and YAML.
 - [Signed decisions](https://rego4k.dev/signed-decisions/) and
-  [the format of a signed decision](https://rego4k.dev/decision/v2/) (the predicate type
-  `https://rego4k.dev/decision/v2`).
+  [the format of a signed decision](https://rego4k.dev/decision/v3/) (the predicate type
+  `https://rego4k.dev/decision/v3`).
 - [Modules](https://rego4k.dev/modules/): the table above, on the site.
 
 ## Licence

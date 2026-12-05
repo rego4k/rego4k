@@ -495,7 +495,7 @@ class DemoTest {
         driver.findElement(By.id("decide")).click()
         assertEquals(listOf("docs-decisions https://rego4k.dev/docs/server/#the-hosted-bundles"), links())
         driver.findElement(By.linkText("Signed")).click()
-        assertEquals(listOf("docs-signed-decision https://rego4k.dev/decision/v2/"), links())
+        assertEquals(listOf("docs-signed-decision https://rego4k.dev/decision/v3/"), links())
         driver.findElement(By.id("open-debugger")).click()
         val debugger = listOf("docs-debugger https://rego4k.dev/docs/debugger/", "docs-editor https://rego4k.dev/guides/debugger/#step-through-a-policy")
         assertEquals(debugger, links())
@@ -664,6 +664,6 @@ class DemoTest {
 
     private companion object {
         /** The command of cosign v2, with the flags of `doc/cosign_verify-blob-attestation.md` of cosign v2.5.3. */
-        val COSIGN = "cosign verify-blob-attestation --key demo.pub --signature decision.json \\\n  --type https://rego4k.dev/decision/v2 --insecure-ignore-tlog=true input.json"
+        val COSIGN = "cosign verify-blob-attestation --key demo.pub --signature decision.json \\\n  --type https://rego4k.dev/decision/v3 --insecure-ignore-tlog=true input.json"
     }
 }

@@ -11,6 +11,8 @@ import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.encodings.JsonReader
 import rego4k.signing.encodings.CanonicalJson
+import rego4k.signing.verifier.reads.SignedRead
+import rego4k.sources.Source
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneId
@@ -27,6 +29,26 @@ fun Rego.Policy.decide(
     val result = prepare(query.source).result(input, data, timestamp = timestamp, localZone = localZone, runtime = runtime)
     val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
     return Decision(query, output, timestamp, result.provided, policy, bundle, policySource, Sha256.of(input), Sha256.of(data), principal, REGO4K_VERSION, result.calledImpureBuiltin)
+}
+
+/**
+ * Evaluates [query] as [decide] does, with a lazy [input] that the query reads one part at a time (see
+ * `Prepared.recorded`). The decision has the [reads] of the input, with their values if [withValues] is true. The
+ * subject of the decision is `reads`, with the digest of the reads.
+ */
+fun Rego.Policy.decide(
+    policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Source?, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId,
+    runtime: Value, withValues: Boolean,
+): Decision {
+    val prepared = prepare(query.source)
+    val recorded = prepared.recorded(input, data) { lazyInput, lazyData -> prepared.result(lazyInput, lazyData, timestamp = timestamp, localZone = localZone, runtime = runtime) }
+    val result = recorded.result
+    val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
+    val reads = recorded.reads.compact().filter { it.root == "input" }.map { SignedRead.of(it, withValues) }
+    return Decision(
+        query, output, timestamp, result.provided, policy, bundle, policySource, SignedRead.digest(reads), Sha256.of(data), principal, REGO4K_VERSION,
+        result.calledImpureBuiltin, reads = reads,
+    )
 }
 
 /** The hash of this bundle as the policy of a decision: `Bundle.hash` with the revision of the manifest. */

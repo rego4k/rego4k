@@ -4,7 +4,7 @@ A signed decision proves which policy gave which output for which input, and whe
 check them. If you're wondering whether you need them at all, start with [Signed decisions](/signed-decisions/).
 
 We use formats that other tools already understand. The decision is an [in-toto](https://in-toto.io/) **statement**,
-with the predicate type [`https://rego4k.dev/decision/v2`](/decision/v2/), in a
+with the predicate type [`https://rego4k.dev/decision/v3`](/decision/v3/), in a
 [DSSE](https://github.com/secure-systems-lab/dsse) **envelope**. So you can also **verify** it with
 [cosign](https://docs.sigstore.dev/cosign/), the signing tool of the [Sigstore](https://www.sigstore.dev/) project.
 

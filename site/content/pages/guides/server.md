@@ -63,7 +63,7 @@ so they see the same bundles and the same `Rego`.
 - `SignedDecisions.module` serves `POST /v1/signed/data/{path}`, which returns a signed decision: an
   [in-toto](https://in-toto.io/) statement in a [DSSE](https://github.com/secure-systems-lab/dsse) envelope. See
   [Signed decisions](/signed-decisions/) for what you can do with one, and
-  [the format of a signed decision](/decision/v2/) for what's inside.
+  [the format of a signed decision](/decision/v3/) for what's inside.
 - `DebuggerModule.module` serves the debugger below `/debugger`, with the bundles of the server. See
   [The debugger and the demo](/guides/debugger/).
 - `ApiDocs.module` serves `GET /openapi`, an HTML page that documents the API with no JavaScript. Put it **first** in the

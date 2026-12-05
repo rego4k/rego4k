@@ -8,6 +8,7 @@ import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.verifier.errors.DecisionException
 import rego4k.signing.verifier.inputs.SignedInput
+import rego4k.sources.Source
 import rego4k.values.Value
 import rego4k.encodings.JsonReader
 import rego4k.signing.encodings.CanonicalJson
@@ -67,6 +68,26 @@ class DecisionSigner(
         )
         val decision = compiled.decide(policy, bundleName, policySource.sha256, query, input, data, principal, rego.clock.instant(), rego.localZone, rego.runtime)
             .copy(signedInput = signedInput, included = included)
+        if (pure && decision.calledImpureBuiltin) {
+            throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
+        }
+        return SignedDecision(decision, signingKey.sign(decision.statement()))
+    }
+
+    /**
+     * Evaluates [query] with the lazy [input] (see `Prepared.recorded`) and [data] at the time of [rego], and signs the
+     * decision. The query reads only the parts of the input that it needs, and the decision holds these reads, with the
+     * digest of the reads as its subject `reads`. With [Inclusion.INPUT] in [include], each read holds its value too, so
+     * the decision can be reproduced without the input. The other items of [include] are as for a plain input.
+     */
+    fun sign(query: Query, input: Source, data: Value, principal: Principal?, include: Set<Inclusion> = emptySet()): SignedDecision {
+        val included = IncludedValues(
+            data = if (Inclusion.DATA in include) json(data) else null,
+            policySource = if (Inclusion.POLICY in include) policySource else null,
+        )
+        val decision = compiled.decide(
+            policy, bundleName, policySource.sha256, query, input, data, principal, rego.clock.instant(), rego.localZone, rego.runtime, withValues = Inclusion.INPUT in include,
+        ).copy(included = included)
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }

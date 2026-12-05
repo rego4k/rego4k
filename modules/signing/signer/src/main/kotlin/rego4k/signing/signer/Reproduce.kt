@@ -6,6 +6,9 @@ import rego4k.bundles.Bundle
 import rego4k.signing.verifier.Decision
 import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.errors.DecisionException
+import rego4k.signing.verifier.reads.SignedRead
+import rego4k.sources.ValueSource
+import rego4k.sources.reads.document
 import rego4k.values.Value
 
 /**
@@ -23,7 +26,9 @@ import rego4k.values.Value
  * 2. If the query read the time zone data, this JVM has the same version of the data ([ZoneData.version]). The runtime
  *    cannot give other data again.
  * 3. The hash of [bundle] is the policy of the decision. The SHA-256 of [input] and of [data] are the digests of the
- *    decision. If an item is null and the decision does not include its value, the check fails.
+ *    decision. If an item is null and the decision does not include its value, the check fails. For a decision with
+ *    the reads of a lazy input, the input is the [input] or else the parts that the values of the reads show, and the
+ *    query must read the same parts again.
  * 4. [rego] evaluates the query again with the provided values of the decision: the time, the local zone and the
  *    runtime that the query read. The time of a query that did not read it is the timestamp of the decision. The query calls no impure builtin, reads the same provided values, and gives
  *    the same output.
@@ -42,7 +47,9 @@ fun Decision.reproduce(bundle: Bundle?, rego: Rego, input: Value?, data: Value?)
         bundle != null -> bundle.also { if (it.policyHash() != policy) throw DecisionException("the bundle is not the policy of the decision") }
         else -> included.policySource?.bundle() ?: throw DecisionException("the decision does not include the policy source, so give the bundle")
     }
+    val reads = reads
     val inputValue = when {
+        reads != null -> input ?: readInput(reads)
         input != null -> input.also { if (Sha256.of(it) != this.input) throw DecisionException("the input is not the input of the decision") }
         else -> included.input ?: throw DecisionException("the decision does not include the input, so give the input")
     }
@@ -50,10 +57,23 @@ fun Decision.reproduce(bundle: Bundle?, rego: Rego, input: Value?, data: Value?)
         data != null -> data.also { if (Sha256.of(it) != this.data) throw DecisionException("the data is not the data of the decision") }
         else -> included.data ?: throw DecisionException("the decision does not include the data, so give the data")
     }
-    val again = policyBundle.compile(rego).decide(
-        policy, this.bundle, policySource, query, inputValue, dataValue, principal, provided.time ?: timestamp, provided.localZone ?: rego.localZone, provided.runtime ?: rego.runtime,
-    )
+    val time = provided.time ?: timestamp
+    val compiled = policyBundle.compile(rego)
+    val again = if (reads == null) {
+        compiled.decide(policy, this.bundle, policySource, query, inputValue!!, dataValue, principal, time, provided.localZone ?: rego.localZone, provided.runtime ?: rego.runtime)
+    } else {
+        compiled.decide(
+            policy, this.bundle, policySource, query, inputValue?.let(::ValueSource), dataValue, principal, time, provided.localZone ?: rego.localZone,
+            provided.runtime ?: rego.runtime, withValues = false,
+        ).also { if (it.input != this.input) throw DecisionException("the query read other parts of the input, or the input is not the input of the decision") }
+    }
     if (again.calledImpureBuiltin) throw DecisionException("the query called an impure builtin when it was evaluated again")
     if (again.provided != provided) throw DecisionException("the query read other provided values when it was evaluated again")
     if (again.output != output) throw DecisionException("the output of the query is not the output of the decision")
+}
+
+/** The parts of the input that the values of [reads] show. If a read has no value, the caller must give the input. */
+private fun readInput(reads: List<SignedRead>): Value? {
+    if (reads.any { it.sha256 != null && it.value == null }) throw DecisionException("the decision does not include the values of the reads of the input, so give the input")
+    return reads.map { it.read() }.document("input")
 }

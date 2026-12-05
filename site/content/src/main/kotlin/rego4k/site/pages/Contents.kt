@@ -24,7 +24,7 @@ object Contents {
         Entry("/why/", "Why rego4k"),
         Entry("/builtins/", "Builtins: pure, provided and impure"),
         Entry("/signed-decisions/", "Signed decisions"),
-        Entry("/decision/v2/", "The format of a signed decision"),
+        Entry("/decision/v3/", "The format of a signed decision"),
         Entry("/modules/", "Modules"),
         Entry("/divergences/", "Divergences from OPA"),
         Entry("/gaps/", "Gaps"),
@@ -67,8 +67,8 @@ object Contents {
     fun isDocs(path: String): Boolean = path.startsWith("/docs/")
 
     /**
-     * The path on the site of the Markdown file at [relativePath] below `pages/`, for example `/decision/v2/` for
-     * `decision/v2.md`. A file `index.md` is the page of its directory: `docs/index.md` is `/docs/`.
+     * The path on the site of the Markdown file at [relativePath] below `pages/`, for example `/decision/v3/` for
+     * `decision/v3.md`. A file `index.md` is the page of its directory: `docs/index.md` is `/docs/`.
      */
     fun path(relativePath: String): String {
         val name = relativePath.removeSuffix(".md")

@@ -134,7 +134,7 @@ class SignedInputTest {
         val subject = """"subject": [{"name": "input", "digest": {"sha256": "ab"}}]"""
         val type = """"_type": "https://in-toto.io/Statement/v1""""
         val cases = mapOf(
-            """{$type, $subject, "predicateType": "https://rego4k.dev/decision/v2", $predicate}""" to "the predicate type is not https://rego4k.dev/input/v1",
+            """{$type, $subject, "predicateType": "https://rego4k.dev/decision/v3", $predicate}""" to "the predicate type is not https://rego4k.dev/input/v1",
             """{$type, "subject": [], "predicateType": "https://rego4k.dev/input/v1", $predicate}""" to
                 "the statement of a signed input does not have exactly one subject",
             """{$type, $subject, "predicateType": "https://rego4k.dev/input/v1", "predicate": {"timestamp": "2026-12-01T10:00:00Z", "id": "x"}}""" to

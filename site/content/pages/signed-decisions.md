@@ -5,7 +5,7 @@ rego4k can sign each decision, so that anyone who trusts your key can check whic
 
 The format is an [in-toto](https://in-toto.io/) Statement in a [DSSE](https://github.com/secure-systems-lab/dsse)
 envelope. in-toto is a format for software attestations, and DSSE is a simple envelope for signatures. If you want to
-parse one yourself, [the format of a signed decision](/decision/v2/) has all the details.
+parse one yourself, [the format of a signed decision](/decision/v3/) has all the details.
 
 ## What a signed decision holds
 

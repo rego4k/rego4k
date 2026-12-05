@@ -8,15 +8,15 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
-/** The statement of the page "The format of a signed decision" (`site/content/pages/decision/v2.md`). */
+/** The statement of the page "The format of a signed decision" (`site/content/pages/decision/v3.md`). */
 class StatementTest {
     /** The statement that the page shows, without the lines of the example markers. */
     private val page = """
-        // example decision-v2-statement
+        // example decision-v3-statement
         {
           "_type": "https://in-toto.io/Statement/v1",
           "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-          "predicateType": "https://rego4k.dev/decision/v2",
+          "predicateType": "https://rego4k.dev/decision/v3",
           "predicate": {
             "entrypoint": "authz/allow",
             "output": true,

@@ -307,6 +307,7 @@ rego4k.signing.verifier     `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Pri
 ├── statements              `Statement`: an in-toto Statement v1 about subjects with SHA-256 digests
 ├── inputs                  `SignedInput` and `InputClaim`: an input that an upstream system signed
 ├── inclusions              `IncludedValues`, `Inclusion` and `PolicySource`: the values that a decision can include
+├── reads                   `SignedRead`: a read of a lazy input in a decision, with its SHA-256 and its value
 ├── encodings               `ProvidedJson`: the JSON form of the provided values that a query read
 ├── bundles                 `BundleName`: the name of a bundle in a server that hosts more than one bundle
 └── errors                  `DecisionException`
