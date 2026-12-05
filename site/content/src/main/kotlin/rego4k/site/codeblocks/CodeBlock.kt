@@ -4,11 +4,11 @@ import rego4k.site.examples.Example
 import rego4k.site.examples.Examples
 
 /**
- * A block of code on a page, in the [language] of its Markdown fence, for example `kotlin`, `rego`, `sh` or `json`.
- * A block shows an [example] of `site/examples` or of a test, or its own [code].
+ * A block of code on a page, in the [language] of its Markdown fence, for example `kotlin`, `java`, `rego`, `sh` or
+ * `json`. A block shows an [example] of `site/examples`, `site/examples-spring-boot` or a test, or its own [code].
  *
- * Kotlin, Rego and a Gradle build file (`gradle`) must be an example, so a test compiles and runs each of them. A block
- * of another language, for example `sh`, `json` or `text`, can hold its own text.
+ * Kotlin, Java, Rego and a Gradle build file (`gradle`) must be an example, so a test compiles and runs each of them.
+ * A block of another language, for example `sh`, `json` or `text`, can hold its own text.
  */
 class CodeBlock private constructor(val language: String, val code: String, val example: Example?) {
     /**
@@ -49,7 +49,7 @@ class CodeBlock private constructor(val language: String, val code: String, val 
         private val extensions = mapOf("kotlin" to "kt")
 
         /** The languages that must be an example: the code of a program, or a build file. */
-        private val examplesOnly = setOf("kotlin", "rego", "gradle")
+        private val examplesOnly = setOf("kotlin", "java", "rego", "gradle")
 
         /** The block that shows the example with the [name] of [examples], in the [language]. */
         fun example(language: String, name: String, examples: Examples): CodeBlock = examples[name].let { CodeBlock(language, it.code, it) }

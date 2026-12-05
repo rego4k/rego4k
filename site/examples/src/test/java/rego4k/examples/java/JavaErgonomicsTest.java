@@ -15,6 +15,7 @@ import rego4k.caches.RegoCache;
 import rego4k.caches.lru.CacheStatistics;
 import rego4k.caches.lru.LruCache;
 import rego4k.compiler.Compiler;
+import rego4k.engines.StandardRego;
 import rego4k.errors.RegoException;
 import rego4k.evaluator.Evaluator;
 import rego4k.evaluator.QueryResult;
@@ -71,13 +72,15 @@ class JavaErgonomicsTest {
     private static final Instant FIXED_TIME = Instant.parse("2026-06-15T10:30:00Z");
 
     /**
-     * Good: {@code RegoTests.INSTANCE.junit} returns {@code List<DynamicNode>}, so JUnit 5 runs
-     * Rego tests directly from a Java test class.
+     * Runs the Rego test suite through JUnit 5 from Java.
      */
+    // example java-junit
     @TestFactory
-    List<DynamicNode> regoTestsRunDirectlyFromJavaJunit() {
-        return RegoTests.junit(EngineAndQueries.standardEngine(), new File(POLICIES.toString()));
+    List<DynamicNode> regoTests() {
+        Rego rego = StandardRego.create(Re2Engine.INSTANCE);
+        return RegoTests.junit(rego, new File(POLICIES.toString()));
     }
+    // example end
 
     @Test
     void engineQueriesCacheTracingAndErrors() throws IOException {
@@ -89,6 +92,7 @@ class JavaErgonomicsTest {
             "user", Map.of("roles", List.of("viewer"))
         ));
 
+        assertTrue(EngineAndQueries.checkAccess(POLICIES, viewerGets));
         assertTrue(EngineAndQueries.evaluateAllowed(policy, viewerGets));
         assertFalse(EngineAndQueries.evaluateAllowed(policy, viewerDeletes));
         assertEquals(

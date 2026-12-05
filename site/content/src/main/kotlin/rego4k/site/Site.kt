@@ -16,12 +16,17 @@ import java.io.File
 
 /**
  * The website rego4k.dev, from the files of this module in [module]: the Markdown pages in `pages/`, the prose of the
- * home page in `home/`, the examples in the programs of `site/examples` (next to this module) and in the build files of
- * the test sources (`src/test/kotlin`), and the design system in `design-system/`. The facts of each module on the page of
- * the modules come from the build files of the repository ([ModuleFacts]).
+ * home page in `home/`, the examples in the programs of `site/examples` and `site/examples-spring-boot` (next to this
+ * module) and in the build files of the test sources (`src/test/kotlin`), and the design system in `design-system/`.
+ * The facts of each module on the page of the modules come from the build files of the repository ([ModuleFacts]).
  */
 class Site(private val module: File) {
-    private val examples = Examples.read(module.resolve("../.."), module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
+    private val examples = Examples.read(
+        module.resolve("../.."),
+        module.resolve("src/test/kotlin"),
+        module.resolve("../examples/src"),
+        module.resolve("../examples-spring-boot/src"),
+    )
     private val modules = Modules(module.resolve("../.."))
     private val facts = ModuleFacts(modules)
     private val markdown = Markdown(examples, Declarations(module.resolve("../..")), ModuleChips(modules.byArtifactId.keys))

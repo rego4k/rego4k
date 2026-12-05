@@ -34,7 +34,11 @@ public final class CustomBuiltins {
      * Defines and calls a custom pure builtin {@code greetings.hello(name)}.
      */
     public static Value callPureBuiltin(Value input) {
-        FunctionType signature = Type.function(List.of(ScalarType.STRING), ScalarType.STRING);
+        // example java-custom-builtin
+        FunctionType signature = Type.function(
+            List.of(ScalarType.STRING),
+            ScalarType.STRING
+        );
         Builtin.Pure hello = Builtin.Pure.of(
             "greetings.hello",
             signature,
@@ -45,7 +49,9 @@ public final class CustomBuiltins {
             "greetings.rego",
             "package greetings\n\nmessage := greetings.hello(input.name)\n"
         );
-        return policy.eval("data.greetings.message", input);
+        Value message = policy.eval("data.greetings.message", input);
+        // example end
+        return message;
     }
 
     /**

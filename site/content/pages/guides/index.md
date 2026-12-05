@@ -5,6 +5,8 @@ something that works.
 
 - **[Use rego4k in an existing application](/guides/library/).** If your service is calling an OPA sidecar, you can
   evaluate the same policies in-process instead.
+- **[Use rego4k from Java](/guides/java/).** Call the engine, build values, write custom builtins, run Rego tests in
+  JUnit and mount rego4k's http4k routes in Spring Boot.
 - **[Build a custom decision server](/guides/server/).** If other services call OPA's REST API, you can serve the same
   API from your own application, with only the parts you need.
 - **[Test your Rego with JUnit](/guides/junit/).** Run your Rego tests right next to your Kotlin tests, in Gradle, Maven

@@ -44,13 +44,20 @@ public class SpringBootApp {
      * Registers rego4k's {@link HostedBundles} and mounts {@link DecisionServer} as a Jakarta
      * Servlet below {@code /policies/*}.
      */
+    // example java-spring-boot-routes
     @Configuration
     public static class RegoConfiguration {
+        private static final String DEFAULT_BUNDLE =
+            "../examples/src/main/kotlin/rego4k/examples/policies";
+
         @Bean
         public HostedBundles hostedBundles(
-            @Value("${rego4k.bundle:../examples/src/main/kotlin/rego4k/examples/policies}") String bundlePath
+            @Value("${rego4k.bundle:" + DEFAULT_BUNDLE + "}") String bundlePath
         ) {
-            Rego rego = StandardRego.create(Re2Engine.INSTANCE, RegoCache.create(64L * 1024 * 1024, 100));
+            Rego rego = StandardRego.create(
+                Re2Engine.INSTANCE,
+                RegoCache.create(64L * 1024 * 1024, 100)
+            );
             return new HostedBundles(rego, () -> Bundle.read(Path.of(bundlePath)));
         }
 
@@ -65,14 +72,18 @@ public class SpringBootApp {
                     DebuggerModule.module(bundles)
                 )
             );
-            HttpServlet servlet = new HttpHandlerServlet(new Mount("/policies", server));
+            HttpServlet servlet = new HttpHandlerServlet(
+                new Mount("/policies", server)
+            );
             return new ServletRegistrationBean<>(servlet, "/policies/*");
         }
     }
+    // example end
 
     /**
      * Standard Spring MVC controller running alongside the mounted http4k routes.
      */
+    // example java-spring-boot-controller
     @RestController
     public static class ReportsController {
         private final HostedBundles bundles;
@@ -88,10 +99,13 @@ public class SpringBootApp {
                 "method", "GET",
                 "user", Map.of("roles", List.of(role))
             ));
-            if (policy == null || !policy.prepare("data.authz.allow").allowed(input, policy.getData())) {
+            boolean allowed = policy != null
+                && policy.prepare("data.authz.allow").allowed(input, policy.getData());
+            if (!allowed) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "forbidden");
             }
             return Map.of("reports", List.of("q1", "q2"));
         }
     }
+    // example end
 }

@@ -15,6 +15,7 @@ object Contents {
     val guides = listOf(
         Entry("/guides/", "Guides"),
         Entry("/guides/library/", "Use the library"),
+        Entry("/guides/java/", "Use rego4k from Java"),
         Entry("/guides/server/", "Build a decision server"),
         Entry("/guides/junit/", "Test Rego with JUnit"),
         Entry("/guides/debugger/", "The debugger and the demo"),

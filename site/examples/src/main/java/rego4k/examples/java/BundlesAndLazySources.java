@@ -38,17 +38,22 @@ public final class BundlesAndLazySources {
      */
     public static BundleSummary inspectBundle(Path bundlePath, Value input) {
         Rego rego = EngineAndQueries.standardEngine();
+        // example java-bundles
         Bundle bundle = Bundle.read(bundlePath);
         Rego.Policy policy = bundle.compile(rego);
         Obj data = bundle.data(rego);
         boolean allowed = policy.allowed("data.authz.allow", input, data);
 
+        BundleHash hash = BundleHashing.hash(
+            bundle,
+            RevisionHashTreatment.EXCLUDED
+        );
+        ShakenBundle shaken = BundleShaking.shake(bundle, rego, "authz/allow");
+        // example end
+
         ByteArrayOutputStream archive = new ByteArrayOutputStream();
         bundle.write(archive);
-
-        BundleHash hash = BundleHashing.hash(bundle, RevisionHashTreatment.EXCLUDED);
         Manifest manifest = bundle.getManifest();
-        ShakenBundle shaken = BundleShaking.shake(bundle, rego, "authz/allow");
         return new BundleSummary(allowed, archive.size(), hash, manifest, shaken.getBuiltins());
     }
 

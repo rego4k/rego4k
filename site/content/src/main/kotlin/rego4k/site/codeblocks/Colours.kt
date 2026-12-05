@@ -12,13 +12,14 @@ data class Token(val kind: TokenKind, val start: Int, val end: Int)
 /** The HTML of code in a code block: the text, with a `span` for each keyword, string and comment. */
 object Colours {
     /**
-     * The HTML of [code] in the [language]. Rego has the tokens of rego4k's own scanner (`RegoTokens`). Kotlin and a
-     * Gradle build file have the tokens of [KotlinTokens]. Other languages have no colours.
+     * The HTML of [code] in the [language]. Rego has the tokens of rego4k's own scanner (`RegoTokens`). Kotlin, Java
+     * and a Gradle build file have the tokens of [CodeTokens]. Other languages have no colours.
      */
     fun html(language: String, code: String): String {
         val tokens = when (language) {
             "rego" -> regoTokens(code)
-            "kotlin", "gradle" -> KotlinTokens.of(code)
+            "kotlin", "gradle" -> CodeTokens.kotlin(code)
+            "java" -> CodeTokens.java(code)
             else -> emptyList()
         }
         val html = StringBuilder()
