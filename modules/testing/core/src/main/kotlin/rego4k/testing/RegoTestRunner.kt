@@ -11,6 +11,10 @@ import rego4k.testing.rules.TestRule
 import rego4k.testing.rules.TestRules
 import rego4k.values.Bool
 import rego4k.values.Value
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 
@@ -22,19 +26,45 @@ import kotlin.time.Duration.Companion.nanoseconds
  * 3. It gives the outcome: [Outcome.PASS] if the value is `true`, [Outcome.FAIL] if the value is undefined or not
  *    `true`, and [Outcome.ERROR] if the query gives an error. For a test with test cases, see [TestCase.of].
  *
- * The runner evaluates the tests one after the other, with no input and with no time limit. OPA runs the tests in
- * parallel, and stops a test after 5 s.
+ * The runner runs up to [parallel] tests at the same time, with no input and with no time limit. If [parallel] is 1,
+ * it runs the tests one after the other on the current thread. The results stay in the order of the names of the
+ * modules and then of the rules. OPA stops a test after 5 s.
  */
 class RegoTestRunner(
     override val rego: Rego,
     private val filter: Regex?,
     private val strictBuiltinErrors: Boolean,
     private val traced: Boolean,
+    private val parallel: Int = Runtime.getRuntime().availableProcessors(),
 ) : TestRunner {
+    init {
+        require(parallel >= 1) { "parallel must be at least 1: $parallel" }
+    }
+
     override fun run(modules: Map<RegoFileName, RegoFile>, data: Value): List<TestResult> {
         val rules = TestRules(parse(modules))
         val policy = rego.compileModules(rules.modules)
-        return rules.tests.filter { filter == null || filter.containsMatchIn(it.document.text()) }.map { run(policy, it, data) }
+        val tests = rules.tests.filter { filter == null || filter.containsMatchIn(it.document.text()) }
+        return run(policy, tests, data)
+    }
+
+    /** Runs [tests] against [policy], with up to [parallel] threads, and keeps the order of [tests]. */
+    private fun run(policy: Rego.Policy, tests: List<TestRule>, data: Value): List<TestResult> {
+        val runnable = tests.count { !it.skipped }
+        if (parallel == 1 || runnable <= 1) return tests.map { run(policy, it, data) }
+        val pool = Executors.newFixedThreadPool(minOf(parallel, runnable))
+        return try {
+            val futures = tests.map { test -> if (test.skipped) null else pool.submit(Callable { run(policy, test, data) }) }
+            tests.zip(futures) { test, future -> if (future == null) result(test, Outcome.SKIPPED, Duration.ZERO) else await(future) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private fun await(future: Future<TestResult>): TestResult = try {
+        future.get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
     }
 
     /** Parses [modules] in the order of their names. If modules do not parse, throws an error with the errors of each. */

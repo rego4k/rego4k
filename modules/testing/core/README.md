@@ -5,8 +5,9 @@ text of `opa test`.
 
 ## Contents
 
-- `TestRunner(rego, filter, strictBuiltinErrors, traced)`: the runner. `run(modules, data)` and `run(bundle)` give a
-  `TestResult` for each test rule. `RegoTestRunner` is the default implementation.
+- `TestRunner(rego, filter, strictBuiltinErrors, traced, parallel)`: the runner. `run(modules, data)` and `run(bundle)`
+  give a `TestResult` for each test rule. `RegoTestRunner` is the default implementation. By default, `parallel` is the
+  number of processors; with `parallel = 1`, the tests run one after the other on the current thread.
 - `TestResult`: the package, the name and the location of a test, its `Outcome` (`PASS`, `FAIL`, `SKIPPED` or `ERROR`),
   its duration, its error, its `print` output, its trace (if the runner is `traced`) and its test cases (`TestCase`).
 - `PolicyFiles.read(path...)` reads the files of `opa test <path>...`. `PolicyFiles.bundle(path)` reads the bundle of
@@ -57,8 +58,8 @@ We examined `opa test` of OPA 1.23.0 with the binary and with its source (`v1/te
 
 ## Differences from `opa test`
 
-- OPA runs the tests in parallel, so their order changes from run to run. rego4k runs them one after the other, in the
-  order of the names of the files and then of the rules.
+- OPA runs the tests in parallel, and its output order changes from run to run. rego4k also runs the tests in parallel,
+  and keeps the results in the order of the names of the files and then of the rules.
 - OPA prints a `Traceback:` after an error: the stack of the queries at the error. rego4k does not record the stack.
 - OPA 1.23.0 lists the conflicting values of a conflict in its message. The conflict errors of rego4k do not list them.
 - OPA stops a test after 5 s (`--timeout`). rego4k has no time limit.
@@ -66,7 +67,7 @@ We examined `opa test` of OPA 1.23.0 with the binary and with its source (`v1/te
   to run. rego4k gives the new names in the order of the files.
 - These flags of `opa test` are not supported: `--coverage` and `--threshold`, `--bench`, `--format json` and `gobench`,
   `--explain` (the runner keeps the whole trace, and `-v` shows the notes and the failures), `--var-values`, `--watch`,
-  `--count`, `--parallel`, `--timeout`, `--target wasm`, `--ignore`, `--schema`, `--capabilities` and `--v0-compatible`.
+  `--count`, `--timeout`, `--target wasm`, `--ignore`, `--schema`, `--capabilities` and `--v0-compatible`.
 - `--bundle` reads one bundle.
 
 ## Tests
