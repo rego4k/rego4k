@@ -57,7 +57,7 @@ an authority** that it trusts, and it checks the chain at the timestamp of the d
 decision. If the query called an impure builtin, like `http.send`, nobody can promise the same result, so `reproduce`
 refuses. It also refuses if your JVM has another version of the time zone data than the one that the decision read.
 
-If you never want to sign a decision that can't be reproduced, use a `DecisionSigner` with `pure = true`.
+If you never want to sign a decision that can't be reproduced, set `pure = true` in `SigningSettings` (either as the default on `Signing`, or per bundle with `signing.decision(bundle) { it.copy(pure = true) }`).
 
 ### Signed inputs
 

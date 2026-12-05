@@ -6,7 +6,7 @@ import rego4k.bundles.Bundle
 import rego4k.encodings.JsonReader
 import rego4k.examples.policies
 import rego4k.signing.algorithms.SignatureAlgorithm
-import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.Signing
 import rego4k.signing.signer.InputSigner
 import rego4k.signing.signer.SignedDecision
 import rego4k.signing.signer.SigningKey
@@ -44,7 +44,8 @@ fun signedDecision(input: Value, clock: InstantSource): SignedDecision {
         certificates.resolve("leaf.pem").readText() +
             certificates.resolve("intermediate.pem").readText(),
     )
-    val signer = DecisionSigner(bundle, rego, key)
+    val signing = Signing(rego, key)
+    val signer = signing.decision(bundle)
     val signed = signer.sign(
         Query.Entrypoint("authz/allow"),
         input,

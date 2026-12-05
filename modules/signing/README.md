@@ -46,6 +46,6 @@ The packages of all three modules start with `rego4k.signing`:
   `rego4k.signing.errors`.
 - `verifier`: `rego4k.signing.verifier`, with `certificates`, `envelopes`, `statements`, `encodings`, `bundles` and
   `errors` below it.
-- `signer`: `rego4k.signing.signer`.
+- `signer`: `rego4k.signing.signer`, with `policies` below it.
 
 Thus the name of a package tells which module holds it.

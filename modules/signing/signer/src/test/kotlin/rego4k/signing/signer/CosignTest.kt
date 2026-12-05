@@ -114,7 +114,7 @@ class CosignTest {
      */
     private fun assertVerifies(dir: Path, key: SigningKey, options: List<String>, include: Set<Inclusion> = emptySet()) {
         assumeTrue(cosign != null, "COSIGN_BIN is not set")
-        val signed = DecisionSigner(bundle, Rego(Builtins.Pure.stdlib(Re2Engine)), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null, include = include)
+        val signed = Signing(Rego(Builtins.Pure.stdlib(Re2Engine)), key).decision(bundle).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null, include = include)
         dir.resolve("decision.json").writeText(signed.envelope)
         writeInputs(dir)
         val (verified, output) = verify(dir, "decision.json", Decision.PREDICATE_TYPE, options, "input.json")

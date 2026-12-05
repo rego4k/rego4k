@@ -1,6 +1,6 @@
 package rego4k.signing.signer.records
 
-import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.Signing
 import rego4k.signing.signer.SigningKey
 import rego4k.signing.signer.TestKeys
 import rego4k.signing.signer.reproduce
@@ -40,7 +40,7 @@ class LazyInputDecisionTest {
     private val bundle = Bundle.of(listOf("authz/policy.rego" to "package authz\n\nallow if { input.user in data.admins; not input.blocked }\n".toByteArray()))
     private val data = Value.of("admins" to listOf("alice"))
     private val keys = TestKeys.of(SignatureAlgorithm.ES256)
-    private val signer = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null))
+    private val signer = Signing(rego, SigningKey("decisions", keys.signing, null)).decision(bundle)
     private val verifier = DecisionVerifier(Trust.Keys(mapOf("decisions" to keys.verification)))
     private val query = Query.Entrypoint("authz/allow")
     private val input = Value.of("user" to "alice", "history" to "long")

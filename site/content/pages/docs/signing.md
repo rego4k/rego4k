@@ -10,14 +10,14 @@ with the predicate type [`https://rego4k.dev/decision/v3`](/decision/v3/), in a
 
 | Module | What it holds |
 |---|---|
-| [`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) | `DecisionSigner`, `SigningKey`, `InputSigner` and `Decision.reproduce`. It needs the engine and the bundles. |
+| [`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) | `Signing`, `SigningSettings`, `DecisionSigner`, `SigningKey`, `InputSigner` and `Decision.reproduce`. It needs the engine and the bundles. |
 | [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier) | `DecisionVerifier`, `Trust` and the format of a decision. It has no engine, for a system that only receives decisions. |
 | [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) | `SignedDecisions.module`: the routes `/v1/signed/data/...` of the decision server. |
 
 ## Sign a decision
 
 First you need a `SigningKey`: a **private key**, its **key ID**, and the **certificate chain** of its public key.
-`DecisionSigner` then evaluates an entrypoint of a bundle, and signs the decision:
+`Signing` wraps your `Rego` engine and `SigningKey`, and `signing.decision(bundle)` returns a `DecisionSigner` that evaluates an entrypoint of the bundle and signs the decision:
 
 ```kotlin docs-signing-sign
 ```
@@ -48,7 +48,7 @@ If the decision includes the value of an item, the auditor can give `null` for i
 value.
 
 This only works if the query called **no impure builtin**. If you don't want to sign anything that can't be reproduced,
-use a `DecisionSigner` with `pure = true`.
+pass `SigningSettings(pure = true)` to `Signing`, or override it per bundle with `signing.decision(bundle) { it.copy(pure = true) }`.
 
 The **decision server** refuses to sign an impure decision, unless you set `dangerouslySignImpureDecisions = true`.
 Think carefully before you do, because an auditor then **can't find a wrong output**, for example after another service

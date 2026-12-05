@@ -376,8 +376,10 @@ The modules are:
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
   only the values and the JSON text of core, and the JDK.
 - `modules/signing/verifier` (`rego4k-signing-verifier`) and `modules/signing/signer`
-  (`rego4k-signing-signer`): signed decisions. `DecisionSigner` (signer) evaluates a `Query` (`Entrypoint` or
-  `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` (verifier) checks the signature.
+  (`rego4k-signing-signer`): signed decisions. `Signing` (signer) wraps `Rego`, `SigningKey` and default
+  `SigningSettings`, and `Signing.decision` gives a `DecisionSigner` for each bundle (with an optional lambda to
+  change the settings). `DecisionSigner` evaluates a `Query` (`Entrypoint` or `Text`) of a bundle and signs the
+  `Decision`. `DecisionVerifier.verify` (verifier) checks the signature.
   `InputSigner` (signer) signs the input of an upstream system. A `Decision` can hold the `SignedInput`, and
   `DecisionVerifier(trust, upstreams)` checks it too (`rego4k.signing.verifier.inputs`).
   `Decision.reproduce` (signer) evaluates the query again with the provided values of the decision (`Prepared.result`)
@@ -409,7 +411,7 @@ The modules are:
   - A decision can name the `Principal` (an issuer and a subject) that sent the input. It is in the predicate as
     `principal`. The signer gets it from the application, and does not examine it.
   - A decision can name its bundle (`BundleName`, in `rego4k.signing.verifier.bundles`): `"policy": {"sha256": ..., "bundle":
-    "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate keeps its version.
+    "billing"}`. `Signing.decision(bundle, bundleName)` sets it. The key is optional, so the predicate keeps its version.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
 - `modules/server`: the decision server, a group of modules. Its README tells how to choose the modules.
 - `modules/server/core` (`rego4k-server-core`): the base, with no routes.

@@ -6,7 +6,7 @@ import rego4k.bundles.Bundle
 import rego4k.examples.docs.signing.certificates
 import rego4k.provided.stdlib
 import rego4k.signing.algorithms.SignatureAlgorithm
-import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.Signing
 import rego4k.signing.signer.SigningKey
 import rego4k.signing.signer.reproduce
 import rego4k.signing.verifier.Decision
@@ -55,7 +55,7 @@ fun signAndVerify(): Decision {
         Key(privateKey, SignatureAlgorithm.ES256),
         certificateChain
     )
-    val signed = DecisionSigner(bundle, rego, key).sign(
+    val signed = Signing(rego, key).decision(bundle).sign(
         Query.Entrypoint("authz/allow"),
         input,
         data,

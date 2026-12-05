@@ -1,17 +1,17 @@
-package rego4k.signing.signer
+package rego4k.signing.signer.policies
 
 import rego4k.Rego
 import rego4k.builtins.contexts.ImpureCalls
 import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
+import rego4k.encodings.JsonReader
+import rego4k.signing.encodings.CanonicalJson
 import rego4k.signing.verifier.Decision
 import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.bundles.BundleName
-import rego4k.encodings.JsonReader
-import rego4k.signing.encodings.CanonicalJson
 import rego4k.signing.verifier.reads.SignedRead
 import rego4k.sources.Source
 import rego4k.values.Value

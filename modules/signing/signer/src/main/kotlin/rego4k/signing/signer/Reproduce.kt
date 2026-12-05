@@ -1,18 +1,21 @@
 package rego4k.signing.signer
 
 import rego4k.Rego
+import rego4k.builtins.calls.CallFilter
+import rego4k.builtins.calls.CallReplay
+import rego4k.builtins.contexts.ImpureCalls
 import rego4k.builtins.contexts.ZoneData
 import rego4k.bundles.Bundle
+import rego4k.errors.RegoException
+import rego4k.signing.signer.policies.bundle
+import rego4k.signing.signer.policies.decide
+import rego4k.signing.signer.policies.policyHash
 import rego4k.signing.verifier.Decision
 import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.errors.DecisionException
 import rego4k.signing.verifier.reads.SignedRead
 import rego4k.sources.ValueSource
 import rego4k.sources.reads.document
-import rego4k.builtins.calls.CallFilter
-import rego4k.builtins.calls.CallReplay
-import rego4k.builtins.contexts.ImpureCalls
-import rego4k.errors.RegoException
 import rego4k.values.Value
 
 /**

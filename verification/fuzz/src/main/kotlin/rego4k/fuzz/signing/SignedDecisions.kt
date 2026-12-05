@@ -13,7 +13,7 @@ import rego4k.fuzz.targets.Verdict
 import rego4k.full.stdlib
 import rego4k.re2.Re2Engine
 import rego4k.signing.algorithms.SignatureAlgorithm
-import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.Signing
 import rego4k.signing.signer.SigningKey
 import rego4k.signing.verifier.Decision
 import rego4k.signing.verifier.DecisionVerifier
@@ -89,7 +89,7 @@ class SignedDecisions : Target<SigningCase> {
     }
 
     private fun sign(index: String, key: SigningKey, trust: Trust, entrypoint: String, input: Obj, principal: Principal?): Authentic {
-        val signed = DecisionSigner(BUNDLE, REGO, key).sign(Query.Entrypoint(entrypoint), input, DATA, principal)
+        val signed = Signing(REGO, key).decision(BUNDLE).sign(Query.Entrypoint(entrypoint), input, DATA, principal)
         return Authentic(index, trust, signed.decision, signed.envelope, entrypoint, principal)
     }
 

@@ -7,10 +7,14 @@ evaluate the query again and compare the output.
 
 ## Contents
 
-- `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with a `SigningKey`.
+- `Signing` wraps one `Rego`, one `SigningKey` and default `SigningSettings`, and makes a `DecisionSigner` for each
+  bundle.
+- `SigningSettings` holds the settings of decision signing: `pure`, `recordCalls`, `callFilters`, `runtimeKeys` and
+  `dangerouslyRecordWholeRuntime`.
+- `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with the `SigningKey`.
 - `SigningKey` is the private `Key`, its key ID, and the certificate chain of its public key.
 - `Decision.reproduce` evaluates the query again at the timestamp of the decision, and compares the output.
-- `Bundle.policySource()` gives the source of the policy, the `.rego` files and the `.manifest`, and
+- `policies/`: `Bundle.policySource()` gives the source of the policy, the `.rego` files and the `.manifest`, and
   `PolicySource.bundle()` gives a bundle of these files again.
 - `SignedDecision` holds a decision and the DSSE envelope that signs it.
 - `InputSigner` signs the input of an upstream system for a decision. See [Sign an input](#sign-an-input).
@@ -22,7 +26,8 @@ val data = bundle.data(rego)
 
 // The service that decides
 val key = SigningKey("decisions-2026", Key(File("leaf.key").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
-val signer = DecisionSigner(bundle, rego, key)
+val signing = Signing(rego, key)
+val signer = signing.decision(bundle)
 val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data, Principal("https://login.example.com", "billing"))
 if (signed.decision.output == Bool.TRUE) allow()
 auditLog.write(signed.envelope)
@@ -41,9 +46,12 @@ If the first certificate does not have the public key of the key, `SigningKey` t
 The last argument of `sign` is the security principal of the system that sent the input, or `null`. The application
 authenticates the caller. The signer names the principal in the decision, and does not examine it.
 
-A signer can also name its bundle: `DecisionSigner(bundle, rego, key, bundleName = BundleName("billing"))`. Then each
+A signer can also name its bundle: `signing.decision(bundle, BundleName("billing"))`. Then each
 decision has the name of the bundle with its hash. A server that hosts more than one bundle does this, so that a
 verifier knows which policy decided.
+
+You can give default `SigningSettings` to `Signing`, and change them for one bundle with a lambda:
+`signing.decision(bundle) { it.copy(pure = true) }`.
 
 The format of a signed decision is in the [README of `rego4k-signing-verifier`](../verifier/README.md).
 
@@ -120,7 +128,7 @@ decision.reproduce(bundle, rego, input, data)     // evaluates the query again a
 Query API give them with `provided=true`, with no signature.
 
 Only the output of a query that called no impure builtin can be reproduced. The decision records
-`calledImpureBuiltin`. A `DecisionSigner` with `pure = true` does not sign an impure decision, and
+`calledImpureBuiltin`. A signer with `SigningSettings(pure = true)` does not sign an impure decision, and
 `Decision.reproduce` refuses one. A `Rego` with `pure = true` has no impure builtins.
 
 ## Why it is a separate module

@@ -1,7 +1,8 @@
 package rego4k.signing.signer.records
 
-import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.Signing
 import rego4k.signing.signer.SigningKey
+import rego4k.signing.signer.SigningSettings
 import rego4k.signing.signer.TestKeys
 import rego4k.signing.signer.reproduce
 
@@ -41,7 +42,9 @@ class CallsDecisionTest {
     private val query = Query.Entrypoint("authz/allow")
     private val alice = Value.of("user" to "alice")
 
-    private fun signer(recordCalls: Boolean) = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), pure = true, recordCalls = recordCalls)
+    private val signing = Signing(rego, SigningKey("decisions", keys.signing, null), SigningSettings(pure = true))
+
+    private fun signer(recordCalls: Boolean) = signing.decision(bundle) { it.copy(recordCalls = recordCalls) }
 
     @Test
     fun `a decision with the record of its calls reproduces itself, and calls no builtin`() {

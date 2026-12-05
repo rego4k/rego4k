@@ -8,7 +8,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 
-/** Writes the [version] of rego4k into the Kotlin source file `rego4k/signing/signer/Rego4kVersion.kt` in the [directory]. */
+/** Writes the [version] of rego4k into the Kotlin source file `rego4k/signing/signer/policies/Rego4kVersion.kt` in the [directory]. */
 @CacheableTask
 abstract class WriteVersion : DefaultTask() {
     @get:Input
@@ -19,8 +19,9 @@ abstract class WriteVersion : DefaultTask() {
 
     @TaskAction
     fun write() {
-        val file = directory.get().file("rego4k/signing/signer/Rego4kVersion.kt").asFile
+        directory.get().asFile.deleteRecursively()
+        val file = directory.get().file("rego4k/signing/signer/policies/Rego4kVersion.kt").asFile
         file.parentFile.mkdirs()
-        file.writeText("package rego4k.signing.signer\n\n/** The version of rego4k. The build writes it. */\ninternal val REGO4K_VERSION = \"${version.get()}\"\n")
+        file.writeText("package rego4k.signing.signer.policies\n\n/** The version of rego4k. The build writes it. */\ninternal val REGO4K_VERSION = \"${version.get()}\"\n")
     }
 }

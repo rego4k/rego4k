@@ -9,6 +9,8 @@ import rego4k.bundles.Bundle
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.signing.algorithms.SignatureAlgorithm
+import rego4k.signing.signer.policies.bundle
+import rego4k.signing.signer.policies.policySource
 import rego4k.signing.verifier.DecisionVerifier
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.Sha256
@@ -41,7 +43,8 @@ class IncludedValuesTest {
     private val data = bundle.data(rego)
     private val alice = Obj.of("user" to Str("alice"))
     private val keys = TestKeys.of(SignatureAlgorithm.ES256)
-    private val signer = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null))
+    private val signing = Signing(rego, SigningKey("decisions", keys.signing, null))
+    private val signer = signing.decision(bundle)
     private val verifier = DecisionVerifier(Trust.Keys(mapOf("decisions" to keys.verification)))
     private val all = setOf(Inclusion.INPUT, Inclusion.DATA, Inclusion.POLICY)
 
@@ -133,7 +136,7 @@ class IncludedValuesTest {
     fun `a decision of a bundle with a wasm module reproduces itself, though the source has no wasm module`() {
         val manifest = """{"revision": "r1", "roots": [""], "wasm": [{"entrypoint": "authz/allow", "module": "/policy.wasm"}]}"""
         val files = bundle.files().filter { (path, _) -> path != ".manifest" } + listOf(".manifest" to manifest.toByteArray(), "/policy.wasm" to ByteArray(4))
-        val signer = DecisionSigner(Bundle.of(files), rego, SigningKey("decisions", keys.signing, null))
+        val signer = signing.decision(Bundle.of(files))
         verifier.verify(signer.sign(Query.Entrypoint("authz/allow"), alice, data, null, include = all).envelope).reproduce(null, rego, null, null)
     }
 

@@ -1,48 +1,40 @@
 package rego4k.signing.signer
 
 import rego4k.Rego
+import rego4k.builtins.calls.CallRecorder
+import rego4k.builtins.calls.HiddenKeys
+import rego4k.builtins.contexts.ImpureCalls
 import rego4k.bundles.Bundle
+import rego4k.encodings.JsonReader
+import rego4k.errors.RegoException
+import rego4k.signing.encodings.CanonicalJson
+import rego4k.signing.signer.policies.decide
+import rego4k.signing.signer.policies.policyHash
+import rego4k.signing.signer.policies.policySource
+import rego4k.signing.verifier.Decision
 import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.verifier.errors.DecisionException
-import rego4k.signing.verifier.inputs.SignedInput
-import rego4k.builtins.calls.CallFilter
-import rego4k.builtins.calls.CallRecorder
-import rego4k.builtins.calls.HiddenKeys
-import rego4k.errors.RegoException
-import rego4k.values.Obj
-import rego4k.values.Str
-import rego4k.builtins.contexts.ImpureCalls
-import rego4k.signing.verifier.Decision
-import rego4k.sources.Source
-import rego4k.values.Value
-import rego4k.encodings.JsonReader
-import rego4k.signing.encodings.CanonicalJson
 import rego4k.signing.verifier.inclusions.IncludedValues
 import rego4k.signing.verifier.inclusions.Inclusion
+import rego4k.signing.verifier.inputs.SignedInput
+import rego4k.sources.Source
+import rego4k.values.Obj
+import rego4k.values.Str
+import rego4k.values.Value
 
 /**
- * Evaluates queries of the policy in [bundle], and signs each decision with [signingKey]. The signed decision is a DSSE
- * envelope that holds an in-toto Statement v1 (see `Decision`). Its signature has the key ID and the certificate chain
- * of the signing key.
- * [rego] compiles the bundle one time, and gives the provided values of each query: the time from its `InstantSource`,
- * its local zone and its runtime. The decision records the provided values that the query read.
+ * Evaluates queries of the policy in [bundle], and signs each decision with [signingKey]. Create one through [Signing]
+ * when you reuse one [rego] engine and one [signingKey] for more than one bundle.
  *
- * If [pure] is true, the signer does not sign a decision whose query called an impure builtin, unless the decision
- * holds a complete record of the calls. It throws a [DecisionException]. A `Rego` with `pure = true` has no impure builtins.
+ * The signed decision is a DSSE envelope that holds an in-toto Statement v1 (see `Decision`). Its signature has the
+ * key ID and the certificate chain of the signing key. [rego] compiles the bundle one time, and gives the provided
+ * values of each query: the time from its `InstantSource`, its local zone and its runtime. The decision records the
+ * provided values that the query read.
  *
- * If [recordCalls] is true, the signer records the calls of impure builtins of each query with a `CallRecorder`: the
- * filter of [callFilters] for the name of a builtin, or the filter of the builtin. The policy then gets only what the
- * record holds, also when a decision does not include the record. Thus a caller cannot change what the policy sees
- * with [Inclusion.CALLS]. A decision includes the record if [sign] gets [Inclusion.CALLS], and if each call was recorded.
- *
- * A decision holds the value of `opa.runtime` if the query read it, and an application can put environment variables or
- * a configuration with secrets in it. Thus the query gets only the keys of the runtime in [runtimeKeys], and a read of
- * another key by name stops the query. [dangerouslyRecordWholeRuntime] gives the query the whole runtime, and each
- * reader of a decision then sees each key of it: for example a password in an environment variable. Turn it on only if
- * the runtime holds nothing secret.
+ * [settings] controls impure builtins, call records and the allowed keys of `opa.runtime` (see [SigningSettings]).
  * If [bundleName] is not null, each decision names the bundle, for example in a server that hosts more than one bundle.
  *
  * A decision always has the SHA-256 of the input, of the data and of the policy. The argument `include` of [sign]
@@ -51,22 +43,19 @@ import rego4k.signing.verifier.inclusions.Inclusion
  *
  * ```
  * val key = SigningKey("decisions-2026", Key(File("private_key.pem").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
- * val signer = DecisionSigner(bundle, Rego.standard(Re2Engine), key)
+ * val signing = Signing(Rego.standard(Re2Engine), key)
+ * val signer = signing.decision(bundle)
  * val signed = signer.sign(Query.Entrypoint("authz/allow"), input, bundle.data(rego), Principal("https://login.example.com", "billing"))
  * if (signed.decision.output == Bool.TRUE) audit.write(signed.envelope)
  * val withValues = signer.sign(Query.Entrypoint("authz/allow"), input, data, principal, include = setOf(Inclusion.INPUT, Inclusion.POLICY))
  * ```
  */
-class DecisionSigner(
+class DecisionSigner @JvmOverloads constructor(
     bundle: Bundle,
     private val rego: Rego,
     private val signingKey: SigningKey,
-    private val pure: Boolean = false,
+    private val settings: SigningSettings = SigningSettings(),
     private val bundleName: BundleName? = null,
-    private val recordCalls: Boolean = false,
-    private val callFilters: Map<String, CallFilter> = emptyMap(),
-    private val runtimeKeys: Set<String> = setOf("version", "commit"),
-    private val dangerouslyRecordWholeRuntime: Boolean = false,
 ) {
     private val compiled = bundle.compile(rego)
     private val policy = bundle.policyHash()
@@ -102,6 +91,7 @@ class DecisionSigner(
      * digest of the reads as its subject `reads`. With [Inclusion.INPUT] in [include], each read holds its value too, so
      * the decision can be reproduced without the input. The other items of [include] are as for a plain input.
      */
+    @JvmOverloads
     fun sign(query: Query, input: Source, data: Value, principal: Principal?, include: Set<Inclusion> = emptySet()): SignedDecision {
         val included = IncludedValues(
             data = if (Inclusion.DATA in include) json(data) else null,
@@ -117,19 +107,20 @@ class DecisionSigner(
     }
 
     /**
-     * The runtime of one query: the runtime of [rego] with only the [runtimeKeys], or the whole runtime with
-     * [dangerouslyRecordWholeRuntime]. It keeps the first read of a key that the query cannot read.
+     * The runtime of one query: the runtime of [rego] with only the [SigningSettings.runtimeKeys], or the whole
+     * runtime with [SigningSettings.dangerouslyRecordWholeRuntime]. It keeps the first read of a key that the query
+     * cannot read.
      */
     private inner class SignerRuntime {
         var failure: RegoException? = null
         val value: Value = rego.runtime.let { runtime ->
-            if (dangerouslyRecordWholeRuntime || runtime !is Obj) runtime else HiddenKeys(runtime, runtimeKeys.map(::Str).toSet()) { if (failure == null) failure = it }
+            if (settings.dangerouslyRecordWholeRuntime || runtime !is Obj) runtime else HiddenKeys(runtime, settings.runtimeKeys.map(::Str).toSet()) { if (failure == null) failure = it }
         }
     }
 
     /** The recorder of the calls of one query, or [ImpureCalls.LIVE] if the signer records no calls. */
     private fun recorder(include: Set<Inclusion>): ImpureCalls {
-        if (recordCalls) return CallRecorder(callFilters)
+        if (settings.recordCalls) return CallRecorder(settings.callFilters)
         require(Inclusion.CALLS !in include) { "the signer records no calls, so a decision cannot include them" }
         return ImpureCalls.LIVE
     }
@@ -142,7 +133,7 @@ class DecisionSigner(
     private fun signed(decision: Decision, recorder: ImpureCalls, runtime: SignerRuntime): SignedDecision {
         (recorder as? CallRecorder)?.failure?.let { throw it }
         runtime.failure?.let { throw it }
-        if (pure && decision.calledImpureBuiltin && decision.included.calls == null) {
+        if (settings.pure && decision.calledImpureBuiltin && decision.included.calls == null) {
             throw DecisionException("the query called an impure builtin, and a pure signer signs its decision only with a complete record of the calls")
         }
         return SignedDecision(decision, signingKey.sign(decision.statement()))

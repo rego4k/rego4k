@@ -1,4 +1,4 @@
-package rego4k.signing.signer
+package rego4k.signing.signer.policies
 
 import rego4k.RegoFile
 import rego4k.RegoFileName

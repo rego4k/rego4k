@@ -11,7 +11,8 @@ import rego4k.cli.flags.Flag
 import rego4k.cli.flags.FlagType
 import rego4k.cli.flags.Flags
 import rego4k.cli.flags.UsageException
-import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.Signing
+import rego4k.signing.signer.SigningSettings
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.inputs.SignedInput
 import java.nio.file.Path
@@ -57,7 +58,7 @@ class SignDecisionCommand(private val rego: Rego) : Command {
         }
         val include = InclusionFlags.items(line, INCLUDE)
         val bundle = bundle(line)
-        DecisionSigner(bundle, rego, signingKey, pure = true, recordCalls = line.bool(InclusionFlags.CALLS.name)).sign(query, input(line), bundle.data(rego), null, signedInput, include).envelope
+        Signing(rego, signingKey, SigningSettings(pure = true, recordCalls = line.bool(InclusionFlags.CALLS.name))).decision(bundle).sign(query, input(line), bundle.data(rego), null, signedInput, include).envelope
     }
 
     private companion object {

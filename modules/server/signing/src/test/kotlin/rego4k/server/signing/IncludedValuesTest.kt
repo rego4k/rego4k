@@ -11,7 +11,7 @@ import rego4k.bundles.Bundle
 import rego4k.encodings.JsonReader
 import rego4k.server.bundles.HostedBundles
 import rego4k.signing.algorithms.SignatureAlgorithm
-import rego4k.signing.signer.policySource
+import rego4k.signing.signer.policies.policySource
 import rego4k.signing.signer.reproduce
 import rego4k.signing.verifier.DecisionVerifier
 import rego4k.signing.verifier.Trust

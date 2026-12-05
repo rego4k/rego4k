@@ -38,7 +38,7 @@ class SignedInputDecisionTest {
     private val upstreamKeys = TestKeys.of(SignatureAlgorithm.EdDSA)
     private val server = SigningKey("decisions", serverKeys.signing, null)
     private val upstream = InputSigner(SigningKey("billing", upstreamKeys.signing, null), InstantSource.fixed(timestamp))
-    private val signer = DecisionSigner(bundle, rego, server)
+    private val signer = Signing(rego, server).decision(bundle)
     private val trust = Trust.Keys(mapOf("decisions" to serverKeys.verification))
     private val upstreams = Trust.Keys(mapOf("billing" to upstreamKeys.verification))
 

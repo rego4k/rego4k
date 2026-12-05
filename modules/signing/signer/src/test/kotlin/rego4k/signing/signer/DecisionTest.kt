@@ -52,14 +52,15 @@ class DecisionTest {
     private val data = bundle.data(rego)
     private val alice = Obj.of("user" to Str("alice"))
     private val keys = TestKeys.of(SignatureAlgorithm.ES256)
-    private val signer = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null))
+    private val signing = Signing(rego, SigningKey("decisions", keys.signing, null))
+    private val signer = signing.decision(bundle)
     private val verifier = DecisionVerifier(Trust.Keys(mapOf("decisions" to keys.verification)))
 
     @ParameterizedTest
     @EnumSource(SignatureAlgorithm::class)
     fun `signs and verifies a decision with each algorithm of bundle signing`(algorithm: SignatureAlgorithm) {
         val keys = TestKeys.of(algorithm)
-        val signed = DecisionSigner(bundle, rego, SigningKey("k", keys.signing, null)).sign(Query.Entrypoint("authz/allow"), alice, data, null)
+        val signed = Signing(rego, SigningKey("k", keys.signing, null)).decision(bundle).sign(Query.Entrypoint("authz/allow"), alice, data, null)
         val decision = DecisionVerifier(Trust.Keys(mapOf("k" to keys.verification))).verify(signed.envelope)
         assertEquals(signed.decision, decision)
         assertEquals(Bool.TRUE, decision.output)
@@ -99,7 +100,7 @@ class DecisionTest {
     @Test
     fun `a decision can name its bundle, and a changed name fails the verification`() {
         val billing = BundleName("billing")
-        val signed = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), bundleName = billing).sign(Query.Entrypoint("authz/allow"), alice, data, null)
+        val signed = signing.decision(bundle, billing).sign(Query.Entrypoint("authz/allow"), alice, data, null)
         val decision = verifier.verify(signed.envelope)
         assertEquals(billing, decision.bundle)
         decision.reproduce(bundle, rego, alice, data)
@@ -251,7 +252,7 @@ class DecisionTest {
         assertEquals(true, decision.calledImpureBuiltin)
         val e = assertThrows<DecisionException> { decision.reproduce(bundle, rego, alice, data) }
         assertEquals("the query called an impure builtin, and the decision has no record of the calls, so its output cannot be reproduced", e.message)
-        val pure = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), pure = true)
+        val pure = signing.decision(bundle) { it.copy(pure = true) }
         val refused = assertThrows<DecisionException> { pure.sign(Query.Entrypoint("authz/ticket"), alice, data, null) }
         assertEquals("the query called an impure builtin, and a pure signer signs its decision only with a complete record of the calls", refused.message)
         assertEquals(false, pure.sign(Query.Entrypoint("authz/allow"), alice, data, null).decision.calledImpureBuiltin)
