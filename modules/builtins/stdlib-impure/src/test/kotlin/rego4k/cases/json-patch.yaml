@@ -290,3 +290,7 @@ cases:
   query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"\"}, {\"op\": \"add\", \"path\": \"\", \"value\": 2}])"
   want_result:
   - {"x": 2}
+- note: "json-patch/json.filter with an empty path (#5199)"
+  query: "x := json.filter({\"a\": {}}, [\"a\", \"\"])"
+  want_result:
+  - {"x": {"a": {}}}

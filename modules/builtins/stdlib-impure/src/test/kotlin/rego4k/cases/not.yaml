@@ -181,3 +181,28 @@ cases:
   query: "x := data.p"
   want_result:
   - {"x": {}}
+- note: "not/a comparison of an input with itself (#4848)"
+  input: {"a": "hello"}
+  query: "input.a == input.a"
+  want_result:
+  - {}
+- note: "not/not of a ref with an undefined key (#4743)"
+  modules:
+  - |
+    package play
+
+    obj := {}
+
+    c if not obj[input.key_not_present]
+  query: "x := data.play.c"
+  want_result: []
+- note: "not/a query with not of a rule with a var key (#261)"
+  modules:
+  - |
+    package example
+
+    p contains "am"
+  query: "a = [\"ex\", \"am\", \"ple\"]; x = a[i]; not data.example.p[x]"
+  want_result:
+  - {"a": ["ex", "am", "ple"], "i": 0, "x": "ex"}
+  - {"a": ["ex", "am", "ple"], "i": 2, "x": "ple"}

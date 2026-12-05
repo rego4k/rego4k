@@ -240,3 +240,8 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "crypto.x509.parse_certificates: x509: malformed extension value field"
+- note: "x509-certificates/parse_certificates of an empty text (#5584)"
+  query: "x := crypto.x509.parse_certificates(\"\")"
+  strict_error: true
+  want_result:
+  - {"x": []}

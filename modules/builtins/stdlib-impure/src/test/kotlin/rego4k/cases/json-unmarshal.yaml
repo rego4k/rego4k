@@ -248,3 +248,16 @@ cases:
   strict_error: true
   want_error_code: rego_parse_error
   want_error: "illegal byte-order mark"
+- note: "json-unmarshal/json.unmarshal of a text with control characters (#4673)"
+  query: "x := json.unmarshal(\"{\\\"a\\\": \\\"\\\\u0001\\\\u001b\\\"}\")"
+  want_result:
+  - {"x": {"a": "\u0001\u001b"}}
+- note: "json-unmarshal/json.unmarshal of text after a value (#2331)"
+  query: "x := [json.is_valid(\"{}{}\"), json.is_valid(\"[1] x\"), json.is_valid(\"1 2\")]"
+  want_result:
+  - {"x": [false, false, false]}
+- note: "json-unmarshal/json.unmarshal of two values (#2331)"
+  query: "x := json.unmarshal(\"{\\\"a\\\": 1} {}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: error: invalid character '{' after top-level value"

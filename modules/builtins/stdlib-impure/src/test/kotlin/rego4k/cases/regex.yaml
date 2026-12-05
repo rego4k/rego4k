@@ -685,3 +685,7 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "regex.template_match: operand 4 must be string but got number"
+- note: "regex/find_all_string_submatch_n with a group that does not match (#3352)"
+  query: "x := regex.find_all_string_submatch_n(\"[^aouiye]([aouiye])([^aouiye])?\", \"somestri\", -1)"
+  want_result:
+  - {"x": [["som", "o", "m"], ["ri", "i", ""]]}

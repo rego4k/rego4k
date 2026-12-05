@@ -164,3 +164,23 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "graph.reachable_paths: operand 2 must be {array, set} but got string"
+- note: "messages/object.remove of a boolean (#4767)"
+  query: "x := object.remove({\"a\": 1}, true)"
+  strict_error: true
+  want_error_code: rego_type_error
+  want_error: "object.remove: invalid argument(s)"
+- note: "messages/object.filter and count of a boolean (#4767)"
+  query: "x := object.filter({\"a\": 1}, true)"
+  strict_error: true
+  want_error_code: rego_type_error
+  want_error: "object.filter: invalid argument(s)"
+- note: "messages/minus of a set and a number (#1643)"
+  query: "x := {1, 2, 3} - 3"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "minus: operand 2 must be set but got number"
+- note: "messages/abs of a string (#205)"
+  query: "x := abs(\"hello\")"
+  strict_error: true
+  want_error_code: rego_type_error
+  want_error: "abs: invalid argument(s)"

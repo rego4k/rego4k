@@ -130,3 +130,8 @@ cases:
     r := rego.metadata.rule()
   query: "x := data.p.r"
   want_result: [{"x": {}}]
+- note: "metadata/rego.metadata.rule in a query (#4587)"
+  query: "x := rego.metadata.rule()"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.metadata.rule: the rego.metadata.rule function must only be called within the scope of a rule"

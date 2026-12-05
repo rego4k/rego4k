@@ -341,3 +341,39 @@ cases:
   query: "x := data.p"
   want_error_code: rego_compile_error
   want_error: "import must not shadow import data.x"
+- note: "compile-checks/a package in the extent of a rule with a var in its ref (#6387)"
+  modules:
+  - |
+    package overlap
+
+    p[x] := 1 if x := "foo"
+  - |
+    package overlap.p
+
+    bar := 2
+  query: "x := data.overlap"
+  want_result:
+  - {"x": {"p": {"bar": 2, "foo": 1}}}
+- note: "compile-checks/a function with a var in its ref (#5958)"
+  modules:
+  - |
+    package test
+
+    p := a.b.c(2)
+
+    a.b[c](x) := x if c = "c"
+  query: "x := data.test"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.test.a.b.c"
+- note: "compile-checks/a package path and a rule with the same name (#137)"
+  modules:
+  - |
+    package a
+
+    b := 1
+  - |
+    package a.b
+
+    c := 2
+  query: "x := data.a"
+  want_error_code: rego_type_error

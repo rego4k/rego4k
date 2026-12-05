@@ -430,3 +430,101 @@ cases:
   query: "x := data.p.obj"
   want_result:
   - {"x": {"node": {"y": "foo", "z": ["bar"]}}}
+- note: "conflicts/rules with sets in a package with the name of another rule (#6301)"
+  modules:
+  - |
+    package p
+
+    violation contains msg if {
+    	some r in input.resources
+    	msg := sprintf("%s", [r.name])
+    }
+
+    deny contains msg if some msg in violation
+  input: {"resources": [{"name": "a"}]}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"deny": ["a"], "violation": ["a"]}}
+- note: "conflicts/a rule with a var in its ref and a partial set (#6263)"
+  modules:
+  - |
+    package repl
+
+    p.x[y] if y := 7
+
+    p contains "foo"
+  query: "x := data.repl"
+  want_error_code: rego_type_error
+- note: "conflicts/a complete rule and a partial object with the same name (#5870)"
+  modules:
+  - |
+    package test
+
+    p := 1
+
+    p[k] := v if { k := input.key; v := input.value }
+  input: {"key": "a", "value": 1}
+  query: "x := data.test"
+  want_error_code: rego_type_error
+- note: "conflicts/a rule in the extent of a rule below a partial object (#5869)"
+  modules:
+  - |
+    package ex
+
+    p[k] := v if { k := input.key; v := input.value }
+
+    p.q := v if v := input.value
+
+    p.q.r := v if v := input.value
+  input: {"key": "a", "value": 1}
+  query: "x := data.ex"
+  want_error_code: rego_type_error
+- note: "conflicts/two rules that give objects at the same key (#5855)"
+  modules:
+  - |
+    package test
+
+    p[k] := v if {
+    	k := "bar"
+    	v := {"a": {"b": 1}}
+    }
+
+    p.bar[k] := v if {
+    	k := "a"
+    	v := {"c": 2}
+    }
+  query: "x := data.test"
+  want_error_code: eval_conflict_error
+- note: "conflicts/a partial object and a partial set with the same name (#5813)"
+  modules:
+  - |
+    package test
+
+    foo["bar"] := 42
+
+    foo contains x if x = [1, 2, 3][_]
+  query: "x := data.test"
+  want_error_code: rego_type_error
+  want_error: "rule data.test.foo conflicts with:\n  rule data.test.foo.bar at test-0.rego:3"
+- note: "conflicts/two complete rules in two files (#5056)"
+  modules:
+  - |
+    package p
+
+    r := 1
+  - |
+    package p
+
+    r := 0
+  query: "x := data.p.r"
+  want_error_code: eval_conflict_error
+- note: "conflicts/a partial set and a complete rule with the same name (#147)"
+  modules:
+  - |
+    package foo
+
+    bar contains "a"
+
+    bar := {"a"}
+  query: "x := data.foo.bar"
+  want_error_code: rego_type_error

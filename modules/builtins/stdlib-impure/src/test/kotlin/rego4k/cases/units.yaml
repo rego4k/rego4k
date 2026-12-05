@@ -144,3 +144,12 @@ cases:
   query: "x := [to_number(\".5\"), to_number(\"5.\"), to_number(\"-.5\"), to_number(\"-007\")]"
   want_result:
   - {"x": [0.5, 5, -0.5, -7]}
+- note: "units/units.parse of 0.5 with each prefix (#4856)"
+  query: "x := [units.parse(\"0.5m\"), units.parse(\"0.5k\"), units.parse(\"0.5K\"), units.parse(\"0.5M\"), units.parse(\"0.5Ki\"), units.parse(\"1.5m\"), units.parse(\"0.25m\")]"
+  want_result:
+  - {"x": [0.0005, 500, 500, 500000, 512, 0.0015, 0.00025]}
+- note: "units/parse_bytes of an empty string (#2901)"
+  query: "x := units.parse_bytes(\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse_bytes: units.parse_bytes: no byte amount provided"

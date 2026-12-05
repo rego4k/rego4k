@@ -492,3 +492,170 @@ cases:
   query: "x := data.p.r"
   want_result:
   - {"x": {"store": {"obj": {"k": 1}}, "x": {"obj": {"k": 9}}}}
+- note: "with/a function replaced by a var in an indirect call (#5311)"
+  modules:
+  - |
+    package test
+
+    p if {
+    	resp := true
+    	g(true) with f as resp
+    }
+
+    g(x) := f(x)
+
+    f(false) := true
+  query: "x := data.test.p"
+  want_result:
+  - {"x": true}
+- note: "with/a function replaced by a rule (#5299)"
+  modules:
+  - |
+    package play
+
+    f(_, _) := []
+
+    p if f(1, 2) == [3]
+
+    mock_f := [3]
+
+    test_p if p with f as mock_f
+  query: "x := data.play.test_p"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "with/a with value from a var in a function (#5148)"
+  modules:
+  - |
+    package auth
+
+    allow if input.x > 0
+
+    base := {"x": 1}
+
+    f(case) if allow with input as case
+
+    test_allow if {
+    	base_test_case := {"x": 1}
+    	f(base_test_case)
+    }
+  query: "x := data.auth.test_allow"
+  want_result:
+  - {"x": true}
+- note: "with/some in of input with a with modifier (#4226)"
+  modules:
+  - |
+    package play
+
+    allow if {
+    	some k, v in input with input as {"key": "value"}
+    	v == "value"
+    }
+  query: "x := data.play.allow"
+  want_result:
+  - {"x": true}
+- note: "with/an assignment of a value with a with modifier (#3829)"
+  modules:
+  - |
+    package p
+
+    v := input.x
+
+    r := y if y := v with input as {"x": 1}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": 1}
+- note: "with/a with modifier on data of another package that a rule reads (#2903)"
+  modules:
+  - |
+    package root.a
+
+    import data.root
+
+    rule_a := x if {
+    	x := {"b": root.b}
+    }
+
+    test_rule_a if {
+    	rule_a == {"b": "1"} with data.root.b as "1"
+    }
+  - |
+    package root.b
+
+    rule_b := true
+  query: "x := data.root.a.test_rule_a"
+  want_result:
+  - {"x": true}
+- note: "with/a with modifier on input with an object that a rule makes (#2813)"
+  modules:
+  - |
+    package p
+
+    resource := {"id": 1}
+
+    allow if input.type == "king"
+
+    allow if input.resource.id == 1
+
+    test_allow if {
+    	test_input := {"type": "farmer", "resource": resource}
+    	allow with input as test_input
+    	allow with input as {"type": "king"}
+    }
+  query: "x := data.p.test_allow"
+  want_result:
+  - {"x": true}
+- note: "with/a with modifier in a not in a rule that a with modifier replaced (#2142)"
+  modules:
+  - |
+    package test
+
+    test_foo if {
+    	is_fruit with input as {"type": "apple", "real": true}
+    }
+
+    default is_fruit := false
+
+    is_fruit if {
+    	input.type == "apple"
+    	not is_faking_apple with input as {"foo": "bar", "real": input.real}
+    	input.real
+    }
+
+    is_faking_apple if input.real == false
+  query: "x := data.test.test_foo"
+  want_result:
+  - {"x": true}
+- note: "with/a with modifier on a rule that a query iterates (#1261)"
+  modules:
+  - |
+    package p
+
+    q contains "a"
+  query: "x := [y | data.p.q[y] with data.p.q as {\"x\", \"y\"}]"
+  want_result:
+  - {"x": ["x", "y"]}
+- note: "with/a with modifier on data and a rule that reads the input (#1083)"
+  modules:
+  - |
+    package p
+
+    q := input.y
+
+    r := q with data.z as 1
+  input: {"y": 2}
+  query: "x := data.p.r"
+  want_error_code: rego_parse_error
+- note: "with/a with value with a var in an array (#772)"
+  query: "x = 1; true with input as [x]"
+  want_result:
+  - {"x": 1}
+- note: "with/a rule with and without a with modifier in one query (#736)"
+  modules:
+  - |
+    package p
+
+    r := input.x
+  input: {"x": 3}
+  query: "x := [data.p.r with input.x as 1, data.p.r with input.x as 2, data.p.r]"
+  want_error_code: rego_parse_error
+  want_error: "unexpected with keyword: expected \",\" or \"]\""

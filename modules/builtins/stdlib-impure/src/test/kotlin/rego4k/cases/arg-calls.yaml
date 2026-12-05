@@ -86,3 +86,23 @@ cases:
   query: "data.p"
   want_error_code: rego_compile_error
   want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: rule arguments cannot contain calls\ntest-0.rego:3: rego_compile_error: declared var y unused"
+- note: "arg-calls/a function with a call in its args (#2081)"
+  modules:
+  - |
+    package p
+
+    f(count([1])) := 1
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rule arguments cannot contain calls"
+- note: "arg-calls/a ref to a rule in the args of a function (#497)"
+  modules:
+  - |
+    package x
+
+    const := 100
+
+    f([const])
+  query: "x := [data.x.f([100]), data.x.f([1])]"
+  want_result:
+  - {"x": [true, true]}

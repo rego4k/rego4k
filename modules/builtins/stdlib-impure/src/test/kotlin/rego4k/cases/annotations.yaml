@@ -305,3 +305,69 @@ cases:
   query: "x := data.p"
   want_result:
   - {"x": {"r": "one"}}
+- note: "annotations/two metadata blocks with no line between them (#6409)"
+  modules:
+  - |
+    package play
+
+    # METADATA
+    # title: Ps
+    # scope: document
+    # METADATA
+    # title: P
+    p := rego.metadata.chain()
+  query: "x := data.play"
+  want_result:
+  - {"x": {"p": [{"annotations": {"scope": "rule", "title": "P"}, "path": ["play", "p"]}, {"annotations": {"scope": "document", "title": "Ps"}, "path": ["play", "p"]}]}}
+- note: "annotations/rego.metadata.rule with a schema in the package (#5430)"
+  modules:
+  - |
+    # METADATA
+    # scope: package
+    # schemas:
+    #   - input: schema["data-schema"]
+    package main
+
+    allow if rego.metadata.rule()
+  query: "x := data.main.allow"
+  want_result:
+  - {"x": true}
+- note: "annotations/a package annotation in another file (#5251)"
+  modules:
+  - |
+    # METADATA
+    # scope: package
+    # description: this is the policy.foo package!
+    package policy.foo
+  - |
+    package policy.foo
+
+    baz := rego.metadata.chain()
+  query: "x := data.policy.foo"
+  want_result:
+  - {"x": {"baz": [{"path": ["policy", "foo", "baz"]}, {"annotations": {"description": "this is the policy.foo package!", "scope": "package"}, "path": ["policy", "foo"]}]}}
+- note: "annotations/a metadata block with a non-breaking space (#4475)"
+  modules:
+  - |
+    # METADATA
+    # description: Optional authorization policy for the API.
+    package system.authz
+
+    r := rego.metadata.chain()[1].annotations.description
+  query: "x := data.system.authz.r"
+  want_result:
+  - {"x": "Optional authorization policy for the API."}
+- note: "annotations/subpackages annotations in a module with no rules (#4369)"
+  modules:
+  - |
+    # METADATA
+    # scope: subpackages
+    # title: top
+    package a
+  - |
+    package a.b
+
+    r := rego.metadata.chain()
+  query: "x := data.a.b.r"
+  want_result:
+  - {"x": [{"path": ["a", "b", "r"]}, {"annotations": {"scope": "subpackages", "title": "top"}, "path": ["a"]}]}

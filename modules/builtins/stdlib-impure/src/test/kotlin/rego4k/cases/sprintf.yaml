@@ -117,3 +117,15 @@ cases:
   query: "x := [sprintf(\"%T %#v\", [v, v]) | some v in [true, \"true\", 1, 1.5, null, [1], {\"a\": 1}, {1}]]"
   want_result:
   - {"x": ["string \"true\"", "string \"true\"", "int64 1", "float64 1.5", "string \"null\"", "string \"[1]\"", "string \"{\\\"a\\\": 1}\"", "string \"{1}\""]}
+- note: "sprintf/format strings that are not valid (#4771)"
+  query: "x := [sprintf(\"%\", [1]), sprintf(\"%!\", [1]), sprintf(\"%[2]d\", [1]), sprintf(\"%*d\", [1]), sprintf(\"%.*d\", [\"a\", 1]), sprintf(\"%[x]d\", [1])]"
+  want_result:
+  - {"x": ["%!(NOVERB)%!(EXTRA int64=1)", "%!!(int64=1)", "%!d(BADINDEX)", "%!d(MISSING)", "%!(BADPREC)1", "%!d(BADINDEX)"]}
+- note: "sprintf/%f of an integer (#4610)"
+  query: "x := [sprintf(\"%f\", [13]), sprintf(\"%.3f\", [13]), sprintf(\"%d\", [13.0])]"
+  want_result:
+  - {"x": ["%!f(int64=13)", "%!f(int64=013)", "%!d(float64=13)"]}
+- note: "sprintf/%d of a number and %s of a string (#748)"
+  query: "x := sprintf(\"%d %s %v\", [1, \"a\", [1]])"
+  want_result:
+  - {"x": "1 a [1]"}

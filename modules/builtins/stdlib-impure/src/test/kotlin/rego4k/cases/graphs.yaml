@@ -43,3 +43,16 @@ cases:
   query: "x := graph.reachable_paths({\"one\": [\"two\", \"five\"], \"two\": [\"four\"], \"three\": [], \"four\": [\"three\"], \"five\": [\"seven\", \"six\"], \"six\": [\"nine\"], \"seven\": [\"eight\"], \"eight\": [], \"nine\": []}, {\"one\", \"two\"})"
   want_result:
   - {"x": [["one", "five", "seven", "eight"], ["one", "five", "six", "nine"], ["one", "two", "four", "three"], ["two", "four", "three"]]}
+- note: "graphs/reachable_paths of an acyclic graph with shared nodes (#6128)"
+  query: "x := graph.reachable_paths({\"a\": [\"b\"], \"b\": [\"c\", \"d\", \"e\"], \"c\": [\"e\", \"d\"], \"d\": [\"f\"], \"e\": [\"f\"], \"f\": []}, {\"a\"})"
+  want_result:
+  - {"x": [["a", "b", "c", "d", "f"], ["a", "b", "c", "e", "f"], ["a", "b", "d", "f"], ["a", "b", "e", "f"]]}
+- note: "graphs/reachable and reachable_paths with an initial value that is not a collection (#4951)"
+  query: "x := [graph.reachable({\"a\": [\"b\"]}, \"a\"), graph.reachable_paths({\"a\": [\"b\"]}, \"a\")]"
+  strict_error: true
+  want_error_code: rego_type_error
+  want_error: "graph.reachable: invalid argument(s)"
+- note: "graphs/reachable_paths with branches below the first node (#4666)"
+  query: "x := graph.reachable_paths({\"ceo\": [\"cto\", \"cfo\"], \"cto\": [\"dev1\", \"dev2\"], \"cfo\": [], \"dev1\": [], \"dev2\": []}, {\"ceo\"})"
+  want_result:
+  - {"x": [["ceo", "cfo"], ["ceo", "cto", "dev1"], ["ceo", "cto", "dev2"]]}

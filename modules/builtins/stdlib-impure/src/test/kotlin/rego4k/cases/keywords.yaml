@@ -142,3 +142,26 @@ cases:
   query: "x := data.p"
   want_error_code: rego_parse_error
   want_error: "unexpected assign token"
+- note: "keywords/a ref with a keyword in the value of a rule (#6433)"
+  modules:
+  - |
+    package p
+
+    r := input.default
+  input: {"default": 1}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": 1}
+- note: "keywords/names that start with false, null and true (#1582)"
+  modules:
+  - |
+    package p
+
+    false_asdf := "hello"
+
+    null_asdf := "hello"
+
+    true_asdf := "hello"
+  query: "x := data.p"
+  want_result:
+  - {"x": {"false_asdf": "hello", "null_asdf": "hello", "true_asdf": "hello"}}

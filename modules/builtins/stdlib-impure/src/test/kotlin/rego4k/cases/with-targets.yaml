@@ -205,3 +205,11 @@ cases:
     r if { rego.metadata.rule() with input as {x | x := true with walk as 1} }
   query: "x := data.p.r"
   want_result: [{"x": true}]
+- note: "with-targets/a with target that does not exist below data (#4431)"
+  modules:
+  - |
+    package p
+
+    r := y if y := data.q.nope with data.q.other as 1
+  query: "x := data.p.r"
+  want_result: []

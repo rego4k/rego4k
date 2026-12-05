@@ -97,3 +97,110 @@ cases:
   query: "x := {path | walk({\"a\": [1, [2]]}, [path, _])}"
   want_result:
   - {"x": [[], ["a"], ["a", 0], ["a", 1], ["a", 1, 0]]}
+- note: "composites/an array with a var and an array comprehension (#5265)"
+  modules:
+  - |
+    package test
+
+    p := foo if {
+    	[foo] = [x | x := 1]
+    }
+  query: "x := data.test.p"
+  want_result:
+  - {"x": 1}
+- note: "composites/an object with the keys 1 and 1.0 (#4797)"
+  query: "x := [{1: true, 1.0: false}, {1.0: false, 1: true}]"
+  want_result:
+  - {"x": [{"1": false}, {"1.0": true}]}
+- note: "composites/nested comprehensions with outer vars (#3579)"
+  modules:
+  - |
+    package p
+
+    q := {"a": 1, "b": 2}
+
+    r := {"a": {"x": 1}, "b": {"y": 2}}
+
+    p := {x: vs |
+    	some x
+    	q[x]
+    	vs := {y: vs2 |
+    		some y
+    		r[x][y]
+    		vs2 := [z | z := r[x][y]]
+    	}
+    }
+  query: "x := data.p.p"
+  want_result:
+  - {"x": {"a": {"x": [1]}, "b": {"y": [2]}}}
+- note: "composites/an object with a var key that unifies with an object (#3351)"
+  query: "x := \"a\"; {x: 1} = {\"a\": 1}"
+  want_result:
+  - {"x": "a"}
+- note: "composites/a comprehension in a key of an object in a body (#2915)"
+  modules:
+  - |
+    package x
+
+    o if {
+    	{{1 | 0 == 0}: 2}
+    }
+  query: "x := data.x.o"
+  want_result:
+  - {"x": true}
+- note: "composites/dynamic dispatch and nested comprehensions (#2497)"
+  modules:
+  - |
+    package p
+
+    handlers := {"a": "x", "b": "y"}
+
+    x := {"v": 1}
+
+    y := {"v": 2}
+
+    r := {k: [v | v := data.p[h].v] | some k, h in handlers}
+  query: "x := data.p.r"
+  want_error_code: rego_recursion_error
+- note: "composites/an object comprehension with a key in parentheses (#2201)"
+  query: "x := {\"foo\": (1 + 2) | true}"
+  want_result:
+  - {"x": {"foo": 3}}
+- note: "composites/an object key with a dot ref in a comprehension (#1852)"
+  modules:
+  - |
+    package p
+
+    test := {a |
+    	foo := {"a": "b"}
+    	a := {foo.a: "b"}
+    }
+  query: "x := data.p.test"
+  want_result:
+  - {"x": [{"b": "b"}]}
+- note: "composites/an object with a ref as a key (#1177)"
+  input: {"x": "k"}
+  query: "x := {input.x: 1}"
+  want_result:
+  - {"x": {"k": 1}}
+- note: "composites/an object with var keys in an assignment (#1125)"
+  modules:
+  - |
+    package demo
+
+    foo contains f if {
+    	k = "key"
+    	v := "val"
+    	f := {k: v}
+    }
+  query: "x := data.demo.foo"
+  want_result:
+  - {"x": [{"key": "val"}]}
+- note: "composites/a comprehension with a ref into an object of the query (#1012)"
+  query: "x = {\"a\": \"b\"}; _ = {true | x[\"a\"]}"
+  want_result:
+  - {"x": {"a": "b"}}
+- note: "composites/comprehensions in a query with vars of the query (#453)"
+  query: "x := [1, 2]; y := [z | z := x[_]; z > 1]"
+  want_result:
+  - {"x": [1, 2], "y": [2]}

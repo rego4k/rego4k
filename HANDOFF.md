@@ -1850,6 +1850,22 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    and fix rego4k if the case fails. Give each case the number of the issue in its note. This item reads thousands of
    issues, so it costs many tokens: do it last, and in batches (for example by label, or 200 issues at a time), with a
    record of the last issue that a batch read.
+   The triage of all 1019 bug reports and 5 advisories of OPA is done (`verification/opa-issues/triaged.tsv`). These
+   differences from OPA 1.23.0 remain. Each one has a reproduction:
+   - In a comprehension of a query, `with count as array.reverse` is an unsafe-var error (`var array is unsafe`). OPA
+     accepts it: `x := [y | y := count([1,2]) with count as array.reverse]`.
+   - With `rego.v2`, rego4k accepts `not {1, 2}`, `false or {"a": 1}.a` and `{"a"}["a"] and true`. OPA 1.23.0 gives
+     a parse error for a `{` operand that is not a body.
+   - A recursion through a ref with a var has OPA's text "is recursive", not "may be recursive: ... (data[x].r refers
+     to data.p.r if x is "p")".
+   - A call of a complete rule as a function, for example `count := 5; r := count([1])`, gives "undefined function",
+     not "function data.p.count has arity 0, got 1 argument". `foo() := input.foo; bar := foo()` is an error in
+     rego4k, and OPA gives the value.
+   - `f([][0]) if true` compiles. OPA gives "undefined ref: [][0]".
+   - The compiler does not read schemas (see "Status"), so the type errors of schemas are missing.
+   - The server does not decode a request with `Content-Encoding: gzip` (#6804).
+   - A rule with the name `eq` gives "undefined function data.p.eq" for `set := {input.x, 1}` in the same package.
+   - `json.marshal(to_number("+1"))` gives `"1"`. OPA 1.23.0 cannot write the number, so it gives an error.
 
 10. **Lazy input and data, with a record of the reads.** The specification is "Lazy input and data, with a record of
     the reads" in `site/content/pages/project.md`. A spike on 2026-12-04 tested it. Its patch is

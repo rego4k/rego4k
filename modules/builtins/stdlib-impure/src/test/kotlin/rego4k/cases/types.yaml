@@ -605,3 +605,145 @@ cases:
   query: "x := data.p.r"
   want_result:
   - {"x": 1}
+- note: "types/an object with sets and arrays as its keys (#6260)"
+  modules:
+  - |
+    package bin
+
+    a := {1, 2, 3, 4}
+
+    b := {3, 4, 5}
+
+    c := {4, 5, 6}
+
+    d := {
+    	a: b,
+    	[1, 2]: c,
+    }
+
+    output if {
+    	d == {
+    		[1, 2]: {4, 5, 6},
+    		{1, 2, 3, 4}: {3, 4, 5},
+    	}
+    }
+  query: "x := data.bin.output"
+  want_result:
+  - {"x": true}
+- note: "types/a partial object with a key that another rule gives (#6182)"
+  modules:
+  - |
+    package test
+
+    obj.foo := 42
+
+    obj[k] := v if v := ["a", "b", "c"][k]
+
+    test_obj if {
+    	obj == {
+    		0: "a",
+    		1: "b",
+    		2: "c",
+    		"foo": 42,
+    	}
+    }
+  query: "x := data.test.test_obj"
+  want_result:
+  - {"x": true}
+- note: "types/a static key of a partial object that the input does not give (#6138)"
+  modules:
+  - |
+    package test
+
+    main.allow := input.x
+
+    main[k] := v if {
+    	k := input.k
+    	v := input.v
+    }
+
+    test_main if {
+    	outcome := main with input as {"k": "foo", "v": "bar"}
+    	outcome == {"foo": "bar"}
+    }
+  query: "x := data.test.test_main"
+  want_result:
+  - {"x": true}
+- note: "types/a partial object with a key of another type (#5972)"
+  modules:
+  - |
+    package overlap
+
+    q[r] := x if x := ["a", "b"][r]
+
+    q.r := false
+
+    a if {
+    	q[0] == "a"
+    	q.r == false
+    }
+  query: "x := data.overlap"
+  want_result:
+  - {"x": {"a": true, "q": {"0": "a", "1": "b", "r": false}}}
+- note: "types/a partial object with a key that is undefined (#5594)"
+  modules:
+  - |
+    package test
+
+    obj.a := true
+
+    obj.b := "foo" if input.foo == "bar"
+
+    test_obj if {
+    	obj == {"a": true} with input as {"foo": "baz"}
+    }
+  query: "x := data.test.test_obj"
+  want_result:
+  - {"x": true}
+- note: "types/is_number of a string and the other is_ builtins (#4943)"
+  query: "x := [is_number(\"foo\"), is_string(1), is_boolean(null), is_array({}), is_set([]), is_object([]), is_null(0)]"
+  want_result:
+  - {"x": [false, false, false, false, false, false, false]}
+- note: "types/an object with an object as its key (#2183)"
+  modules:
+  - |
+    package test
+
+    x := {{{}: 1}: 1}
+  query: "x := data.test.x"
+  want_result:
+  - {"x": {"{\"{}\":1}": 1}}
+- note: "types/unifications of an arg and a composite (#542)"
+  modules:
+  - |
+    package p
+
+    f(x) if [x] = y
+
+    g(x) if y = [x]
+  query: "x := [data.p.f(1), data.p.g(1)]"
+  want_result:
+  - {"x": [true, true]}
+- note: "types/a comparison of an item of an array with null (#494)"
+  query: "x = [\"foo\", 100]; x[_] = null"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/empty collections (#441)"
+  query: "x := {}; y := []; z := set(); is_object(x); is_array(y); is_set(z)"
+  want_result:
+  - {"x": {}, "y": [], "z": []}
+- note: "types/an object with a key that is not a string (#440)"
+  query: "x := {1: \"a\", \"b\": 2}; y := x[1]"
+  want_result:
+  - {"x": {"1": "a", "b": 2}, "y": "a"}
+- note: "types/plus of a rule with a string value (#381)"
+  modules:
+  - |
+    package p
+
+    r := "hello"
+
+    x := r + 1
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "plus: invalid argument(s)"

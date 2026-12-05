@@ -136,3 +136,191 @@ cases:
   query: "x := data.p"
   want_error_code: rego_type_error
   want_error: "undefined function data.p.f"
+- note: "functions/a function with no args and string values (#6314)"
+  modules:
+  - |
+    package p
+
+    foo() := "foo" if false
+
+    foo() := "bar"
+
+    bar := foo()
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.p.foo"
+- note: "functions/a function with the args 1 and 1.0 (#5845)"
+  modules:
+  - |
+    package p
+
+    f(s) := s if is_string(s)
+
+    else := x if {
+    	x := sprintf("%d", [s])
+    	not contains(x, "%!")
+    }
+
+    else := "float"
+  query: "x := [data.p.f(1), data.p.f(1.0), data.p.f(\"1\")]"
+  want_result:
+  - {"x": ["1", "1", "1"]}
+- note: "functions/a function that tests a key and an object comprehension (#5367)"
+  modules:
+  - |
+    package system
+
+    object_key_exists(object, key) if {
+    	_ = object[key]
+    }
+
+    default main := false
+
+    main := results if {
+    	object_key_exists(input, "queries")
+    	results := {key: result | result := input.queries[key]}
+    }
+  query: "x := data.system.main"
+  want_result:
+  - {"x": false}
+- note: "functions/a function with two values for the same args (#5272)"
+  modules:
+  - |
+    package play
+
+    o := ["1", "2"]
+
+    f(x) := o[_] == x
+
+    p if f("2")
+  query: "x := data.play.p"
+  strict_error: true
+  want_error_code: eval_conflict_error
+  want_error: "function data.play.f produced conflicting values for the same inputs:\n  false at test-0.rego:5\n  true at test-0.rego:5"
+- note: "functions/a function with two values for the same args in a query (#5272)"
+  modules:
+  - |
+    package play
+
+    o := ["1", "2"]
+
+    f(x) := o[_] == x
+  query: "x := data.play.f(\"1\")"
+  want_error_code: eval_conflict_error
+  want_error: "function data.play.f produced conflicting values for the same inputs:\n  true at test-0.rego:5\n  false at test-0.rego:5"
+- note: "functions/an object with the values of functions that compare (#4851)"
+  modules:
+  - |
+    package p
+
+    is_a(t) := t == "a"
+
+    r := {"scim": "", "a": is_a(input.type)}[input.type]
+  input: {"type": "scim"}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": ""}
+- note: "functions/a function with two outputs whose output is not used (#3912)"
+  modules:
+  - |
+    package test
+
+    r(x) if data.test.q(x)
+
+    q(_) := true
+
+    q(_) := false
+  query: "x := data.test.r(1)"
+  want_error_code: eval_conflict_error
+  want_error: "function data.test.q produced conflicting values for the same inputs:\n  true at test-0.rego:5\n  false at test-0.rego:7"
+- note: "functions/a function with a ref into its arg in a key of its value (#2661)"
+  modules:
+  - |
+    package test
+
+    f(x) := {x[0]: 1}
+  query: "x := data.test.f([1])"
+  want_result:
+  - {"x": {"1": 1}}
+- note: "functions/a function that gives the value of glob.match (#2573)"
+  modules:
+  - |
+    package repro
+
+    glob_path(pattern, match) := output if {
+    	output := glob.match(pattern, ["/"], match)
+    }
+
+    match_route := {"route": "bar"} if glob_path("/bar/*", input.path)
+
+    match_route := {"route": "foo"} if glob_path("/foo/*", input.path)
+  input: {"path": "/bar/x"}
+  query: "x := data.repro.match_route"
+  want_result:
+  - {"x": {"route": "bar"}}
+- note: "functions/a call with input as an arg (#2084)"
+  modules:
+  - |
+    package play
+
+    f(x, y) if x[y]
+
+    p if {
+    	input.foo = _
+    	f(input, "bar")
+    }
+  input: {"foo": 1, "bar": 2}
+  query: "x := data.play.p"
+  want_result:
+  - {"x": true}
+- note: "functions/an arg with the name of a builtin (#2080)"
+  modules:
+  - |
+    package p
+
+    f(object) if object[_] == 1
+  query: "x := data.p.f({\"a\": 1})"
+  want_result:
+  - {"x": true}
+- note: "functions/a call of a function with a ref with a wildcard (#625)"
+  modules:
+  - |
+    package p
+
+    g(_) := true
+
+    f(x) if g(x[_])
+  query: "x := data.p.f([1])"
+  want_result:
+  - {"x": true}
+- note: "functions/a call of a function with a path that a var computes (#576)"
+  modules:
+  - |
+    package p
+
+    baz(x) := x + 1
+
+    r := data.p[name](1) if name := "baz"
+  query: "x := data.p.r"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.p[name]"
+- note: "functions/wildcards in the args of a function (#480)"
+  modules:
+  - |
+    package p
+
+    f(_, _) := true
+  query: "x := data.p.f(1, 2)"
+  want_result:
+  - {"x": true}
+- note: "functions/a function with a ref to a rule in its value (#467)"
+  modules:
+  - |
+    package p
+
+    x := {"a": 1, "b": 2}
+
+    r(obj) := x.a
+  query: "x := data.p.r(1)"
+  want_result:
+  - {"x": 1}

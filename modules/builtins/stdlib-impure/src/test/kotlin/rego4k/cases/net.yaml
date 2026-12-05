@@ -60,3 +60,6 @@ cases:
   query: "x := [net.cidr_merge([\"::ffff:10.0.0.0/104\", \"::ffff:11.0.0.0/104\"]), net.cidr_merge([\"::ffff:10.0.0.0/104\", \"::ffff:10.0.0.0/104\"])]"
   want_result:
   - {"x": [["10.0.0.0/7"], ["10.0.0.0/8"]]}
+- note: "net/cidr_merge of the same address two times and of IPv6 addresses (#4596)"
+  query: "x := [net.cidr_merge([\"192.168.1.254\", \"192.168.1.254\"]), net.cidr_merge([\"2001:db8::1\", \"2001:db8::2\"]), net.cidr_merge([\"192.168.1.254/32\", \"192.168.1.254/32\"])]"
+  want_result: []

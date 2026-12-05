@@ -1,0 +1,21 @@
+# The object builtins (`object.go` in OPA). The expected results come from OPA 1.23.0.
+cases:
+- note: "objects/object.union_n does not change its args (#5975)"
+  modules:
+  - |
+    package p
+
+    a := {"x": {"y": 1}}
+
+    b := {"x": {"z": 2}}
+
+    r := [object.union_n([a, b]), a, b]
+  query: "x := data.p.r"
+  want_result:
+  - {"x": [{"x": {"y": 1, "z": 2}}, {"x": {"y": 1}}, {"x": {"z": 2}}]}
+- note: "objects/union_n of an array with a string (#5073)"
+  input: [{"foo": 1}, {"bar": 2}, "baz"]
+  query: "x := object.union_n(input)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "object.union_n: operand 1 must be array of objects but got array containing string"

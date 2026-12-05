@@ -68,6 +68,7 @@ object DataApiContract {
         json("a negative index", get("/v1/data/admins/-1"), OK, "{}"),
         json("a part with Rego", get("/v1/data/authz/allow%5D;true;data%5B0"), OK, "{}"),
         json("a part with a backslash", get("/v1/data/authz/allow%5C"), OK, "{}"),
+        json("a part with a line feed", get("/v1/data/authz/allow%0A"), OK, "{}"),
 
         // The GET form: the input is the parameter input, and no input gives no warning.
         json("GET with an input", get("/v1/data/authz/allow?input=$ALICE"), OK, """{"result": true}"""),

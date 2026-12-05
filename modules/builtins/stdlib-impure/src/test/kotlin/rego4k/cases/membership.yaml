@@ -63,3 +63,14 @@ cases:
   query: "1 in [1, 2, 3] = true"
   want_result:
   - {}
+- note: "membership/some in with a pattern and a rule with the name of a var (#4202)"
+  modules:
+  - |
+    package p
+
+    y := "a"
+
+    r contains a if some [a, 10] in [[y, 10]]
+  query: "x := data.p.r"
+  want_result:
+  - {"x": ["a"]}

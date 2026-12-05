@@ -274,3 +274,112 @@ cases:
   query: "x := data.p"
   want_error_code: rego_compile_error
   want_error: "var i declared above"
+- note: "local-vars/a comprehension with a var with the name of an arg (#5807)"
+  modules:
+  - |
+    package play
+
+    f(x) := r if {
+    	r := [x | x := x + 1]
+    }
+
+    x := f(1)
+  query: "x := data.play"
+  want_result:
+  - {"x": {"x": [2]}}
+- note: "local-vars/a comprehension in a head with a var with the name of an arg (#5807)"
+  modules:
+  - |
+    package play
+
+    f(x) := [x | x := x + 1]
+
+    x := f(1)
+  query: "x := data.play"
+  want_error_code: rego_compile_error
+  want_error: "var x referenced above"
+- note: "local-vars/an else with no body and an unused arg (#5758)"
+  modules:
+  - |
+    package p
+
+    f(x) := true if x > 2
+
+    else := false
+  query: "x := data.p.f(1)"
+  want_result:
+  - {"x": false}
+- note: "local-vars/an unused assigned var (#5662)"
+  modules:
+  - |
+    package test
+
+    allow if {
+    	input.message == "world"
+    	a := 1
+    }
+  input: {"message": "world"}
+  query: "x := data.test"
+  want_result:
+  - {"x": {"allow": true}}
+- note: "local-vars/a local var with the name of a function in a comprehension head (#4762)"
+  modules:
+  - |
+    package test
+
+    f(x) := x
+
+    p := [f(y) | y = 1; f = 2]
+  query: "x := data.test"
+  want_error_code: rego_type_error
+  want_error: "function data.test.f used as reference, not called"
+- note: "local-vars/a call of input in a comprehension (#4761)"
+  query: "x := [input() | input := 1]"
+  want_error_code: rego_compile_error
+  want_error: "called function input shadowed"
+- note: "local-vars/the location of a declared var that is not used (#4238)"
+  modules:
+  - |
+    package test
+
+    p if {
+    	true
+    	some x
+    	true
+    }
+  query: "x := data.test"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"
+- note: "local-vars/an assignment in a comprehension in a key of an object arg (#2720)"
+  modules:
+  - |
+    package d
+
+    c({{0 | t := 0}: 0}) := 1
+  query: "x := data.d"
+  want_result:
+  - {"x": {}}
+- note: "local-vars/a local var that hides an import (#1155)"
+  modules:
+  - |
+    package foo
+
+    import data.bar
+
+    baz if {
+    	bar := {"qux": 7}
+    	bar.qux == 7
+    }
+  data: {"bar": {"qux": 1}}
+  query: "x := data.foo.baz"
+  want_result:
+  - {"x": true}
+- note: "local-vars/a local var with the name of a builtin (#206)"
+  modules:
+  - |
+    package p
+
+    r := count if count := 1
+  query: "x := data.p.r"
+  want_result:
+  - {"x": 1}

@@ -362,3 +362,49 @@ cases:
   query: "x := [010]"
   want_error_code: rego_parse_error
   want_error: "unexpected number token: expected number without leading zero"
+- note: "parser/a file mode with a zero at its start (#6377)"
+  modules:
+  - |
+    package octal
+
+    file_mode := 0755
+  query: "x := data.octal"
+  want_error_code: rego_parse_error
+  want_error: "unexpected number token: expected number without leading zero"
+- note: "parser/arithmetic in the head of a comprehension (#4215)"
+  query: "x := [x + 1 | x := [1, 2, 3][_]]"
+  want_error_code: rego_parse_error
+  want_error: "unexpected assign token: expected \",\" or \"]\""
+- note: "parser/comments after the args of a call (#3836)"
+  modules:
+  - |
+    package testcase
+
+    rule1 := contains(
+    	"", # first comment
+    	"", # second comment
+    )
+  query: "x := data.testcase.rule1"
+  want_result:
+  - {"x": true}
+- note: "parser/a number with a zero at its start in a module (#2947)"
+  modules:
+  - |
+    package p
+
+    r := 0755
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected number token: expected number without leading zero"
+- note: "parser/a comment at the end of a line in a body (#258)"
+  modules:
+  - |
+    package example
+
+    p if {
+    	x = 1 # inline comment
+    	x = y
+    }
+  query: "x := data.example.p"
+  want_result:
+  - {"x": true}

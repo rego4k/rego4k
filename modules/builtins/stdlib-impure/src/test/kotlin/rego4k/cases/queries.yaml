@@ -70,3 +70,9 @@ cases:
   query: "true; 0"
   want_result:
   - {}
+- note: "queries/a query of a var with an empty module (#2054)"
+  query: "d"
+  want_error_code: rego_unsafe_var_error
+- note: "queries/two expressions with a single term (#299)"
+  query: "true; x := 1; false"
+  want_result: []

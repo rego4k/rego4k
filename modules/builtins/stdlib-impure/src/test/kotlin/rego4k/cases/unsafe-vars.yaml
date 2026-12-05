@@ -387,3 +387,84 @@ cases:
   query: "x := data.p"
   want_error_code: rego_unsafe_var_error
   want_error: "var qux is unsafe"
+- note: "unsafe-vars/a var of a closure in a function (#5771)"
+  modules:
+  - |
+    package example
+
+    to_set(value) := value if {
+    	is_set(value)
+    } else := {v | some v in value} if {
+    	is_array(value)
+    } else := {value}
+
+    r := to_set([1, 2])
+
+    s := to_set(1)
+  query: "x := data.example"
+  want_result:
+  - {"x": {"r": [1, 2], "s": [1]}}
+- note: "unsafe-vars/a computation of an index in an array (#5505)"
+  query: "[[1, 2, 3][i], i, i * 2]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var _ is unsafe"
+- note: "unsafe-vars/a var that is an index and a value of the same array (#5271)"
+  modules:
+  - |
+    package play
+
+    p if {
+    	some foo
+    	foo == input.foos[foo]
+    }
+  input: {"foos": ["foo1", "foo2"]}
+  query: "x := data.play.p"
+  want_result: []
+- note: "unsafe-vars/a var that some declares and a comprehension binds (#3580)"
+  modules:
+  - |
+    package p
+
+    p contains x if {
+    	some x
+    	[1 | x = 1]
+    }
+  query: "x := data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafe-vars/an assignment of a var that is assigned after it (#3546)"
+  query: "x := y; x = 7"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var y is unsafe"
+- note: "unsafe-vars/an assignment of a var that a unification binds (#3546)"
+  query: "x := y; y = 7"
+  want_result:
+  - {"x": 7, "y": 7}
+- note: "unsafe-vars/an assignment with a with modifier on a var (#1154)"
+  modules:
+  - |
+    package foo
+
+    bar if {
+    	q := 1
+    	x := data.qux with input as q
+    }
+  data: {"qux": 1}
+  query: "x := data.foo.bar"
+  want_result:
+  - {"x": true}
+- note: "unsafe-vars/a var that only the output of a user function binds (#471)"
+  modules:
+  - |
+    package p
+
+    f(x) := x + 1
+
+    r := y if f(1, y)
+  query: "x := data.p.r"
+  want_result:
+  - {"x": 2}
+- note: "unsafe-vars/a set comprehension with an assignment of an array (#377)"
+  query: "x := {k | a = [1, 2, 3]; a[k]}"
+  want_result:
+  - {"x": [0, 1, 2]}

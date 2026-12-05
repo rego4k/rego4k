@@ -496,3 +496,7 @@ cases:
   query: "x := [yaml.is_valid(\"\\n  test:\\ntest1: hello\\n\"), yaml.is_valid(\"a: b: c\"), yaml.is_valid(\"- a\\nb\")]"
   want_result:
   - {"x": [false, false, false]}
+- note: "yaml/on and off as keys (#5754)"
+  query: "x := yaml.unmarshal(\"on: push\\noff: 1\\nyes: 2\\n\")"
+  want_result:
+  - {"x": {"off": 1, "on": "push", "yes": 2}}

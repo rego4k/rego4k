@@ -91,3 +91,51 @@ cases:
   query: "x := [9007199254740993 + 1, 123456789012345678901234567890 + 1, 123456789012345678901234567890 * 10, 1e400 - 1e400, 2.5 * 4, 10 / 4, 100000000000000000000 / 3]"
   want_result:
   - {"x": [9007199254740994, 123456789012345678901234567891, 1234567890123456789012345678900, 0, 10, 2.5, 33333333333333333334]}
+- note: "arithmetic/a minus before a ref (#5014)"
+  modules:
+  - |
+    package p
+
+    other := -input.number
+  input: {"number": 5}
+  query: "x := data.p.other"
+  want_result:
+  - {"x": -5}
+- note: "arithmetic/a large number with a large exponent (#3262)"
+  query: "x := 10245423601e100000000 < 1"
+  strict_error: true
+  want_error_code: rego_parse_error
+  want_error: "number too big"
+- note: "arithmetic/a large integer keeps its digits (#3147)"
+  query: "x := [123456789012345678901234567890 == 123456789012345678901234567891, 123456789012345678901234567890 + 0, to_number(\"123456789012345678901234567890\")]"
+  want_result:
+  - {"x": [false, 123456789012345678901234567890, 123456789012345678901234567890]}
+- note: "arithmetic/big numbers in aggregates and arithmetic (#2469)"
+  query: "x := [sum([1e30, 1]), 123456789012345678 * 10, max([123456789012345678901, 1]), 1e20 / 3]"
+  want_result:
+  - {"x": [1000000000000000000000000000001, 1234567890123456780, 123456789012345678901, 33333333333333333334]}
+- note: "arithmetic/rem of floats (#1245)"
+  query: "x := 1.5 % 1"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rem: modulo on floating-point number"
+- note: "arithmetic/a number with many digits keeps them (#501)"
+  query: "x := [sprintf(\"%v\", [3.14159265358979323846264338327950288]), 3.14159265358979323846264338327950288 == 3.141592653589793]"
+  want_result:
+  - {"x": ["3.141592653589793", false]}
+- note: "arithmetic/1.0 and 1 from the input (#5585)"
+  modules:
+  - |
+    package p
+
+    default bug := false
+
+    bug if input.oneDotZero == 1
+
+    same if input.oneDotZero == 1.0
+
+    set := {input.oneDotZero, 1}
+  input: {"oneDotZero": 1.0}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"bug": true, "same": true, "set": [1]}}

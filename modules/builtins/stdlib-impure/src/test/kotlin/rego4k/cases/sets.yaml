@@ -61,3 +61,79 @@ cases:
   query: "x := data.play.r"
   want_result:
   - {"x": {"response": [1, 2, 3, 4, 5, 6]}}
+- note: "sets/union of many sets (#4979)"
+  query: "x := count(union({s | some i in numbers.range(1, 300); s := {i, i + 1}}))"
+  want_result:
+  - {"x": 301}
+- note: "sets/iteration over a partial set of sets (#3376)"
+  modules:
+  - |
+    package foo
+
+    test_expect_pass_1 if {
+    	q1 = {{[1]}}
+    	q1[i][j]
+    }
+
+    test_expect_pass_2 if {
+    	q2 = {{[1]}}
+    	q2[i][j]
+    }
+
+    q1 contains x if x = {y | y = r[_]}
+
+    q2 contains x if x = {y | y = r[_]}
+
+    r := [[1]]
+  query: "x := [data.foo.test_expect_pass_1, data.foo.test_expect_pass_2]"
+  want_result:
+  - {"x": [true, true]}
+- note: "sets/a partial set of objects with a field of the input (#1074)"
+  modules:
+  - |
+    package p
+
+    allow if {
+    	p[x]
+    	x.id = input.id
+    }
+
+    p contains x if {
+    	x := data.unknown[_]
+    	x.level > 5
+    }
+  data: {"unknown": [{"id": 1, "level": 6}, {"id": 2, "level": 3}]}
+  input: {"id": 1}
+  query: "x := data.p.allow"
+  want_result:
+  - {"x": true}
+- note: "sets/a partial set of objects and a field of the input (#908)"
+  modules:
+  - |
+    package p
+
+    q contains x if some x in [{"foo": 1}, {"foo": 2}]
+
+    p if {
+    	q[x]
+    	x.foo = input.foo
+    }
+  input: {"foo": 1}
+  query: "x := data.p.p"
+  want_result:
+  - {"x": true}
+- note: "sets/a ref into a set literal with a value from data (#149)"
+  data: {"v": 2}
+  query: "x := {1, 2, 3}[data.v]"
+  want_result:
+  - {"x": 2}
+- note: "sets/iteration over a complete set (#148)"
+  modules:
+  - |
+    package p
+
+    s := {1, 2}
+  query: "x := data.p.s[_]"
+  want_result:
+  - {"x": 1}
+  - {"x": 2}

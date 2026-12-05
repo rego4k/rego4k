@@ -4,3 +4,7 @@ cases:
   query: "x := [array.flatten([-1, 1, [2]]), array.flatten([[2]]), array.flatten([-1, 1, [2, 2]]), array.flatten([[[1]], []])]"
   want_result:
   - {"x": [[-1, 1, 2], [2], [-1, 1, 2, 2], [[1]]]}
+- note: "arrays/array.slice with indexes beyond the end (#2320)"
+  query: "x := [array.slice([], 1, 2), array.slice([1, 2], 3, 1), array.slice([1, 2], -1, 5)]"
+  want_result:
+  - {"x": [[], [], [1, 2]]}

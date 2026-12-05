@@ -54,3 +54,35 @@ cases:
   query: "x := [split(\"héllo\", \"\"), split(\"\", \"\"), split(\"\", \",\"), count(split(\"hello world\", \"\"))]"
   want_result:
   - {"x": [["h", "é", "l", "l", "o"], [], [""], 11]}
+- note: "strings/any_prefix_match of a set (#5126)"
+  query: "x := [strings.any_prefix_match({\"x-0\", \"z-0\"}, \"z-\"), strings.any_prefix_match({\"x-0, z-0\"}, \"z-\"), strings.any_suffix_match([\"a.b\", \"c.d\"], {\".d\"})]"
+  want_result:
+  - {"x": [true, false, true]}
+- note: "strings/indexof with a with modifier in a test (#3606)"
+  modules:
+  - |
+    package p
+
+    test_index_of := r if r := my_test with input as {"cmd": "apt-get update && adduser mike", "install": "install"}
+
+    my_test contains res if res := indexof(input.cmd, input.install)
+  query: "x := data.p.test_index_of"
+  want_result:
+  - {"x": [-1]}
+- note: "strings/substring and count of a string that is not ASCII (#2799)"
+  query: "x := [substring(\"å\", 0, 1), count(\"å\"), count(\"日本語\"), substring(\"日本語\", 1, 1)]"
+  want_result:
+  - {"x": ["å", 1, 3, "本"]}
+- note: "strings/substring with an offset outside the string (#1235)"
+  query: "x := [substring(\"abc\", 5, 1), substring(\"abc\", 3, 1)]"
+  want_result:
+  - {"x": ["", ""]}
+- note: "strings/substring with a negative offset (#1235)"
+  query: "x := substring(\"abc\", -1, 1)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "substring: negative offset"
+- note: "strings/substring with a length beyond the string (#645)"
+  query: "x := [substring(\"abc\", 1, 10), substring(\"abc\", 0, -1)]"
+  want_result:
+  - {"x": ["bc", "abc"]}

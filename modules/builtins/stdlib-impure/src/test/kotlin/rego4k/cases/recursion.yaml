@@ -118,3 +118,23 @@ cases:
   query: "x := data.play"
   want_result:
   - {"x": {"p": {"a": {"foo": {"bar": true}}}}}
+- note: "recursion/a rule that uses another key of a set with a var (#6316)"
+  modules:
+  - |
+    package p
+
+    a.b contains "x"
+
+    a.c contains v if some v in a.b
+  query: "x := data.p"
+  want_result:
+  - {"x": {"a": {"b": ["x"], "c": ["x"]}}}
+- note: "recursion/a ref with a var that selects the rule itself (#1565)"
+  modules:
+  - |
+    package p
+
+    r := 1 if data.p[input.k]
+  input: {"k": "r"}
+  query: "x := data.p.r"
+  want_error_code: rego_recursion_error

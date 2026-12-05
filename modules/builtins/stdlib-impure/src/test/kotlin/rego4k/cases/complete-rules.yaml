@@ -163,3 +163,33 @@ cases:
   query: "x := data.p.r"
   want_result:
   - {"x": true}
+- note: "complete-rules/a default rule with a value from the input (#5645)"
+  modules:
+  - |
+    package p
+
+    default foo := [input.message]
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "illegal default rule (value cannot contain ref)"
+- note: "complete-rules/a default rule with a comprehension (#5645)"
+  modules:
+  - |
+    package p
+
+    default foo := [x | x := input.message]
+  input: {"message": "m"}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"foo": ["m"]}}
+- note: "complete-rules/two rules with the same key and value (#165)"
+  modules:
+  - |
+    package p
+
+    p["a"] := 1
+
+    p["a"] := 1 if true
+  query: "x := data.p.p"
+  want_result:
+  - {"x": {"a": 1}}

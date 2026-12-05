@@ -719,3 +719,75 @@ cases:
   query: "x := \"a\tb\""
   want_result:
   - {"x": "a\tb"}
+- note: "parse-errors/a rule with the name of a builtin and args (#4912)"
+  modules:
+  - |
+    package play
+
+    equal(2, 3) if true
+
+    p := 2 == 3
+  query: "x := data.play"
+  want_result:
+  - {"x": {"p": true}}
+- note: "parse-errors/a call with too many closing parentheses (#4672)"
+  modules:
+  - |
+    package p
+
+    within(slot) if {
+    	slot_split := split(slot, ":")
+    	time.diff(time.now_ns(), time.now_ns()))
+    }
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected ) token: expected \\n or ; or }"
+- note: "parse-errors/braces and a call of assign after a number (#2714)"
+  modules:
+  - |
+    package p
+
+    r if 0{{}}assign()
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+- note: "parse-errors/a comma at the start of collections (#2198)"
+  query: "x := [[, 1, 2, 3], {, \"a\"}, {, \"a\": 1}]"
+  want_result:
+  - {"x": [[1, 2, 3], ["a"], {"a": 1}]}
+- note: "parse-errors/a module with only a dot (#948)"
+  modules:
+  - |
+    .
+  query: "x := data"
+  want_error_code: rego_parse_error
+  want_error: "unexpected eof token: expected number"
+- note: "parse-errors/an object that a function body does not close (#916)"
+  modules:
+  - |
+    package p
+
+    r if input.asdf = 2
+
+    f(x) := y if {
+    	y = {
+    		"as": x
+    }
+  query: "x := data"
+  want_error_code: rego_parse_error
+  want_error: "unexpected eof token"
+- note: "parse-errors/two package statements (#213)"
+  modules:
+  - |
+    package a
+
+    package b
+  query: "x := data"
+  want_error_code: rego_parse_error
+  want_error: "unexpected package"
+- note: "parse-errors/an empty module (#1393)"
+  modules:
+  - |
+
+  query: "x := data"
+  want_error_code: rego_parse_error
+  want_error: "empty module"

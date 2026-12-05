@@ -77,3 +77,19 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "glob.match: operand 3 must be string but got object"
+- note: "glob/the same glob two times (#5273)"
+  query: "x := [glob.match(\"*.github.com\", [], \"api.github.com\"), glob.match(\"*.github.com\", [], \"api.github.com\")]"
+  want_result:
+  - {"x": [true, true]}
+- note: "glob/match with no delimiters and with the default delimiter (#4923)"
+  query: "x := [glob.match(\"test*\", [], \"test.txt\"), glob.match(\"test*\", null, \"test.txt\"), glob.match(\"test*\", [\".\"], \"test.txt\")]"
+  want_result:
+  - {"x": [false, true, false]}
+- note: "glob/glob.match with the same pattern and other delimiters (#2617)"
+  query: "x := [glob.match(\"a.*\", [], \"a.b\"), glob.match(\"a.*\", [\".\"], \"a.b\"), glob.match(\"a.*\", [], \"a.b\"), glob.match(\"a.*\", [\":\"], \"a.b.c\")]"
+  want_result:
+  - {"x": [true, true, true, true]}
+- note: "glob/glob.match with an empty list of delimiters (#2039)"
+  query: "x := [glob.match(\"a.b\", [], \"a.b\"), glob.match(\"*\", [], \"a.b\"), glob.match(\"*\", [\".\"], \"a.b\")]"
+  want_result:
+  - {"x": [true, false, false]}

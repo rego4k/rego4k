@@ -275,3 +275,36 @@ cases:
   strict_error: true
   want_result:
   - {"x": {"roles": ["set item 1"]}}
+- note: "jwt/decode_verify with an iss constraint and a token with no iss (#5850)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"sub\": \"1\"}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\", \"iss\": \"xxx\"})"
+  want_result:
+  - {"x": [false, {}, {}]}
+- note: "jwt/a token with characters that are not ASCII (#5575)"
+  query: "x := io.jwt.decode(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"name\": \"Jürgen Müller ü 漢字\"}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}))[1]"
+  want_result:
+  - {"x": {"name": "Jürgen Müller ü 漢字"}}
+- note: "jwt/verify_es256 of a signature that is not valid (#5218)"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJFUzI1NiJ9.eyJhIjoxfQ.AAAA\", \"-----BEGIN PUBLIC KEY-----\\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEVs/o5+uQbTjL3chynL4wXgUg2R9\\nq9UU8I5mEovUf86QZ7kOBIjJwqnzD1omageEHWwHdBO6B+dFabmdT9POxg==\\n-----END PUBLIC KEY-----\")"
+  want_result:
+  - {"x": false}
+- note: "jwt/decode_verify of a token with exp null (#5165)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"exp\": null, \"nbf\": \"x\"}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.decode_verify: exp value must be a number"
+- note: "jwt/decode_verify with a JWKS that has an encryption key (#4699)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"kid\": \"s\", \"typ\": \"JWT\"}, {\"a\": 1}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"cert\": \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"use\\\": \\\"enc\\\", \\\"alg\\\": \\\"RSA-OAEP\\\", \\\"kid\\\": \\\"e\\\", \\\"n\\\": \\\"0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw\\\", \\\"e\\\": \\\"AQAB\\\"}, {\\\"kty\\\": \\\"oct\\\", \\\"kid\\\": \\\"s\\\", \\\"k\\\": \\\"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\\\"}]}\"})"
+  want_result:
+  - {"x": [true, {"alg": "HS256", "kid": "s", "typ": "JWT"}, {"a": 1}]}
+- note: "jwt/decode_verify of a token with an empty aud (#3192)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"aud\": []}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\"})"
+  want_result:
+  - {"x": [false, {}, {}]}
+- note: "jwt/decode_verify with a JWKS whose keys do not verify (#1901)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"a\": 1}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"cert\": \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"b3RoZXJvdGhlcm90aGVyb3RoZXJvdGhlcm90aGVy\\\"}]}\"})"
+  want_result:
+  - {"x": [false, {}, {}]}
+- note: "jwt/decode_verify with exp and nbf that are not integers (#1296)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"exp\": 4102444800.5, \"nbf\": 1.5, \"iat\": 1.5}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\", \"time\": 1700000000000000000})"
+  want_result:
+  - {"x": [true, {"alg": "HS256", "typ": "JWT"}, {"exp": 4102444800.5, "iat": 1.5, "nbf": 1.5}]}

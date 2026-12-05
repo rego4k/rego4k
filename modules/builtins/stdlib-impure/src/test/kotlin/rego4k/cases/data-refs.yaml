@@ -202,3 +202,158 @@ cases:
   query: "x := data.p"
   want_result:
   - {"x": {"keys": [["x", "y"], ["x", "z"]], "one": 2, "r": {"x": {"b": {"y": 1, "z": 2}}}}}
+- note: "data-refs/a rule with a var in its ref and a rule below one of its keys (#6211)"
+  modules:
+  - |
+    package x
+
+    p4.foo.q[y] := {"x": 7} if y := ["bar", "baz"][_]
+
+    p4.foo.q.baz.y := 9
+  query: "x := data.x.p4.foo.q"
+  want_error_code: eval_conflict_error
+- note: "data-refs/a partial set and a rule with a var in its ref below the same name (#5859)"
+  modules:
+  - |
+    package play
+
+    a.b contains c if c := "bar"
+
+    a[c] := 42 if c := "c"
+  query: "x := data.play"
+  want_result:
+  - {"x": {"a": {"b": ["bar"], "c": 42}}}
+- note: "data-refs/null in data (#5703)"
+  data: {"a": null}
+  query: "x := data"
+  want_result:
+  - {"x": {"a": null}}
+- note: "data-refs/a number as a key of data (#5264)"
+  modules:
+  - |
+    package play
+
+    p if {
+    	i := 1
+    	data.stuff[i]
+    }
+  data: {"stuff": {"1": {}}}
+  query: "x := data.play.p"
+  want_result:
+  - {"x": true}
+- note: "data-refs/a rule and data in the same package (#4787)"
+  modules:
+  - |
+    package p
+
+    r := 2
+  data: {"p": {"d": 1}}
+  query: "x := [k | data.p[k]]"
+  want_result:
+  - {"x": ["d", "r"]}
+- note: "data-refs/iteration over a set whose items are sets (#3369)"
+  modules:
+  - |
+    package x
+
+    p contains a if a := q
+
+    q contains b if b := 1
+  query: "x := data.x.p[_]"
+  want_result:
+  - {"x": [1]}
+- note: "data-refs/an empty package (#1863)"
+  modules:
+  - |
+    package p
+  query: "x := [data.p, data]"
+  want_result:
+  - {"x": [{}, {"p": {}}]}
+- note: "data-refs/data at the root and in a directory (#1763)"
+  data: {"a": {"b": 1}, "c": 2}
+  query: "x := data"
+  want_result:
+  - {"x": {"a": {"b": 1}, "c": 2}}
+- note: "data-refs/an error in a rule that a walk of data evaluates (#1272)"
+  modules:
+  - |
+    package a.b.c.d
+
+    p if 1 / 0
+  query: "x := data.a"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "data-refs/a ref with an array key into a partial object (#1197)"
+  modules:
+  - |
+    package foo
+
+    p[x] := null if x = [1]
+  query: "a = [1]; data.foo.p[a] = b"
+  want_result:
+  - {"a": [1], "b": null}
+- note: "data-refs/a key with a slash (#695)"
+  data: {"foo/bar": "baz"}
+  query: "x := data[\"foo/bar\"]"
+  want_result:
+  - {"x": "baz"}
+- note: "data-refs/partial objects whose values are objects with var keys (#505)"
+  modules:
+  - |
+    package ex
+
+    a := "a"
+
+    b := "b"
+
+    x := "x"
+
+    y := "y"
+
+    o[a] := {x: "foo"}
+
+    o[b] := {y: "bar"}
+  query: "x := [data.ex.o, data.ex.o.a.x]"
+  want_result:
+  - {"x": [{"a": {"x": "foo"}, "b": {"y": "bar"}}, "foo"]}
+- note: "data-refs/iteration over a rule with a ground value (#490)"
+  modules:
+  - |
+    package test
+
+    p := 1
+  query: "x := [k | data.test[k] = 1]"
+  want_result:
+  - {"x": ["p"]}
+- note: "data-refs/refs with arrays as keys (#436)"
+  modules:
+  - |
+    package x
+
+    p contains [1, 2]
+
+    p contains [1, 3]
+
+    p contains [2, 2]
+
+    q := {[1, 2], [1, 3], [2, 2]}
+  query: "x := [data.x.p[[1, 2]], data.x.q[[1, 3]], count({k | data.x.p[[1, k]]})]"
+  want_result:
+  - {"x": [[1, 2], [1, 3], 2]}
+- note: "data-refs/a ref with a local var bound to a ref (#298)"
+  data: {"strings": ["foo", "bar"]}
+  query: "x := data.strings; y := x[_]"
+  want_result:
+  - {"x": ["foo", "bar"], "y": "foo"}
+  - {"x": ["foo", "bar"], "y": "bar"}
+- note: "data-refs/a ref bound to a longer ref (#238)"
+  data: {"a": {"b": {"c": 1}}}
+  query: "x := data.a; y := x.b.c"
+  want_result:
+  - {"x": {"b": {"c": 1}}, "y": 1}
+- note: "data-refs/a var that is an array index and an object key (#153)"
+  data: {"c": ["x", "y"], "h": [{"a": "x"}, {"b": "y"}]}
+  query: "x := {i: a | data.c[i] = data.h[i][a]}"
+  want_result:
+  - {"x": {"0": "a", "1": "b"}}

@@ -693,3 +693,84 @@ cases:
     }
   query: "x := data.p"
   want_error_code: rego_type_error
+- note: "type-errors/and as a call (#5646)"
+  modules:
+  - |
+    package play
+
+    test_and_false_false if and([true, false]) == false
+  query: "x := data.play"
+  want_error_code: rego_type_error
+  want_error: "and: arity mismatch"
+- note: "type-errors/a function with more bodies and sets of different types (#5234)"
+  modules:
+  - |
+    package p
+
+    flatten(k, v) := vs if {
+    	is_array(v)
+    	vs = {[k, u] | u = v[_]}
+    }
+
+    flatten(k, v) := vs if {
+    	is_string(v)
+    	vs = {[k, v]}
+    }
+  query: "x := data.p.flatten(\"a\", [1])"
+  want_result:
+  - {"x": [["a", 1]]}
+- note: "type-errors/a rule with the name of a builtin that a rule calls (#4913)"
+  modules:
+  - |
+    package play
+
+    count if true
+
+    p := count([])
+  query: "x := data.play"
+  want_error_code: rego_type_error
+- note: "type-errors/a ref into the value of a call (#4577)"
+  modules:
+  - |
+    package test
+
+    p := rego.metadata.chain()[0].annotations.x.y
+  query: "x := data.test"
+  want_error_code: rego_type_error
+- note: "type-errors/not of a ref with a space in it (#4230)"
+  modules:
+  - |
+    package p
+
+    r if not input request.object
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "`contains` keyword is required for partial set rules"
+- note: "type-errors/an undefined function with a var in its name (#4031)"
+  query: "a := \"x\"; data[a](1)"
+  want_error_code: rego_type_error
+  want_error: "undefined function data[a]"
+- note: "type-errors/a var with the name of a builtin in an else (#3729)"
+  modules:
+  - |
+    package t
+
+    f(x, y, 1) := v if {
+    	f0 := split(y[0], "~")[0]
+    	v := x[f0]
+    } else := count if {
+    	count = y
+    } else := [v] if {
+    	v := x[y[0]]
+    }
+  query: "data.t.f({}, {}, 1, x)"
+  want_result:
+  - {"x": {}}
+- note: "type-errors/a ref into an object with an object as its key (#2648)"
+  query: "x = {{}: {}}; x[1]"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: x[1]"
+- note: "type-errors/an undefined function in a nested call (#661)"
+  query: "count(deadbeef(100))"
+  want_error_code: rego_type_error
+  want_error: "undefined function deadbeef"

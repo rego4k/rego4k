@@ -1633,3 +1633,56 @@ cases:
   query: "x := data.p.allow"
   want_result:
   - {"x": true}
+- note: "rule-index/a default rule and a rule with an equality on the input (#5857)"
+  modules:
+  - |
+    package demo
+
+    default allow := false
+
+    allow if input.foo == "bar"
+  input: {"foo": "bar"}
+  query: "x := data.demo.allow"
+  want_result:
+  - {"x": true}
+- note: "rule-index/glob.match with an imported input path (#5283)"
+  modules:
+  - |
+    package play
+
+    import input.path
+
+    p := x if {
+    	x := [
+    		glob.match("/a/*/users", ["/"], path),
+    		glob.match("/a/*/users?*", ["/", "?"], path) == true,
+    	]
+    	x[_]
+    }
+  input: {"path": "/a/2321321/users"}
+  query: "x := data.play.p"
+  want_result:
+  - {"x": [true, false]}
+- note: "rule-index/glob.match in one rule and an equality in another (#3293)"
+  modules:
+  - |
+    package test
+
+    allow if glob.match("/xyz/foo/bar", ["/"], input.path)
+
+    allow if input.path == "/baz"
+  input: {"path": "/baz"}
+  query: "x := data.test.allow"
+  want_result:
+  - {"x": true}
+- note: "rule-index/a with modifier on input and an indexed rule (#1110)"
+  modules:
+  - |
+    package p
+
+    q if input.x == 1
+
+    r if q with input as {"x": 1}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": true}

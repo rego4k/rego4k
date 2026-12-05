@@ -48,6 +48,12 @@ class RootsTest {
         }
     }
 
+    /** OPA found an overlap in roots that share only a prefix of their text (#1654, #4428). */
+    @Test
+    fun `roots that share only a prefix of their text do not overlap`() {
+        Manifest("""{"roots": ["a", "apple", "authz/url", "authz/actions"]}""").roots
+    }
+
     @Test
     fun `roots that overlap are an error`() {
         assertThrows<BundleException> { Manifest("""{"roots": ["authz", "authz/rules"]}""").roots }

@@ -208,3 +208,8 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "time.parse_ns: time outside of valid range"
+- note: "time/parse_rfc3339_ns of a date after 2262 (#4098)"
+  query: "x := time.parse_rfc3339_ns(\"9999-12-31T23:59:59Z\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_rfc3339_ns: time outside of valid range"

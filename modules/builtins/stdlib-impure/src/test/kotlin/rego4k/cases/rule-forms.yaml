@@ -212,3 +212,203 @@ cases:
   query: "x := data.p"
   want_result:
   - {"x": {"s": ["x"], "t": {"x": true}}}
+- note: "rule-forms/more bodies with if (#6370)"
+  modules:
+  - |
+    package play
+
+    p if {
+    	input.x == 1
+    } {
+    	input.x == 2
+    }
+  input: {"x": 2}
+  query: "x := data.play"
+  want_result:
+  - {"x": {"p": true}}
+- note: "rule-forms/a function with if and else and a call without a value (#6364)"
+  modules:
+  - |
+    package play
+
+    foo(a, b) if {
+    	f(a)
+    } else if {
+    	f(b)
+    } else := false
+
+    f(_)
+
+    r := foo(1, 2)
+  query: "x := data.play"
+  want_result:
+  - {"x": {"r": true}}
+- note: "rule-forms/contains with a function head (#5525)"
+  modules:
+  - |
+    package p
+
+    f(x) contains x
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected contains keyword: the contains keyword can only be used with multi-value rule definitions (e.g., f contains <VALUE> { ... })"
+- note: "rule-forms/a rule with an index of an array as its name (#5498)"
+  modules:
+  - |
+    package test
+
+    a[0] := 1
+  query: "x := data.test"
+  want_result:
+  - {"x": {"a": {"0": 1}}}
+- note: "rule-forms/an object after if (#5294)"
+  modules:
+  - |
+    package policy
+
+    allow if {
+    	input.message: "world"
+    }
+  input: {"message": "x"}
+  query: "x := data.policy.allow"
+  want_result:
+  - {"x": true}
+- note: "rule-forms/a rule with a number in its ref (#5252)"
+  modules:
+  - |
+    package play
+
+    a[0] := true
+  query: "x := data.play"
+  want_result:
+  - {"x": {"a": {"0": true}}}
+- note: "rule-forms/a word after a value of a rule (#5210)"
+  modules:
+  - |
+    package test
+
+    eval(resource) := "pass" ifv {
+    	true
+    }
+  query: "x := data.test"
+  want_error_code: rego_parse_error
+  want_error: "`if` keyword is required before rule body"
+- note: "rule-forms/a default function (#5202)"
+  modules:
+  - |
+    package p
+
+    default f(x) := 1
+
+    g := 2
+  query: "x := data.p"
+  want_result:
+  - {"x": {"g": 2}}
+- note: "rule-forms/if with an empty body (#5190)"
+  modules:
+  - |
+    package test
+
+    test_true if {
+    }
+  query: "x := data.test"
+  want_result:
+  - {"x": {"test_true": true}}
+- note: "rule-forms/else with if (#5002)"
+  modules:
+  - |
+    package play
+
+    foo := true if {
+    	input.foo
+    } else := true if {
+    	input.bar
+    } else := false
+
+    bar if {
+    	input.foo
+    } else if {
+    	input.bar
+    } else := false
+  input: {"bar": true}
+  query: "x := data.play"
+  want_result:
+  - {"x": {"bar": true, "foo": true}}
+- note: "rule-forms/a function with the name or (#3832)"
+  modules:
+  - |
+    package testcase
+
+    or(param) if true
+
+    use_or := value if value := [or("dummy")]
+  query: "x := data.testcase"
+  want_result:
+  - {"x": {"use_or": [true]}}
+# OPA 1.23.0 stops with a panic, because it reads the call f(x) as the name of the rule.
+- note: "rule-forms/a rule head with args and a key (#2662)"
+  modules:
+  - |
+    package test
+
+    f(x)[x] if true
+  query: "x := data.test"
+  want_error_code: rego_parse_error
+  want_error: "unexpected if keyword"
+- note: "rule-forms/a comment between a body and else (#2420)"
+  modules:
+  - |
+    package example
+
+    allow if {
+    	input.a
+    }
+
+    # some comments
+    else if {
+    	input.b
+    }
+  input: {"b": true}
+  query: "x := data.example.allow"
+  want_result:
+  - {"x": true}
+- note: "rule-forms/an else with no body (#2353)"
+  modules:
+  - |
+    package p
+
+    r := 1 if false else
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected eof token: expected else value term or rule body"
+- note: "rule-forms/partial objects with keys that are not strings (#2202)"
+  modules:
+  - |
+    package p
+
+    o[k] := 1 if some k in [["a", "b"], 1, {"x": 2}]
+  query: "x := data.p"
+  want_result:
+  - {"x": {"o": {"1": 1, "[\"a\",\"b\"]": 1, "{\"x\":2}": 1}}}
+- note: "rule-forms/a rule name with a dot or a dash (#2200)"
+  modules:
+  - |
+    package example
+
+    foo.bar := x if x := 123
+
+    foo-bar := 1
+  query: "x := data.example"
+  want_error_code: rego_parse_error
+  want_error: "unexpected minus token"
+- note: "rule-forms/a rule in braces (#2199)"
+  modules:
+  - |
+    package example
+
+    {
+    	p := 123
+    }
+  query: "x := data.example"
+  want_error_code: rego_parse_error
+  want_error: "unexpected assign token: non-terminated set"

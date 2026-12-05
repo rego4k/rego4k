@@ -342,3 +342,65 @@ cases:
   query: "x := data.p.p"
   want_error_code: rego_compile_error
   want_error: "var i is undeclared"
+- note: "print/a var that some declares (#5624)"
+  modules:
+  - |
+    package play
+
+    allow if {
+    	some x
+    	print(x)
+    }
+  query: "x := data.play"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/print in the body of an else (#4489)"
+  modules:
+  - |
+    package play
+
+    assert_equals(a, b) if {
+    	a == b
+    } else := false if {
+    	print(a, "does not equal", b)
+    }
+
+    test_foo if assert_equals(1, 2) == false
+  query: "x := data.play.test_foo"
+  want_result:
+  - {"x": true}
+- note: "print/print of a var with a value from a with modifier (#4227)"
+  modules:
+  - |
+    package play
+
+    test_deny_if_empty if {
+    	x := deny with input as json.unmarshal("{}")
+    	print(x)
+    }
+
+    deny if input == {}
+  query: "x := data.play.test_deny_if_empty"
+  want_result:
+  - {"x": true}
+- note: "print/print of a var from an array pattern (#4078)"
+  modules:
+  - |
+    package example
+
+    r if {
+    	[header, payload, _] := io.jwt.decode("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c")
+    	print(header, payload)
+    }
+  query: "x := data.example.r"
+  want_result:
+  - {"x": true}
+- note: "print/print in a comprehension in the head (#3967)"
+  modules:
+  - |
+    package play
+
+    p := {1 | print("XXX")}
+  query: "x := data.play.p"
+  want_result:
+  - {"x": [1]}

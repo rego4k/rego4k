@@ -12,3 +12,11 @@ cases:
   query: "x := providers.aws.sign_req({\"method\": \"POST\", \"url\": \"https://secretsmanager.eu-west-1.amazonaws.com\", \"headers\": {\"X-Amz-Target\": \"secretsmanager.GetSecretValue\", \"Content-Type\": \"application/x-amz-json-1.1\"}, \"body\": {\"SecretId\": \"s\"}}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"secretsmanager\", \"aws_region\": \"eu-west-1\"}, 1700000000000000000)"
   want_result:
   - {"x": {"body": {"SecretId": "s"}, "headers": {"Authorization": "AWS4-HMAC-SHA256 Credential=a/20231114/eu-west-1/secretsmanager/aws4_request,SignedHeaders=content-type;host;x-amz-date;x-amz-target,Signature=e21c218720340f33379e3e582136ce5695a652cd03322161892904af8a1b4ede", "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "secretsmanager.GetSecretValue", "host": "secretsmanager.eu-west-1.amazonaws.com", "x-amz-date": "20231114T221320Z"}, "method": "POST", "url": "https://secretsmanager.eu-west-1.amazonaws.com"}}
+- note: "providers/a request with headers that are not all strings (#5841)"
+  query: "x := object.keys(providers.aws.sign_req({\"method\": \"post\", \"url\": \"https://sts.amazonaws.com/\", \"headers\": {\"accept-encoding\": \"identity\", \"content-type\": \"application/x-www-form-urlencoded\", \"n\": 1}, \"body\": {}}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"sts\", \"aws_region\": \"us-east-1\"}, 1700000000000000000).headers)"
+  want_result:
+  - {"x": ["Authorization", "accept-encoding", "content-type", "host", "n", "x-amz-date"]}
+- note: "providers/a signature with a query in the URL (#4954)"
+  query: "x := providers.aws.sign_req({\"method\": \"get\", \"url\": \"https://b.s3.amazonaws.com/main_bundle/authz.tar.gz?versionId=abc%2Fd&x=1\"}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"s3\", \"aws_region\": \"eu-west-1\"}, 1700000000000000000).headers.Authorization"
+  want_result:
+  - {"x": "AWS4-HMAC-SHA256 Credential=a/20231114/eu-west-1/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=ab344901bbcf15ec2e3523783d22c167953e4ced2e61ab256c5ec156493c9887"}
