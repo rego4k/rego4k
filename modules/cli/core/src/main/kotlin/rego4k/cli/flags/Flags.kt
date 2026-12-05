@@ -64,14 +64,14 @@ class Flags(private val supported: List<Flag>, private val unsupported: List<Fla
         return CommandLine(arguments, values)
     }
 
-    /** The flags of a usage text, one on each line. */
+    /** The flags of a usage text, one on each line. The help of a flag is on the line below it. */
     fun usage(): String = all.joinToString("\n") { flag ->
         val value = when (val type = flag.type) {
             FlagType.Bool -> ""
             FlagType.Text -> " string"
             is FlagType.Choice -> type.values.joinToString(",", " {", "}")
         }
-        "  ${if (flag.shorthand != null) "-${flag.shorthand}, " else "    "}--${flag.name}$value"
+        "  ${if (flag.shorthand != null) "-${flag.shorthand}, " else "    "}--${flag.name}$value${flag.help?.let { "\n            $it" }.orEmpty()}"
     }
 
     private fun long(name: String): Flag = all.find { it.name == name } ?: unsupported(unsupported.find { it.name == name })

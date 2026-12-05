@@ -4,6 +4,8 @@ import org.http4k.core.Filter
 import org.http4k.core.with
 import rego4k.cli.decisionsigning.keys.SigningKeyFlags
 import rego4k.cli.decisionsigning.keys.TrustFlags
+import rego4k.cli.decisionsigning.inclusions.InclusionFlags
+import rego4k.server.signing.Inclusions
 import rego4k.cli.flags.CommandLine
 import rego4k.cli.flags.Flag
 import rego4k.cli.flags.FlagType
@@ -28,6 +30,10 @@ import rego4k.signing.verifier.Principal
  * - `--upstream-key` or `--upstream-authority`, and `--signed-input`: the signed inputs that the signed decisions
  *   accept (`SignedInputs`). `--signed-input` is `required` (the default with an upstream trust), `optional` or
  *   `ignored` (the default without an upstream trust).
+ * - `--allow-input-in-attestations`, `--dangerously-allow-policy-in-attestations` and
+ *   `--dangerously-allow-data-in-attestations`: the values that a signed decision can include (`Inclusions`). Each
+ *   dangerous flag shows a part of the bundle to each caller and each reader of a decision (see `InclusionFlags`).
+ *   `--include-in-attestations <items>` gives the values of a request with no query parameter `include`.
  *
  * The constructor reads the flags and the files of the keys. If the flags are not valid together, it throws a [UsageException].
  */
@@ -37,9 +43,13 @@ class ServerModules(line: CommandLine) {
     private val shaking = line.bool("with-shaking")
     private val signingKey = SigningKeyFlags.signingKey(line)
     private val signedInputs = signedInputs(line)
+    private val inclusions = inclusions(line)
 
     init {
         if (signingKey == null && signedInputs != null) throw UsageException("--upstream-key, --upstream-authority and --signed-input need --signing-key")
+        if (signingKey == null && INCLUSION_FLAGS.any { line.texts(it).isNotEmpty() }) {
+            throw UsageException("--allow-input-in-attestations, --dangerously-allow-policy-in-attestations, --dangerously-allow-data-in-attestations and --include-in-attestations need --signing-key")
+        }
     }
 
     /** The server with the modules, for the [bundles]. It authenticates nobody: each signed decision names the principal [UNAUTHENTICATED]. */
@@ -48,7 +58,7 @@ class ServerModules(line: CommandLine) {
         val modules = listOfNotNull(
             if (docs) ApiDocs.module(descriptions) else null,
             OpaApi.module(bundles),
-            signingKey?.let { SignedDecisions.module(bundles, it, signedInputs = signedInputs) },
+            signingKey?.let { SignedDecisions.module(bundles, it, signedInputs = signedInputs, inclusions = inclusions) },
             if (debugger) DebuggerModule.module(bundles) else null,
             if (shaking) TreeShaking.module(bundles) else null,
         )
@@ -65,7 +75,26 @@ class ServerModules(line: CommandLine) {
             Flag("with-debugger", null, FlagType.Bool),
             Flag("with-shaking", null, FlagType.Bool),
             Flag("signed-input", null, FlagType.Choice(listOf("required", "optional", "ignored"))),
-        ) + SigningKeyFlags.flags + UPSTREAMS.flags
+            Flag(ALLOW_INPUT, null, FlagType.Bool),
+            Flag(INCLUDE, null, FlagType.Text),
+        ) + InclusionFlags.flags + SigningKeyFlags.flags + UPSTREAMS.flags
+
+        /** `--allow-input-in-attestations`: a signed decision can include the input. */
+        private const val ALLOW_INPUT = "allow-input-in-attestations"
+
+        /** `--include-in-attestations`: the values of a signed decision for a request with no query parameter `include`. */
+        private const val INCLUDE = "include-in-attestations"
+
+        /** The flags of the values of a signed decision. */
+        private val INCLUSION_FLAGS = listOf(ALLOW_INPUT, INCLUDE) + InclusionFlags.flags.map { it.name }
+
+        /** The values that the signed decisions can include, from the flags of [line]. */
+        private fun inclusions(line: CommandLine): Inclusions = Inclusions(
+            allowInputInAttestations = line.bool(ALLOW_INPUT),
+            dangerouslyAllowPolicyInAttestations = line.bool(InclusionFlags.POLICY.name),
+            dangerouslyAllowDataInAttestations = line.bool(InclusionFlags.DATA.name),
+            default = InclusionFlags.items(line, INCLUDE, inputFlag = ALLOW_INPUT),
+        )
 
         /** The principal of each request: the command line authenticates nobody. */
         private val UNAUTHENTICATED = Principal("rego4k", "unauthenticated")

@@ -67,6 +67,24 @@ These flags add rego4k's own modules. Without them, the server has only OPA's RE
 | `--signing-key`, `--signing-algorithm`, `--signing-chain`, `--signing-key-id` | The signed decisions at `/v1/signed/data` (`SignedDecisions`). The flags are the flags of a signing key of [`rego4k-cli-decision-signing`](../decision-signing/README.md#the-flags-of-keys-and-trusts). |
 | `--upstream-key`, `--upstream-authority`, `--upstream-algorithm` | The trust of the upstreams whose signed inputs the signed decisions accept (`SignedInputs`). |
 | `--signed-input` | `required`, `optional` or `ignored`. With an upstream trust, the default is `required`. Without one, the default is `ignored`, and the other values are errors. |
+| `--allow-input-in-attestations` | A signed decision can include the input (`Inclusions`). The caller sent the input, so it learns nothing new. |
+| `--dangerously-allow-policy-in-attestations` | A signed decision can include the policy source: the `.rego` files and the `.manifest`. See the danger below. |
+| `--dangerously-allow-data-in-attestations` | A signed decision can include the data that the query got. See the danger below. |
+| `--include-in-attestations <items>` | The values of a request with no query parameter `include`, for example `input`. Each item needs its flag above. |
+
+A request selects the values of a signed decision with the query parameter `include`, for example
+`?include=input,policy`. The server refuses an item that its flags do not allow (400). The flags of the values need
+`--signing-key`. By default, a signed decision has only the SHA-256 of each item.
+
+**The danger of `--dangerously-allow-policy-in-attestations`.** Each caller of the route, and each system that later reads a decision, sees the whole policy: its rules, its
+exceptions, and each name, limit or address in the Rego. Use it only if the policy has nothing confidential, for
+example an open-source policy or a demo.
+
+**The danger of `--dangerously-allow-data-in-attestations`.** Each caller of the route, and each system that later reads a decision, sees all of the data: for example the lists
+of users, the limits, and the keys or tokens in the data files. A caller can ask for a decision only to read the data.
+Use it only if each caller may see all of the data, or if the data holds nothing secret.
+
+`rego4k run --help` also shows the danger of each of these two flags.
 
 These flags limit each evaluation of each module, as the `Budget` of [`rego4k-core`](../../core/README.md) does:
 

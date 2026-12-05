@@ -10,9 +10,9 @@ A team can sign, verify and reproduce a decision from a script or a CI step.
 
 | Command | What it does |
 |---|---|
-| `sign-decision <entrypoint>` | Evaluates the entrypoint of the bundle of `-b` with the input of `-i`, and prints the signed decision, a DSSE envelope. `--query <query>` gives a Rego query in place of the entrypoint. `--signed-input-file` adds the signed input of an upstream. |
+| `sign-decision <entrypoint>` | Evaluates the entrypoint of the bundle of `-b` with the input of `-i`, and prints the signed decision, a DSSE envelope. `--query <query>` gives a Rego query in place of the entrypoint. `--signed-input-file` adds the signed input of an upstream. `--include <items>` adds values (see [The values of a decision](#the-values-of-a-decision)). |
 | `verify-decision <envelope>` | Verifies the signed decision in the file, and prints the decision and its chain as JSON. With an upstream trust, it also verifies the signed input in the decision. |
-| `reproduce-decision <envelope>` | Verifies the signed decision, and evaluates its query again with the bundle of `-b` and the input of `-i`. It prints `reproduced: <entrypoint> gives <output>`. |
+| `reproduce-decision <envelope>` | Verifies the signed decision, and evaluates its query again with the bundle of `-b` and the input of `-i`. It prints `reproduced: <entrypoint> gives <output>`. It needs no flag for a value that the decision includes. |
 | `sign-input <entrypoint>` | Signs the input of `-i` for the entrypoint, as an upstream system does, and prints the signed input, a DSSE envelope. |
 
 The names have the form `<verb>-<object>`. `opa sign` signs a bundle, so `sign-decision` and `sign-input` say what
@@ -42,6 +42,32 @@ A trust has a prefix: `--trusted-` for the signer of a decision, and `--upstream
 - `--<prefix>-algorithm <algorithm>`: the algorithm of the keys or of the certificates.
 
 A trust has keys or authorities. It cannot have both, because `Trust` has one of the two forms.
+
+## The values of a decision
+
+By default, a decision has only the SHA-256 of the input, the data and the policy. `sign-decision --include <items>`
+also includes their values, with a comma between the items: `input`, `data` and `policy`. `InclusionFlags` of the
+package `inclusions` reads the flags. The server command uses them too.
+
+- `input`: the input. It needs no other flag.
+- `policy`: the `.rego` files and the `.manifest` of the bundle. It needs `--dangerously-allow-policy-in-attestations`.
+  **The danger:** each reader of the decision sees the whole policy: its rules, its exceptions, and each name, limit
+  or address in the Rego. Use it only if the policy has nothing confidential.
+- `data`: the data of the bundle. It needs `--dangerously-allow-data-in-attestations`. **The danger:** each reader of
+  the decision sees all of the data, for example the lists of users, the limits, and the keys or tokens in the data
+  files. Use it only if each reader may see all of the data, or if the data holds nothing secret.
+
+`reproduce-decision` uses the included values. A decision with the input needs no `-i`. A decision with the policy
+source and the data needs no `-b`. Thus a decision with all three values reproduces itself:
+
+```sh
+rego4k sign-decision -b bundle/ -i input.json --signing-key leaf.key --signing-algorithm ES256 -o decision.json \
+  --include input,data,policy --dangerously-allow-data-in-attestations --dangerously-allow-policy-in-attestations authz/allow
+rego4k reproduce-decision --trusted-key rego4k=leaf.pem --trusted-algorithm ES256 decision.json
+```
+
+If the decision does not include an item, the command needs its flag, for example
+`the decision does not include the input: give it with -i`.
 
 ## An example
 
@@ -81,7 +107,8 @@ warning then goes to the errors.
 ## Tests
 
 `DecisionSigningCommandsTest` signs an input, signs a decision that holds it, verifies the whole chain, and
-reproduces the decision. It also gives a query, another authority, a changed envelope, another input, an impure
+reproduces the decision. It also signs decisions with values, reproduces a decision with all its values without `-b`
+and `-i`, and checks the dangerous flags. It also gives a query, another authority, a changed envelope, another input, an impure
 query, a signed input for another entrypoint, a missing file and the errors of the command line. The keys and the
 certificates are the ones of the tests of `rego4k-signing-verifier`.
 

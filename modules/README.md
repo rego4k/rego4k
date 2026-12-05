@@ -265,6 +265,7 @@ rego4k.cli.opa              `opaCommands(rego)`: the commands of `opa` that rego
 [`cli/decision-signing`](cli/decision-signing/README.md): the commands that sign, verify and reproduce decisions, and sign inputs.
 ```text
 rego4k.cli.decisionsigning  `decisionSigningCommands(rego)`: `sign-decision`, `verify-decision`, `reproduce-decision` and `sign-input`
+├── inclusions              `InclusionFlags`: the flags that allow the values of a signed decision, which commands share
 └── keys                    `SigningKeyFlags` and `TrustFlags`: the flags of a signing key and of a trust, which commands share
 ```
 

@@ -159,6 +159,48 @@ class DecisionSigningCommandsTest {
     }
 
     @Test
+    fun `a decision with its values reproduces itself, and a decision without a value needs its flag`() {
+        val all = signedDecision("--include", "input,data,policy", "--dangerously-allow-data-in-attestations", "--dangerously-allow-policy-in-attestations")
+        val verified = run("verify-decision", *trusted, all)
+        assertEquals(0, verified.exitCode, verified.err)
+        val predicate = (JsonReader.parse(verified.out) as Obj)[Str("decision")] as Obj
+        assertEquals(JsonReader.parse("""{"value": {"user": "alice"}}"""), predicate[Str("input")])
+        val reproduced = run("reproduce-decision", *trusted, all)
+        assertEquals(0, reproduced.exitCode, reproduced.err)
+        assertEquals("reproduced: authz/allow gives true\n", reproduced.out)
+
+        val withInput = signedDecision("--include", "input")
+        assertEquals("Error: the decision does not include the policy source: give the bundle with -b", run("reproduce-decision", *trusted, withInput).err.lines().first())
+        assertEquals(0, run("reproduce-decision", *trusted, "-b", bundle, withInput).exitCode)
+        val hashes = signedDecision()
+        assertEquals("Error: the decision does not include the input: give it with -i", run("reproduce-decision", *trusted, "-b", bundle, hashes).err.lines().first())
+        val withPolicy = signedDecision("--include", "policy", "--dangerously-allow-policy-in-attestations")
+        assertEquals("Error: the decision does not include the data: give the bundle with -b", run("reproduce-decision", *trusted, "-i", input, withPolicy).err.lines().first())
+    }
+
+    @Test
+    fun `the data and the policy source need their dangerous flags`() {
+        for ((include, error) in listOf(
+            "data" to "--include=data needs --dangerously-allow-data-in-attestations",
+            "policy" to "--include=policy needs --dangerously-allow-policy-in-attestations",
+            "input,secrets" to "--include: 'secrets' is not an item of a decision. The items are input, data, policy",
+        )) {
+            val run = run("sign-decision", "-b", bundle, "-i", input, *signingKey, "--include", include, "authz/allow")
+            assertEquals(1, run.exitCode, include)
+            assertEquals("Error: $error", run.err.lines().first(), include)
+        }
+    }
+
+    @Test
+    fun `the help says what can leak with each dangerous flag, and when it is safe`() {
+        val help = run("sign-decision", "--help").out.lines()
+        for ((flag, leak) in listOf("data" to "user lists, limits or keys in your data files", "policy" to "your rules, their exceptions")) {
+            val danger = help[help.indexOfFirst { it.contains("--dangerously-allow-$flag-in-attestations") } + 1]
+            assertTrue(danger.contains(leak) && danger.contains("Safe only if")) { danger }
+        }
+    }
+
+    @Test
     fun `a missing file is an error`() {
         val run = run("verify-decision", *trusted, dir.resolve("missing.json").toString())
         assertEquals("error: no such file: ${dir.resolve("missing.json")}\n", run.err)

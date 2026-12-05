@@ -14,6 +14,7 @@ import rego4k.signing.verifier.Key
 import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.Trust
+import rego4k.signing.verifier.inclusions.Inclusion
 import rego4k.values.Bool
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -78,6 +79,22 @@ class RunCommandTest {
             assertEquals(Bool.TRUE, decision.output)
             assertEquals(Principal("rego4k", "unauthenticated"), decision.principal)
             assertEquals("billing", decision.signedInput?.signer?.keyId)
+        }
+    }
+
+    @Test
+    fun `the flags of the values allow the input and the policy source, with the input by default, and never the data without its flag`() {
+        RunningServer(
+            "-b", bundle, "--signing-key", "$certificates/leaf.key", "--signing-algorithm", "ES256", "--signing-key-id", "decisions",
+            "--allow-input-in-attestations", "--dangerously-allow-policy-in-attestations", "--include-in-attestations", "input",
+        ).use { server ->
+            val verifier = DecisionVerifier(Trust.Keys(mapOf("decisions" to Key(certificate("leaf.pem"), SignatureAlgorithm.ES256))))
+            assertEquals(setOf(Inclusion.INPUT), verifier.verify(server.post("/v1/signed/data/authz/allow", alice).body()).included.items)
+            val both = server.post("/v1/signed/data/authz/allow?include=input,policy", alice)
+            assertEquals(setOf(Inclusion.INPUT, Inclusion.POLICY), verifier.verify(both.body()).included.items)
+            val data = server.post("/v1/signed/data/authz/allow?include=data", alice)
+            assertEquals(400, data.statusCode())
+            assertTrue(data.body().contains("the server does not include data in a signed decision")) { data.body() }
         }
     }
 
@@ -149,6 +166,12 @@ class RunCommandTest {
             listOf("run", "-s", "--signed-input", "required", "-b", bundle) to "Error: --signed-input=required needs --upstream-key or --upstream-authority",
             listOf("run", "-s", "--upstream-key", "a=$certificates/tls-leaf.pem", "--upstream-algorithm", "ES256", "-b", bundle) to
                 "Error: --upstream-key, --upstream-authority and --signed-input need --signing-key",
+            listOf("run", "-s", "--allow-input-in-attestations", "-b", bundle) to
+                "Error: --allow-input-in-attestations, --dangerously-allow-policy-in-attestations, --dangerously-allow-data-in-attestations and --include-in-attestations need --signing-key",
+            listOf("run", "-s", "--signing-key", "$certificates/leaf.key", "--signing-algorithm", "ES256", "--include-in-attestations", "data", "-b", bundle) to
+                "Error: --include-in-attestations=data needs --dangerously-allow-data-in-attestations",
+            listOf("run", "-s", "--signing-key", "$certificates/leaf.key", "--signing-algorithm", "ES256", "--include-in-attestations", "input", "-b", bundle) to
+                "Error: --include-in-attestations=input needs --allow-input-in-attestations",
             listOf("run", "-s", "--budget-time", "2", "-b", bundle) to "Error: the value of --budget-time is a duration, for example 2s or 500ms: 2",
             listOf("run", "-s", "--budget-time=-1s", "-b", bundle) to "Error: the value of --budget-time must be positive: -1s",
             listOf("run", "-s", "--budget-steps", "many", "-b", bundle) to "Error: the value of --budget-steps is a whole number, for example 100000: many",

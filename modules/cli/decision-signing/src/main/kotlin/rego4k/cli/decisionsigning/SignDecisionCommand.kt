@@ -5,6 +5,7 @@ import rego4k.cli.Command
 import rego4k.cli.Console
 import rego4k.cli.decisionsigning.keys.SigningKeyFlags
 import rego4k.cli.decisionsigning.keys.TrustFlags
+import rego4k.cli.decisionsigning.inclusions.InclusionFlags
 import rego4k.cli.flags.CommandLine
 import rego4k.cli.flags.Flag
 import rego4k.cli.flags.FlagType
@@ -24,6 +25,10 @@ import kotlin.io.path.readText
  * `--signed-input-file` gives the signed input of an upstream for the same input and entrypoint. The command verifies it
  * with the upstream trust (`--upstream-key` or `--upstream-authority`), and the decision holds it.
  *
+ * `--include <items>` includes the values of the items, a list of `input`, `data` and `policy` with commas, next to
+ * their SHA-256. The data needs `--dangerously-allow-data-in-attestations`, and the policy source needs
+ * `--dangerously-allow-policy-in-attestations` (see [InclusionFlags]). Each reader of the decision sees these values.
+ *
  * The command does not sign a decision whose query called an impure builtin, because nobody could reproduce it.
  */
 class SignDecisionCommand(private val rego: Rego) : Command {
@@ -32,7 +37,8 @@ class SignDecisionCommand(private val rego: Rego) : Command {
     override val name = "sign-decision"
     override val arguments = "<entrypoint>"
     override val flags = Flags(
-        listOf(BUNDLE, INPUT, OUTPUT, Flag("query", null, FlagType.Text), Flag("signed-input-file", null, FlagType.Text)) + SigningKeyFlags.flags + upstreams.flags,
+        listOf(BUNDLE, INPUT, OUTPUT, Flag("query", null, FlagType.Text), Flag("signed-input-file", null, FlagType.Text), Flag(INCLUDE, null, FlagType.Text)) +
+            InclusionFlags.flags + SigningKeyFlags.flags + upstreams.flags,
         emptyList(),
     )
 
@@ -49,7 +55,13 @@ class SignDecisionCommand(private val rego: Rego) : Command {
             trust == null -> throw UsageException("--signed-input-file needs --upstream-key or --upstream-authority")
             else -> SignedInput.verify(Path.of(signedInputFile).readText(), trust)
         }
+        val include = InclusionFlags.items(line, INCLUDE)
         val bundle = bundle(line)
-        DecisionSigner(bundle, rego, signingKey, pure = true).sign(query, input(line), bundle.data(rego), null, signedInput).envelope
+        DecisionSigner(bundle, rego, signingKey, pure = true).sign(query, input(line), bundle.data(rego), null, signedInput, include).envelope
+    }
+
+    private companion object {
+        /** `--include`: the items whose values the decision includes. */
+        const val INCLUDE = "include"
     }
 }
