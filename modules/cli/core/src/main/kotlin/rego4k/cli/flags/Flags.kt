@@ -69,6 +69,7 @@ class Flags(private val supported: List<Flag>, private val unsupported: List<Fla
         val value = when (val type = flag.type) {
             FlagType.Bool -> ""
             FlagType.Text -> " string"
+            FlagType.Int -> " int"
             is FlagType.Choice -> type.values.joinToString(",", " {", "}")
         }
         "  ${if (flag.shorthand != null) "-${flag.shorthand}, " else "    "}--${flag.name}$value${flag.help?.let { "\n            $it" }.orEmpty()}"
@@ -90,6 +91,8 @@ class Flags(private val supported: List<Flag>, private val unsupported: List<Fla
             else -> throw UsageException("invalid argument \"$value\" for \"${flag.display}\" flag: must be true or false")
         }
         FlagType.Text -> value
+        FlagType.Int -> value.toIntOrNull()?.toString()
+            ?: throw UsageException("invalid argument \"$value\" for \"${flag.display}\" flag: must be an integer")
         is FlagType.Choice -> value.takeIf { it in type.values }
             ?: throw UsageException("invalid argument \"$value\" for \"${flag.display}\" flag: must be one of ${type.values.joinToString(",", "{", "}")}")
     }
@@ -113,6 +116,9 @@ class CommandLine(val arguments: List<String>, private val values: Map<String, L
 
     /** The value of a flag with one value, or null if the command line does not give it. The last value counts. */
     fun text(name: String): String? = values[name]?.last()
+
+    /** The value of an integer flag, or null if the command line does not give it. The last value counts. */
+    fun int(name: String): Int? = values[name]?.last()?.toInt()
 
     /** Each value of a flag that the command line can give more than one time, such as `-d`. */
     fun texts(name: String): List<String> = values[name].orEmpty()

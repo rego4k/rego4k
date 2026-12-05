@@ -37,13 +37,14 @@ class TestCommand(private val rego: Rego) : Command {
             Flag("verbose", 'v', FlagType.Bool),
             Flag("bundle", 'b', FlagType.Bool),
             Flag("run", 'r', FlagType.Text),
+            Flag("parallel", 'p', FlagType.Int),
             Flag("exit-zero-on-skipped", 'z', FlagType.Bool),
             Flag("strict-builtin-errors", null, FlagType.Bool),
             Flag("fail-on-empty", null, FlagType.Bool),
         ),
         Flags.unsupported(
             "--bench", "--benchmem", "--capabilities", "--compatible", "--count", "-c, --coverage", "--coverage-runs", "--explain",
-            "-f, --format", "--ignore", "-m, --max-errors", "-p, --parallel", "-s, --schema", "--sort", "-t, --target", "--threshold",
+            "-f, --format", "--ignore", "-m, --max-errors", "-s, --schema", "--sort", "-t, --target", "--threshold",
             "--timeout", "--v0-compatible", "--var-values", "-w, --watch",
         ),
     )
@@ -59,8 +60,9 @@ class TestCommand(private val rego: Rego) : Command {
             return 1
         }
         val verbose = line.bool("verbose")
+        val parallel = line.int("parallel")?.takeIf { it > 0 } ?: Runtime.getRuntime().availableProcessors()
         val results = try {
-            val runner = TestRunner(rego, line.text("run")?.let(::Regex), line.bool("strict-builtin-errors"), traced = verbose)
+            val runner = TestRunner(rego, line.text("run")?.let(::Regex), line.bool("strict-builtin-errors"), traced = verbose, parallel = parallel)
             runner.run(if (bundle) PolicyFiles.bundle(paths.single()) else PolicyFiles.read(*paths.toTypedArray()))
         } catch (e: RegoException) {
             console.err.println(if (e.code == RegoException.PARSE) e.report.replaceFirst(" occurred", " occurred during loading") else e.report)
