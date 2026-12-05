@@ -100,7 +100,9 @@ warning then goes to the errors.
   is the policy of a decision. Thus the names of the files must be the names in the bundle, as the decision server
   reads them, and not the paths of the command line. The data of a decision is the data of the bundle.
 - A decision names no principal. The command line authenticates nobody.
-- `sign-decision` does not sign a decision whose query called an impure builtin, because nobody can reproduce it.
+- `sign-decision` does not sign a decision whose query called an impure builtin, unless it records the calls with
+  `--dangerously-allow-calls-in-attestations` and the decision includes them with `--include calls`. Nobody can
+  reproduce such a decision without the record.
 - `sign-decision` checks the signature of a signed input, its input and its entrypoint. It does not check its time or
   its id, because a command line has no window and no store of ids. The decision server checks them.
 

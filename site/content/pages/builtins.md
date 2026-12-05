@@ -66,7 +66,8 @@ So there are three kinds of builtin. The kind is a Kotlin type, so you can see i
     `time.format`, `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such
     as `MST`. OPA looks for a zone abbreviation in the local zone;
   - **the runtime:** `opa.runtime`.
-- **`Builtin.Impure`** depends on something that the runtime cannot give again:
+- **`Builtin.Impure`** reaches outside the query, so a new call can give a new result. A record of its calls can give
+  the same results again (see [the record of impure calls](/decision/v3/#the-record-of-impure-calls)):
   - **randomness:** `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of `io.jwt.encode_sign` and
     `io.jwt.encode_sign_raw`, because these signatures use a random value. The `HS*`, `RS*` and `EdDSA` signatures are
     the same each time, so they are pure;

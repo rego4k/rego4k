@@ -21,7 +21,7 @@ private val impure by lazy {
 /**
  * The impure builtins of OPA's standard library (see `Builtin.Impure`): `rand.intn`, `uuid.rfc4122`, `http.send` and
  * `net.lookup_ip_addr`. Add them after the pure builtins: `Builtins.Pure.stdlib(Re2Engine) + Builtins.Impure.stdlib`.
- * An application that adds them cannot reproduce the result of a query that calls them. To use them,
+ * A query that calls them can be reproduced only from a record of the calls (see `CallRecorder`). To use them,
  * `import rego4k.impure.stdlib`.
  *
  * They replace `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`. The pure builtins sign with `HS*`, `RS*` and

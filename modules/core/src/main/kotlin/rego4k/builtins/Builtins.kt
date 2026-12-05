@@ -90,8 +90,8 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
     object Provided
 
     /**
-     * The kind of the impure builtins (see [Builtin.Impure]): they depend on randomness or the network, so a query that
-     * calls them cannot be reproduced. It holds nothing. Other modules add sets of impure builtins to it, for example
+     * The kind of the impure builtins (see [Builtin.Impure]): they reach outside the query, for randomness or the network.
+     * A query that calls them can be reproduced only from a record of the calls. It holds nothing. Other modules add sets of impure builtins to it, for example
      * `Builtins.Impure.stdlib`.
      */
     object Impure

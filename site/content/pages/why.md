@@ -150,7 +150,7 @@ rego4k, each builtin has one of three kinds:
 |---|---|---|---|
 | `Builtin.Pure` | its arguments only | `count`, `sprintf`, `regex.match` | Yes, always. |
 | `Builtin.Provided` | its arguments, and a value that the runtime gives to the query | `time.now_ns`, `time.date` with a zone, `opa.runtime` | Yes, if the query gets the same value again. rego4k records each provided value that the query reads, for example the time and the version of the time zone data, so that it can give it again. |
-| `Builtin.Impure` | something that nobody can give again | `rand.intn`, `http.send`, `uuid.rfc4122` | No. A random value comes from the algorithm of this version, and a server can answer differently tomorrow. |
+| `Builtin.Impure` | something outside the query: randomness or the network | `rand.intn`, `http.send`, `uuid.rfc4122` | Only with a record of its calls. A new call can give a new random value, and a server can answer differently tomorrow, so a signed decision can hold what each call gave. |
 
 You can choose to allow only policies whose results can be **reproduced**. A **pure `Rego`** accepts pure and provided
 builtins, and rejects the impure ones. See [A query result can be

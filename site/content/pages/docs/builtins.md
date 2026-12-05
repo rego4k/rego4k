@@ -34,7 +34,8 @@ Each builtin has one of three kinds:
 - `Builtin.Pure` depends only on its **arguments**, for example `count` and `sprintf`.
 - `Builtin.Provided` also depends on a **value that the runtime gives**: the time of the query, the time zone data, the
   local zone or the runtime. The engine **records** each value that the builtin reads, so it can give the value again.
-- `Builtin.Impure` depends on something that the runtime **cannot give again**, for example the network or randomness.
+- `Builtin.Impure` **reaches outside the query**, for example the network or randomness, so a new call can give a new
+  result. A **record** of its calls can give the same results again.
 
 If a query only calls pure and provided builtins, you can **reproduce** its result later from its input, its data and
 the provided values. To make sure that you always can, use `Rego(..., pure = true)`, which **rejects** every impure
