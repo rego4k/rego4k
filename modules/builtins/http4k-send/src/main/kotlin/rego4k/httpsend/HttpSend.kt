@@ -5,6 +5,7 @@ import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import rego4k.builtins.obj
 import rego4k.httpsend.exchanges.send
+import rego4k.stdlib.http.HttpSendFilter
 import rego4k.types.ScalarType
 import rego4k.types.Type
 
@@ -34,12 +35,12 @@ import rego4k.types.Type
  * - `cache`, `force_cache`, `force_cache_duration_seconds` and `caching_mode`: the builtin has no cache across queries,
  *   as `opa eval` has none. To cache responses across queries, give the handler a caching filter.
  *
- * The builtin is impure ([Builtin.Impure]): its result depends on the handler, not only on its arguments. Thus a query
+ * A record of a call holds what [HttpSendFilter] allows. The builtin is impure ([Builtin.Impure]): its result depends on the handler, not only on its arguments. Thus a query
  * that calls it cannot be reproduced from its input and data, and a pure `Rego` rejects it. See "A query result can be
  * reproduced" in `site/content/pages/builtins.md`.
  */
 fun Builtins.Companion.httpSend(handler: HttpHandler): Builtins = Builtins.of(
-    Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal"), description = "Returns a HTTP response to the given HTTP request.") { args ->
+    Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal"), record = HttpSendFilter(), description = "Returns a HTTP response to the given HTTP request.") { args ->
         send(handler, args.obj(0))
     },
 )

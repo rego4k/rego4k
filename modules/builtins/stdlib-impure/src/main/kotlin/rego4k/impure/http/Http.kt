@@ -11,6 +11,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import rego4k.values.*
+import rego4k.stdlib.http.HttpSendFilter
 import rego4k.stdlib.http.InvalidRequestException
 import rego4k.stdlib.http.RequestUrl
 import rego4k.stdlib.http.requestMethod
@@ -19,7 +20,7 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them.
- * It is impure, because it uses the network.
+ * It is impure, because it uses the network. A record of a call holds what [HttpSendFilter] allows.
  *
  * It checks the method and reads the URL as Go's `http.NewRequest` does, and it gives the errors of Go's client before a
  * connection with OPA's codes and messages (see [requestMethod] and [RequestUrl]). `java.net.http` sends each method
@@ -30,7 +31,7 @@ object Http {
     @OptIn(Rego4kVolatile::class)
     val all = listOf(
         // A text `timeout` is a Go duration. `time.parse_duration_ns` reads it as OPA does.
-        Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal", "time.parse_duration_ns"), description = "Returns a HTTP response to the given HTTP request.") { args ->
+        Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), record = HttpSendFilter(), calls = setOf("yaml.unmarshal", "time.parse_duration_ns"), description = "Returns a HTTP response to the given HTTP request.") { args ->
             val req = args.obj(0)
             validateHttpRequestOperand(req)
             val raiseError = (req["raise_error"] as? Bool)?.value ?: true
