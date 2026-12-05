@@ -20,6 +20,10 @@ Rego test into a **JUnit test**.
 If you'd rather make your own report, there's a `TestResult` for each test rule. It has the **outcome** (`PASS`, `FAIL`,
 `SKIPPED` or `ERROR`), the **duration**, the **error**, the `print` **output** and the **test cases**.
 
+`TestRunner` runs the tests **in parallel** across your available processors, while keeping the results in the order of
+your files and rules. If you want to limit concurrency, or run tests one after the other on the calling thread, pass
+`parallel = 4` or `parallel = 1` (or `-p` on the command line).
+
 Your tests can only call the builtins of your **engine**. If a rule has **test cases** (`test_sums[tc.note] if { ...
 }`), it needs `internal.test_case`, which is in `Builtins.Pure.stdlib(regex)`.
 
