@@ -43,9 +43,9 @@ error. Thus the gate also sees a known difference whose values or error change.
   3. Commit the fix, the case and the new list together. The list must only get shorter.
 - If a change to the generator or to the comparison changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
 
-On 2026-12-04, the transformation `partial` added 4500 cases to the gate. 401 of them (8.9%) are different from
-`opa eval --partial`, and the list holds them. Most of them have `with` modifiers, template strings, `print` or
-nondeterministic builtins in the query. They are not analysed yet. A fix of one of them removes its line from the list.
+On 2026-12-04, the transformation `partial` added 4500 cases to the gate. 401 of them (8.9%) were different from
+`opa eval --partial`. After the analysis, 16 of them are different. The page
+[Divergences from OPA](https://rego4k.dev/divergences/#partial-evaluation) gives the reason for each one.
 
 The gate is deterministic: the same code gives the same list. A run of rego4k that takes more than 5 s can make the
 gate fail on a slow machine. The pools of the gate do not have the regex patterns of `-Pslow` for this reason.

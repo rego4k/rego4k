@@ -1715,22 +1715,23 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    `verification/capabilities` runs against it. The design and the answers to the questions are in "Partial evaluation
    (design)":
    - The comparison: `OpaPartialEvaluationTest` runs `opa eval --partial --format json` on its own policies and on each
-     case of OPA's suite with `input` unknown. 2168 of 2193 cases and all 15 policies give the same JSON. The site
+     case of OPA's suite with `input` unknown. 2174 of 2193 cases and all 27 policies give the same JSON. The site
      lists the differences in `site/content/pages/divergences.md`, and `site/content/pages/why.md` has the data-filtering example.
    - The builtins: each builtin can take an unknown operand. The evaluator saves the call. OPA's nondeterministic
      builtins are always saved.
    - The unknowns: the application gives refs as text, for example `input.document`, as `opa eval -u` does.
    - Done (2026-12-04): the options `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins`
      (`PartialOptions`, in `Rego.Policy.partial`, the capability and `rego4k eval --partial`). `OpaPartialEvaluationTest`
-     runs OPA's suite again with `--shallow-inlining`: 2144 of 2193 cases give the same JSON.
+     runs OPA's suite again with `--shallow-inlining`: 2158 of 2193 cases give the same JSON.
    - Done: the type check of the residual queries and of the bodies of support rules (`Compiler.passesTypeCheck`, OPA's
      `PassesTypeCheck`).
    - Done: `POST /v1/compile` in rego4k's server, with OPA's body, options, parameters and errors. `CompileApiContract`
      runs against `opa run --server` and rego4k. `PartialEvaluationTest` of `verification/capabilities` also runs
      `OpaServer` against rego4k's server.
-   - Done: the transformation `partial` of the fuzz generator. 401 of the 4500 cases of the gate are different from
-     OPA. `known-differences.txt` lists them. They are not analysed yet: most have `with` modifiers, template strings,
-     `print` or nondeterministic builtins. Analyse them as the next step of this item.
+   - Done: the transformation `partial` of the fuzz generator. After the analysis of its differences (2026-12-05),
+     16 of the 4500 cases of the gate are different from OPA. `site/content/pages/divergences.md` gives the reasons.
+   - Not done: the rule index in the partial evaluation. Without it, a rule with `else` branches and known conditions
+     can stay as a ref in the residual query.
    - Not done: Rego text of the residual queries (`rego4k eval --partial --format pretty` and `source`), a trace of the
      partial evaluator (`--explain` and the parameter `explain` of the Compile API), and OPA's route
      `/v1/compile/{path}` with SQL and UCAST filters.

@@ -294,7 +294,7 @@ The same partial evaluation is in three other places:
 - The transformation `partial` of the fuzz gate, which compares each generated program with `opa eval --partial`.
 
 `OpaPartialEvaluationTest` compares the JSON with `opa eval --partial` on its own policies and on each case of OPA's
-conformance suite, with `input` unknown. In **2168 of the 2193** cases, the JSON is the same.
+conformance suite, with `input` unknown. In **2174 of the 2193** cases, the JSON is the same.
 
 ## No limits from the stack
 
