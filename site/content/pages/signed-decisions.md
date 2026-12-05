@@ -1,78 +1,85 @@
 # Signed decisions
 
-rego4k can sign each decision of a policy, so that another system can verify which policy gave which output.
+When another system acts on a decision of your policy, it has to trust that the decision really came from that policy.
+rego4k can sign each decision, so that anyone who trusts your key can check which policy gave which output.
 
-The **format** is an [in-toto](https://in-toto.io/) Statement in a [DSSE](https://github.com/secure-systems-lab/dsse)
-envelope, with the predicate type `https://rego4k.dev/decision/v2`. in-toto is a framework and a format for software
-attestations. DSSE is a simple envelope format for signatures. See [The format of a signed decision](/decision/v2/).
+The format is an [in-toto](https://in-toto.io/) Statement in a [DSSE](https://github.com/secure-systems-lab/dsse)
+envelope. in-toto is a format for software attestations, and DSSE is a simple envelope for signatures. If you want to
+parse one yourself, [the format of a signed decision](/decision/v2/) has all the details.
 
 ## What a signed decision holds
 
-A reader must be able to prove **which policy** gave **which output** for **which input**, and **when**.
-[`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) signs the output of a query.
+Someone who reads a decision later should be able to prove **which policy** gave **which output** for **which input**,
+and **when**. So [`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) signs:
 
-A signed decision holds these items:
+- the **output**
+- the **query** or the **entrypoint**
+- the **timestamp**
+- the **principal** that sent the input
+- the **SHA-256** of the input, of the data and of the policy source
+- the **hash of the bundle** (`Bundle.hash`)
+- the **provided values** that the query read, like the time
+- whether the query called an **impure builtin**
+- the **version of rego4k**
 
-- the **output**;
-- the **timestamp**;
-- the **provided values** that the query read;
-- the **hash of the bundle** (`Bundle.hash`);
-- the **SHA-256** of the input, of the data and of the policy source;
-- optionally, the **values** of the input, the data and the policy source. Then the decision can reproduce itself (see
-  [The values of a signed decision](/docs/signing/#the-values-of-a-signed-decision));
-- the **query** or the **entrypoint**;
-- the **principal** that sent the input;
-- the **version of rego4k**;
-- whether the query called an **impure builtin**.
+You can also include the **values** of the input, the data and the policy source. The decision can then reproduce
+itself, without anyone having to find the original files. See [The values of a signed
+decision](/docs/signing/#the-values-of-a-signed-decision).
 
 ```kotlin sign-and-verify
 ```
 
-The input and the data are hashed in the **canonical JSON form** that bundle signing hashes for a structured file. A
-decision uses the **same keys** and the **same 13 algorithms** as bundle signing
-([`rego4k-signing-utils`](/docs/modules/#rego4k-signing-utils)).
+### Why an in-toto Statement
 
-We compared three formats:
+We compared three formats: a JWS, as in bundle signing, a plain DSSE envelope, and an in-toto Statement in a DSSE
+envelope.
 
-- a **JWS** (as in bundle signing);
-- a **DSSE envelope**;
-- an **in-toto Statement in a DSSE envelope**.
+We chose the last one because it's the format of software attestations. If you already have tools that verify and store
+attestations, they'll work for decisions too. For example, [cosign](https://docs.sigstore.dev/cosign/), the signing tool
+of the Sigstore project, can verify a signed decision with its public key, and check the digest of the input.
 
-We chose the **in-toto Statement in a DSSE envelope**. It is the format of software attestations, so a team can
-verify and store decisions with the tools that it uses for its other attestations.
+DSSE is also a safe choice. It has no algorithm field that you'd have to trust, and it signs the payload together with
+its type.
 
-For example, [cosign](https://docs.sigstore.dev/cosign/), the signing tool of the Sigstore project, verifies a signed
-decision with its public key, and checks the digest of the input.
+### Keys and certificates
 
-**DSSE** has no algorithm field to trust, and it signs the payload with its type. The envelope names the key with
-**`keyid`**. Each signature holds the **certificate chain** of its key (`x5c`, as in a JWS).
+Decisions use the same keys and the same 13 algorithms as bundle signing
+([`rego4k-signing-utils`](/docs/modules/#rego4k-signing-utils)). The input and the data are hashed in the canonical JSON
+form that bundle signing uses for a structured file.
 
-Thus a verifier needs only the **certificate of an authority** that it trusts. It checks the chain at the timestamp of
-the decision.
+You don't need to give every receiver the public key of every signer. The envelope names the key with `keyid`, and each
+signature holds the **certificate chain** of its key (`x5c`, as in a JWS). So a verifier only needs the **certificate of
+an authority** that it trusts, and it checks the chain at the timestamp of the decision.
 
-Only the output of a query that called **no impure builtin** can be reproduced:
+### Reproducing a decision
 
-- A `DecisionSigner` with **`pure = true`** does not sign an impure decision.
-- **`Decision.reproduce`** refuses an impure decision.
-- `Decision.reproduce` also refuses a decision that read **another version of the time zone data**.
+`Decision.reproduce` evaluates the query again, and checks that it gets the same output. This can't work for every
+decision. If the query called an impure builtin, like `http.send`, nobody can promise the same result, so `reproduce`
+refuses. It also refuses if your JVM has another version of the time zone data than the one that the decision read.
 
-See the READMEs of [`rego4k-signing-signer`](/docs/modules/#rego4k-signing-signer) and
-[`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier). A system that **only receives decisions** needs only
-[`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier).
+If you never want to sign a decision that can't be reproduced, use a `DecisionSigner` with `pure = true`.
 
-An **upstream system** can also sign the input that it sends, with its own key (`InputSigner`). Then the signed
-decision holds the **signed input**.
+### Signed inputs
 
-One verifier checks the **whole chain**: the upstream signed this input, and this policy gave this output for it. See
-"The chain of authority" in the README of
+Sometimes it isn't enough to trust the policy, because the input came from somewhere else. An **upstream system** can
+sign the input it sends you with its own key (`InputSigner`), and your signed decision will then hold that **signed
+input**.
+
+This means one verifier can check the **whole chain**: the upstream signed this input, and this policy gave this output
+for it. "The chain of authority" in the README of [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier)
+explains how.
+
+A system that only **receives** decisions needs only
 [`rego4k-signing-verifier`](/docs/modules/#rego4k-signing-verifier).
 
 ## Signed decisions on the server
 
-[`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) adds a route to the decision server, like [OPA](https://www.openpolicyagent.org)'s. The route
-signs each decision for the **principal** of the caller: `POST /v1/signed/data/{path}`. Another system verifies it
-with only the **certificate of an authority**.
+If your callers use HTTP, [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) adds a route to the decision
+server: `POST /v1/signed/data/{path}`. It works like the Data API of [OPA](https://www.openpolicyagent.org), but it
+signs each decision for the **principal** of the caller.
 
-The caller does not know the **provided values** before the query. Thus each signed decision gives them, and the
-signature covers them. The plain **Data API** of the server gives them with `provided=true`. See
-[Build a decision server](/guides/server/).
+The caller can't know the **provided values** before the query runs. So each signed decision includes them, and the
+signature covers them. If you need them without a signature, the plain Data API of our server returns them with
+`provided=true`.
+
+[Build a decision server](/guides/server/) shows how to set it up.

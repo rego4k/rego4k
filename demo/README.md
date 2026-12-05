@@ -1,7 +1,7 @@
 # The demo of rego4k
 
 A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions, the
-debugger, the tree shaking page and the page of the OpenAPI descriptions) and 6 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
+debugger, the tree shaking page and the page of the OpenAPI descriptions) and 7 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
 example inputs of each policy, ask the server for the decision of an example, open the debugger with an example, and
 show what tree shaking does to a bundle for its decision. With a directory, the demo shows the bundles of a team, and
 its pages can change them (see "Your own bundles").
