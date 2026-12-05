@@ -854,6 +854,8 @@ The modules are:
   - `dependabot.yml`: a pull request each week for the actions, and one for `libs.versions.toml`. Dependabot cannot write
     the lock files and the checksums. It does not find the modules, because `settings.gradle.kts` computes them, and it
     does not know `buildscript-gradle.lockfile`. Thus a person runs `just lock` on the branch of a Gradle pull request.
+  - `workflows/scorecard.yml`: on each push to `main` and each week, the OpenSSF Scorecard. `SECURITY.md` explains how to
+    report a vulnerability.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no
