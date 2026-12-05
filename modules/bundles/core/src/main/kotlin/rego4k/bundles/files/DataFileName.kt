@@ -6,8 +6,7 @@ import rego4k.bundles.errors.BundleException
  * The path of a data file in a bundle: `data.json`, `data.yaml` or `data.yml` in any directory.
  * For example, `roles/admin/data.json`.
  */
-@JvmInline
-value class DataFileName(val value: String) {
+data class DataFileName(val value: String) {
     init {
         if (value.substringAfterLast('/') !in NAMES) throw BundleException("$value is not the name of a data file")
     }

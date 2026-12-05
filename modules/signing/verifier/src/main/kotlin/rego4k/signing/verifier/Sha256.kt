@@ -5,8 +5,7 @@ import rego4k.values.Value
 import java.security.MessageDigest
 
 /** A SHA-256 digest, as 64 lowercase hex digits. */
-@JvmInline
-value class Sha256(val hex: String) {
+data class Sha256(val hex: String) {
     override fun toString() = hex
 
     companion object {

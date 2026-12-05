@@ -14,8 +14,7 @@ import rego4k.values.*
  * type of OPA, a key selects a field without case, and other keys have no effect. The text after the JSON object
  * has no effect. If the manifest is not valid, the constructor throws a [BundleException].
  */
-@JvmInline
-value class Manifest(val text: String) {
+data class Manifest(val text: String) {
     init {
         read {
             string("revision")

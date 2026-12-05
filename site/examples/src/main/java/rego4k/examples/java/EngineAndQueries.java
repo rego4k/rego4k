@@ -1,8 +1,9 @@
 package rego4k.examples.java;
 
-import kotlin.Pair;
 import rego4k.PolicySourcesKt;
 import rego4k.Rego;
+import rego4k.RegoFile;
+import rego4k.RegoFileName;
 import rego4k.RegoKt;
 import rego4k.ast.Expr;
 import rego4k.ast.Module;
@@ -29,9 +30,7 @@ import rego4k.re2.Re2Engine;
 import rego4k.stdlib.StdlibKt;
 import rego4k.values.Obj;
 import rego4k.values.Value;
-import rego4k.bundles.Bundle;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -111,30 +110,10 @@ public final class EngineAndQueries {
     }
 
     /**
-     * Compiles an in-memory Rego source string via {@code parseModule} and {@code compileModules}.
-     *
-     * <p>Java cannot call {@code rego.compile(Map<RegoFileName, RegoFile>)} because
-     * {@code RegoFileName} and {@code RegoFile} are {@code @JvmInline} value classes with private
-     * constructors. This workaround compiles the module, but {@code compileModules} bypasses the
-     * {@link RegoCache} of the engine.
+     * Compiles an in-memory Rego source string through {@code Rego.compile}, using the engine cache.
      */
-    public static Rego.Policy compileStringBypassingCache(Rego rego, String fileName, String source) {
-        Module module = rego.getParser().parseModule(source, fileName);
-        return rego.compileModules(List.of(module));
-    }
-
-    /**
-     * Compiles an in-memory Rego source string through {@link Bundle} so that the {@link RegoCache}
-     * still applies.
-     *
-     * <p>This workaround requires the {@code rego4k-bundles-core} module, UTF-8 byte encoding, and
-     * {@link Pair} just to compile a single string with caching.
-     */
-    public static Rego.Policy compileStringWithCacheViaBundle(Rego rego, String fileName, String source) {
-        Bundle bundle = Bundle.Companion.of(
-            List.of(new Pair<>(fileName, source.getBytes(StandardCharsets.UTF_8)))
-        );
-        return bundle.compile(rego);
+    public static Rego.Policy compileString(Rego rego, String fileName, String source) {
+        return rego.compile(Map.of(new RegoFileName(fileName), new RegoFile(source)));
     }
 
     /**
@@ -278,7 +257,7 @@ public final class EngineAndQueries {
     public static String catchParseError(String brokenSource) {
         Rego rego = standardEngine();
         try {
-            compileStringBypassingCache(rego, "broken.rego", brokenSource);
+            compileString(rego, "broken.rego", brokenSource);
             throw new IllegalStateException("expected a parse error");
         } catch (RegoException e) {
             if (!RegoException.PARSE.equals(e.getCode())) {
