@@ -48,3 +48,15 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "net.cidr_contains_matches: invalid CIDR address: q"
+- note: "net/cidr_merge of IPv4 and IPv6 networks together (#9588)"
+  query: "a := net.cidr_merge([\"10.0.0.0/8\", \"::/1\"]); b := net.cidr_merge([\"0.0.0.0/0\", \"::/0\"]); c := net.cidr_merge([\"::/80\", \"1.2.3.4/32\"]); d := net.cidr_merge([\"::/81\", \"1.2.3.4/32\"]); e := net.cidr_merge([\"10.0.0.0/9\", \"::/1\", \"10.128.0.0/9\"])"
+  want_result:
+  - {"a": ["::/1"], "b": ["::/0"], "c": ["::/80"], "d": ["1.2.3.4/32", "::/81"], "e": ["::/1"]}
+- note: "net/cidr_merge gives an IPv4 address the mask of its class (#9565)"
+  query: "x := [net.cidr_merge([\"10.1.2.3/24\", \"10.1.2.5\"]), net.cidr_merge([\"10.1.2.5\"]), net.cidr_merge([\"130.1.2.3\"]), net.cidr_merge([\"192.168.1.5\"]), net.cidr_merge([\"224.1.2.3\"])]"
+  want_result:
+  - {"x": [["10.0.0.0/8"], ["10.1.2.5/8"], ["130.1.2.3/16"], ["192.168.1.5/24"], ["224.1.2.3/24"]]}
+- note: "net/cidr_merge of IPv4-mapped IPv6 networks (#9528)"
+  query: "x := [net.cidr_merge([\"::ffff:10.0.0.0/104\", \"::ffff:11.0.0.0/104\"]), net.cidr_merge([\"::ffff:10.0.0.0/104\", \"::ffff:10.0.0.0/104\"])]"
+  want_result:
+  - {"x": [["10.0.0.0/7"], ["10.0.0.0/8"]]}

@@ -19,15 +19,23 @@ import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.traversals.compareTerms
 import rego4k.optins.Rego4kVolatile
 
 /** Writes one element of a collection: a term, or a key and a value of an object. */
 @Rego4kVolatile typealias ElementWriter = Layout.(Any, Comments) -> Comments
 
+/**
+ * The [elements] of a set or an object in the order of their locations. If all the nodes have one location
+ * ([Layout.overrideLoc]), they have the order of OPA's AST: the order of the terms of [key].
+ */
+private fun <T> Layout.inOrder(elements: List<T>, key: (T) -> Term): List<T> =
+    if (overrideLoc == null) elements else elements.sortedWith { a, b -> compareTerms(key(a), key(b)) }
+
 @Rego4kVolatile fun Layout.writeObject(obj: ObjectTerm, loc: Loc, comments: Comments): Comments {
     write("{")
     try {
-        return writeIterable(obj.entries, loc, closingLoc(NO_CHAR, NO_CHAR, '{', '}', loc), comments, objectWriter)
+        return writeIterable(inOrder(obj.entries) { it.first }, loc, closingLoc(NO_CHAR, NO_CHAR, '{', '}', loc), comments, objectWriter)
     } finally {
         write("}")
     }
@@ -50,7 +58,7 @@ import rego4k.optins.Rego4kVolatile
     }
     write("{")
     try {
-        return droppingComments { writeIterable(set.items.distinct(), loc, closingLoc(NO_CHAR, NO_CHAR, '{', '}', loc), comments, listWriter(true)) }
+        return droppingComments { writeIterable(inOrder(set.items.distinct()) { it }, loc, closingLoc(NO_CHAR, NO_CHAR, '{', '}', loc), comments, listWriter(true)) }
     } finally {
         write("}")
     }

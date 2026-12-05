@@ -243,3 +243,8 @@ cases:
   input: {"s": "\"\\uD800\\u0041\""}
   query: "x := json.unmarshal(input.s); y := json.is_valid(input.s)"
   want_result: [{"x": "\ufffdA", "y": true}]
+- note: "json-unmarshal/a JSON text with a byte order mark (#6988)"
+  query: "x := json.unmarshal(\"﻿{\\\"a\\\": \\\"\\\\/Date(1)\\\\/\\\"}\")"
+  strict_error: true
+  want_error_code: rego_parse_error
+  want_error: "illegal byte-order mark"

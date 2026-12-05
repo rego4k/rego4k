@@ -1,0 +1,6 @@
+# The array builtins (`array.go` in OPA). The expected results come from OPA 1.23.0.
+cases:
+- note: "arrays/array.flatten of an array with a single item (#8272)"
+  query: "x := [array.flatten([-1, 1, [2]]), array.flatten([[2]]), array.flatten([-1, 1, [2, 2]]), array.flatten([[[1]], []])]"
+  want_result:
+  - {"x": [[-1, 1, 2], [2], [-1, 1, 2, 2], [[1]]]}

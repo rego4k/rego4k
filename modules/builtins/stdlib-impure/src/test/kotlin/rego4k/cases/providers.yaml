@@ -1,0 +1,14 @@
+# The builtin providers.aws.sign_req (`signing_v4.go` in OPA). The expected results come from OPA 1.23.0.
+cases:
+- note: "providers/providers.aws.sign_req keeps the headers of the request (#6765)"
+  query: "x := object.keys(providers.aws.sign_req({\"method\": \"post\", \"url\": \"https://secretsmanager.eu-west-1.amazonaws.com\", \"headers\": {\"X-Amz-Target\": \"secretsmanager.GetSecretValue\", \"Content-Type\": \"application/x-amz-json-1.1\"}, \"body\": {\"SecretId\": \"s\"}}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"secretsmanager\", \"aws_region\": \"eu-west-1\"}, 1700000000000000000).headers)"
+  want_result:
+  - {"x": ["Authorization", "Content-Type", "X-Amz-Target", "host", "x-amz-date"]}
+- note: "providers/the signature for s3 with a session token and a path to escape (#6765)"
+  query: "x := providers.aws.sign_req({\"method\": \"get\", \"url\": \"https://b.s3.amazonaws.com/a b/ü?x=1&a=2\", \"headers\": {\"User-Agent\": \"u\", \"X-Y\": \"z\", \"n\": 1, \"Host\": \"other\"}}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"s3\", \"aws_region\": \"eu-west-1\", \"aws_session_token\": \"t\"}, 1700000000000000000).headers"
+  want_result:
+  - {"x": {"Authorization": "AWS4-HMAC-SHA256 Credential=a/20231114/eu-west-1/s3/aws4_request,SignedHeaders=host;n;x-amz-content-sha256;x-amz-date;x-amz-security-token;x-y,Signature=8db2aa0c8185911a7b6020e9c4c1859677c66379bc5fdccf710ee81f79421d7f", "Host": "other", "User-Agent": "u", "X-Y": "z", "host": "b.s3.amazonaws.com", "n": "", "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "x-amz-date": "20231114T221320Z", "x-amz-security-token": "t"}}
+- note: "providers/the signature for another service (#6765)"
+  query: "x := providers.aws.sign_req({\"method\": \"POST\", \"url\": \"https://secretsmanager.eu-west-1.amazonaws.com\", \"headers\": {\"X-Amz-Target\": \"secretsmanager.GetSecretValue\", \"Content-Type\": \"application/x-amz-json-1.1\"}, \"body\": {\"SecretId\": \"s\"}}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"secretsmanager\", \"aws_region\": \"eu-west-1\"}, 1700000000000000000)"
+  want_result:
+  - {"x": {"body": {"SecretId": "s"}, "headers": {"Authorization": "AWS4-HMAC-SHA256 Credential=a/20231114/eu-west-1/secretsmanager/aws4_request,SignedHeaders=content-type;host;x-amz-date;x-amz-target,Signature=e21c218720340f33379e3e582136ce5695a652cd03322161892904af8a1b4ede", "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "secretsmanager.GetSecretValue", "host": "secretsmanager.eu-west-1.amazonaws.com", "x-amz-date": "20231114T221320Z"}, "method": "POST", "url": "https://secretsmanager.eu-west-1.amazonaws.com"}}

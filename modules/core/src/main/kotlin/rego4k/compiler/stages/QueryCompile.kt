@@ -7,7 +7,7 @@ import rego4k.compiler.RegoCompiler
 import rego4k.compiler.alwaysDefined
 import rego4k.compiler.checks.FunctionCalls
 import rego4k.compiler.checks.LocalVars
-import rego4k.compiler.checks.RuleGraph
+import rego4k.compiler.checks.graphs.RuleGraph
 import rego4k.compiler.checks.WithTargets
 import rego4k.compiler.checks.safevars.DynamicTerms
 import rego4k.compiler.checks.safevars.Expansion

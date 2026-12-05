@@ -140,3 +140,26 @@ cases:
     f(x) := r0 if { x == 1 } else := 2
   query: "x := data.p.f(1)"
   want_result: [{"x": 2}]
+- note: "complete-rules/a default rule next to a rule with a var in its ref (#6887)"
+  modules:
+  - |
+    package p
+
+    default foo["bar"] := 1
+
+    foo[type] := 2 if type := "baz"
+  query: "x := data.p"
+  want_result:
+  - {"x": {"foo": {"baz": 2}}}
+- note: "complete-rules/a rule stops at its first value (#6566)"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some x in numbers.range(1, 3)
+    	x > 0
+    }
+  query: "x := data.p.r"
+  want_result:
+  - {"x": true}

@@ -363,3 +363,27 @@ cases:
     h(x, x.k) := 1
   query: "x := 1"
   want_result: [{"x": 1}]
+- note: "unsafe-vars/an unsafe var with a wildcard in an array (#8719)"
+  modules:
+  - |
+    package p
+
+    r[x] := y if {
+    	some x
+    	y := [_]
+    }
+  query: "x := data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafe-vars/an unsafe var in an object on more lines (#7935)"
+  modules:
+  - |
+    package p
+
+    obj := {
+    	"foo": "bar",
+    	"baz": qux,
+    }
+  query: "x := data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var qux is unsafe"

@@ -1,4 +1,4 @@
-package rego4k.compiler.checks
+package rego4k.compiler.checks.graphs
 
 import rego4k.optins.Rego4kVolatile
 import rego4k.errors.RegoException

@@ -191,9 +191,10 @@ data class Bundle(
         private fun normalize(path: String) = path.removePrefix("./").removePrefix("/")
 
         /** [data] with the document of [name] at the path of its directory. Two objects merge. Other values at the same path are a conflict. */
-        private fun merge(data: Obj, name: DataFileName, document: Value): Obj =
-            mergeValues(data, name.dataPath.foldRight(document) { key, v -> Obj.of(key to v) }, name, emptyList()) as? Obj
-                ?: throw BundleException("$name must hold a JSON object")
+        private fun merge(data: Obj, name: DataFileName, document: Value): Obj {
+            val root = name.dataPath.foldRight(document) { key, v -> Obj.of(key to v) } as? Obj ?: throw BundleException("$name must hold a JSON object")
+            return mergeValues(data, root, name, emptyList()) as Obj
+        }
 
         private fun mergeValues(a: Value?, b: Value, name: DataFileName, at: List<Value>): Value = when {
             a == null -> b

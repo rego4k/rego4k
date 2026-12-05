@@ -148,3 +148,26 @@ cases:
 - note: "template strings/a template string in a comprehension of a part can use an outer var"
   query: "x := 1; e := $\"{ [y | y := $\"{[x]}\"] }\""
   want_result: [{"x": 1, "e": "[\"[1]\"]"}]
+- note: "template-vars/a template string in the collection of some (#8162)"
+  modules:
+  - |
+    package p
+
+    r contains $"{val}" if {
+    	some val in [1, $"{1 + 1}"]
+    }
+  query: "x := data.p.r"
+  want_result:
+  - {"x": ["1", "2"]}
+- note: "template-vars/an undeclared collection of some and a template string (#8157)"
+  modules:
+  - |
+    package p
+
+    items contains item if {
+    	some label in labels
+    	item := $"{label}"
+    }
+  query: "x := data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var label is unsafe"

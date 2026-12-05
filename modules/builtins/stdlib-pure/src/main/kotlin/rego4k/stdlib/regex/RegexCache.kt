@@ -1,15 +1,15 @@
 package rego4k.stdlib.regex
 
-import java.util.concurrent.ConcurrentHashMap
 import rego4k.builtins.BuiltinException
+import rego4k.stdlib.patterns.PatternCache
 import rego4k.values.Str
 import rego4k.optins.Rego4kVolatile
 
-/** Compiles patterns with an [engine], and keeps each compiled pattern for the next call, as OPA does. */
+/** Compiles patterns with an [engine], and keeps compiled patterns for the next call (see [PatternCache]). */
 @Rego4kVolatile class RegexCache(private val engine: RegexEngine) {
-    private val compiled = ConcurrentHashMap<String, CompiledRegex>()
+    private val compiled = PatternCache<String, CompiledRegex>()
 
-    fun compile(pattern: String): CompiledRegex = compiled.getOrPut(pattern) { engine.compile(pattern) }
+    fun compile(pattern: String): CompiledRegex = compiled.getOrCompile(pattern) { engine.compile(pattern) }
 
     /**
      * Compiles the text of [pattern]. As Go's `regexp` does, it rejects a pattern whose bytes are not UTF-8. The

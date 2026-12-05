@@ -25,6 +25,9 @@ object Providers {
 
     private val requiredConfig = listOf("aws_access_key", "aws_secret_access_key", "aws_service", "aws_region")
 
+    /** The headers of the request that the signature does not cover. */
+    private val unsignedHeaders = setOf("authorization", "user-agent", "x-amzn-trace-id")
+
     val all = listOf(
         Builtin.Pure("providers.aws.sign_req", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), "aws_config" to Type.objectOf(ScalarType.STRING, Type.ANY), "time_ns" to ScalarType.NUMBER, result = "signed_request" to Type.objectOf(Type.ANY, Type.ANY)), description = "Signs an HTTP request object for Amazon Web Services. Currently implements [AWS Signature Version 4 request signing](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html) by the `Authorization` header method.") { args ->
             // The checks of OPA's `builtinAWSSigV4SignReq`, in its order and with its messages and operand numbers.
@@ -61,25 +64,24 @@ object Providers {
                 else -> ByteArray(0)
             }
 
-            val headers = sortedMapOf<String, MutableList<String>>()
-            (req["headers"] as? Obj)?.entries?.forEach { (k, v) ->
-                headers.getOrPut((k as? Str)?.value ?: k.toString()) { ArrayList() } += (v as? Str)?.value ?: v.toString()
-            }
+            // As in OPA, a header of the request is a string: the value of another type is an empty string.
+            val requestHeaders = (req["headers"] as? Obj)?.entries.orEmpty().associate { (k, v) -> (k as? Str)?.value.orEmpty() to (v as? Str)?.value.orEmpty() }
             val contentSha = if (disablePayloadSigning) "UNSIGNED-PAYLOAD" else hex(sha256(body))
-            val awsHeaders = linkedMapOf<String, String>()
-            awsHeaders["x-amz-content-sha256"] = contentSha
-            if ("x-amz-content-sha256" !in headers) headers["x-amz-content-sha256"] = mutableListOf(contentSha)
-            if (token.isNotEmpty()) { headers["x-amz-security-token"] = mutableListOf(token); awsHeaders["x-amz-security-token"] = token }
             val amzDate = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").format(now)
             val date = DateTimeFormatter.ofPattern("yyyyMMdd").format(now)
-            headers["x-amz-date"] = mutableListOf(amzDate); awsHeaders["x-amz-date"] = amzDate
-            headers["host"] = mutableListOf(url.host.value); awsHeaders["host"] = url.host.value
+            val awsHeaders = buildMap {
+                put("host", url.host.value)
+                put("x-amz-date", amzDate)
+                if (service == "s3" || service == "glacier") put("x-amz-content-sha256", contentSha)
+                if (token.isNotEmpty()) put("x-amz-security-token", token)
+            }
+            val headers = (awsHeaders + requestHeaders.mapKeys { (name, _) -> name.lowercase() }.filterKeys { it !in unsignedHeaders }).toSortedMap()
 
             val canonical = StringBuilder()
             canonical.append(method).append('\n')
-            canonical.append((if (url.rawPath.value.isEmpty()) url.path else url.rawPath).value).append('\n')
+            canonical.append(url.escapedPath()).append('\n')
             canonical.append(url.rawQuery.value).append('\n')
-            for ((k, v) in headers) canonical.append(k).append(':').append(v.joinToString(",")).append('\n')
+            for ((k, v) in headers) canonical.append(k).append(':').append(v).append('\n')
             canonical.append('\n')
             val signedHeaders = headers.keys.joinToString(";")
             canonical.append(signedHeaders).append('\n')
@@ -92,9 +94,7 @@ object Providers {
             val signature = hex(hmac(kSigning, stringToSign))
             val auth = "AWS4-HMAC-SHA256 Credential=$accessKey/$scope,SignedHeaders=$signedHeaders,Signature=$signature"
 
-            var outHeaders = (req["headers"] as? Obj) ?: Obj.EMPTY
-            outHeaders = outHeaders.with(Str("Authorization"), Str(auth))
-            for ((k, v) in awsHeaders) outHeaders = outHeaders.with(Str(k), Str(v))
+            val outHeaders = Obj((requestHeaders + ("Authorization" to auth) + awsHeaders).map { (k, v) -> Str(k) to Str(v) })
             req.with(Str("headers"), outHeaders)
         },
     )

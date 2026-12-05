@@ -93,3 +93,52 @@ cases:
 - note: "keywords/the target of with cannot be contains"
   query: "x := 1 with contains as true"
   want_error_code: rego_parse_error
+- note: "keywords/a function with the name contains (#6833)"
+  modules:
+  - |
+    package p
+
+    has(arr, _) := path if {
+    	not contains(arr, "_")
+    	path = arr
+    }
+
+    contains(arr, elem) if {
+    	arr[_] = elem
+    }
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+- note: "keywords/in with the keywords of rego v1 in a query (#6701)"
+  query: "\"x\" in data"
+  want_result:
+  - {}
+- note: "keywords/default and other keywords after a dot (#6660)"
+  modules:
+  - |
+    package p
+
+    hello if input.default == "world"
+
+    r := [input.package, input.in, input.if]
+  input: {"default": "world", "package": 1, "in": 2, "if": 3}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"hello": true, "r": [1, 2, 3]}}
+- note: "keywords/a rule with the name every (#6652)"
+  modules:
+  - |
+    package example
+
+    every := "foo"
+  query: "x := data.example"
+  want_error_code: rego_parse_error
+  want_error: "every keyword cannot be used for rule name"
+- note: "keywords/a keyword as a var on the right side of a rule (#6433)"
+  modules:
+  - |
+    package p
+
+    foo := input.if.x := 1
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected assign token"

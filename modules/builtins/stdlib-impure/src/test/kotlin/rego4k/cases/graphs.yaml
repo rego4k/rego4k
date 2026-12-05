@@ -17,3 +17,29 @@ cases:
   input: {"g": {"a": ["b", "x"], "b": 1}}
   want_result:
   - x: [["a"], ["a", "b"]]
+- note: "graphs/graph.reachable expands a node with many paths only one time (#9702)"
+  modules:
+  - |
+    package p
+
+    # Each step splits into two nodes that join again, so a node has 2^20 paths.
+    ladder := object.union({"t0": []}, object.union_n([{t1: [l, r], l: [t], r: [t]} |
+    	some i in numbers.range(0, 19)
+    	t := sprintf("t%d", [i])
+    	l := sprintf("l%d", [i])
+    	r := sprintf("r%d", [i])
+    	t1 := sprintf("t%d", [i + 1])
+    ]))
+
+    reached := graph.reachable(ladder, ["t20"])
+  query: "x := count(data.p.reached)"
+  want_result:
+  - {"x": 61}
+- note: "graphs/reachable_paths of a graph with cycles and shared nodes (#6128)"
+  query: "x := graph.reachable_paths({\"a\": [\"b\", \"c\"], \"b\": [\"d\"], \"c\": [\"d\"], \"d\": [\"a\", \"e\"], \"e\": []}, {\"a\"})"
+  want_result:
+  - {"x": [["a", "b", "d"], ["a", "b", "d", "e"], ["a", "c", "d"], ["a", "c", "d", "e"]]}
+- note: "graphs/reachable_paths from two nodes (#5871)"
+  query: "x := graph.reachable_paths({\"one\": [\"two\", \"five\"], \"two\": [\"four\"], \"three\": [], \"four\": [\"three\"], \"five\": [\"seven\", \"six\"], \"six\": [\"nine\"], \"seven\": [\"eight\"], \"eight\": [], \"nine\": []}, {\"one\", \"two\"})"
+  want_result:
+  - {"x": [["one", "five", "seven", "eight"], ["one", "five", "six", "nine"], ["one", "two", "four", "three"], ["two", "four", "three"]]}

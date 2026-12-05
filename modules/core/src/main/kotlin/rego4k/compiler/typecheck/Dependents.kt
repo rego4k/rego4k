@@ -1,8 +1,8 @@
 package rego4k.compiler.typecheck
 
 import rego4k.optins.Rego4kVolatile
-import rego4k.compiler.checks.RuleGraph
-import rego4k.compiler.checks.RulePath
+import rego4k.compiler.checks.graphs.RuleGraph
+import rego4k.compiler.checks.graphs.RulePath
 import rego4k.values.Value
 
 /**

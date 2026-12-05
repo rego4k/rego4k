@@ -492,3 +492,7 @@ cases:
 - note: "yaml.marshal/floats have their shortest text"
   query: "x := yaml.marshal([0.1, 1e21, 1e-6, 0.0000001, -1.5e-10, 5e-324, 1.7976931348623157e308, 1e300, 2.5e-5, 0.0001, 0.00001])"
   want_result: [{"x": "- 0.1\n- 1e+21\n- 1e-06\n- 1e-07\n- -1.5e-10\n- 5e-324\n- 1.7976931348623157e+308\n- 1e+300\n- 2.5e-05\n- 0.0001\n- 1e-05\n"}]
+- note: "yaml/a document that is not valid YAML (#6854)"
+  query: "x := [yaml.is_valid(\"\\n  test:\\ntest1: hello\\n\"), yaml.is_valid(\"a: b: c\"), yaml.is_valid(\"- a\\nb\")]"
+  want_result:
+  - {"x": [false, false, false]}

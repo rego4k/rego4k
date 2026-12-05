@@ -55,3 +55,11 @@ cases:
   query: "every x in [1] { }"
   want_error_code: rego_parse_error
   want_error: "found empty body"
+- note: "membership/in binds less than == on its right (#8859)"
+  query: "x := [1 in [1, 2, 3] == true, 1 in {[1] == [1]}, (1 in [1, 2, 3]) == true]"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "membership/in and = in a query (#8859)"
+  query: "1 in [1, 2, 3] = true"
+  want_result:
+  - {}

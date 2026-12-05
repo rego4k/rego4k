@@ -45,3 +45,14 @@ cases:
   data: {"d":{" ":{"b":[-0.0,-1,-0]}}}
   query: "x1 = max(data.d[\" \"].b)"
   want_result: [{"x1":-0}]
+- note: "json-text/a number with a zero at its start (#7725)"
+  modules:
+  - |
+    package p
+
+    r if 3 == 03
+
+    n := 007
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected number token: expected number without leading zero"

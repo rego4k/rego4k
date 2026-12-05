@@ -301,3 +301,44 @@ cases:
   query: "x := data.p.r"
   want_error_code: rego_unsafe_var_error
   want_error: "var t is unsafe"
+- note: "print/a value of a nested comprehension (#7647)"
+  modules:
+  - |
+    package p
+
+    r := {v |
+    	m := {l | l := input[k]}[_]
+    	v := m[_]
+    	print(v)
+    }
+  input: {"a": [1, 2, 3], "b": [4, 5, 6]}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": [1, 2, 3, 4, 5, 6]}
+- note: "print/a ref with a local var (#7032)"
+  modules:
+  - |
+    package p
+
+    p if {
+    	xs := {1, 2, 3}
+    	some i
+    	x := xs[i]
+    	print(x)
+    }
+  query: "x := data.p.p"
+  want_result:
+  - {"x": true}
+- note: "print/a ref with a var that only print has (#7032)"
+  modules:
+  - |
+    package p
+
+    p if {
+    	xs := {1, 2, 3}
+    	some i
+    	print(xs[i])
+    }
+  query: "x := data.p.p"
+  want_error_code: rego_compile_error
+  want_error: "var i is undeclared"

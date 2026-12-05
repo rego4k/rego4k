@@ -59,6 +59,14 @@ class DeepNestingTest {
 
         private fun jsonValue(text: String): Value = JsonReader.parse(text)
 
+        /** A schema of objects whose member `a` has the same schema. */
+        private const val RECURSIVE_SCHEMA = """{"${'$'}ref": "#/definitions/n", "definitions": {"n": {"type": ["object", "number"], "properties": {"a": {"${'$'}ref": "#/definitions/n"}}}}}"""
+
+        /** A schema whose definition `d<i>` refers to `d<i+1>`, [N] times. */
+        private val chainOfRefs = Obj.of("${'$'}ref" to Str("#/definitions/d0"), "definitions" to Obj((0 until N).map { i ->
+            Str("d$i") to Obj.of("type" to Str("object"), "properties" to Obj.of("a" to Obj.of("${'$'}ref" to Str("#/definitions/d${(i + 1) % N}"))))
+        }))
+
         @JvmStatic
         fun values() = listOf(Deep("arrays", jsonValue(arrays)), Deep("objects", jsonValue(objects)))
 
@@ -74,6 +82,9 @@ class DeepNestingTest {
             Case("yaml.marshal", "x := yaml.unmarshal(yaml.marshal(json.unmarshal(input.s))) == json.unmarshal(input.s)", Obj.of("s" to Str(objects)), Bool.TRUE),
             Case("a set of deep values", "x := count({json.unmarshal(input.s), json.unmarshal(input.t)})", Obj.of("s" to Str(arrays), "t" to Str(objects)), Num(2)),
             Case("a deep input", "x := json.marshal(input)", jsonValue(objects), Str(objects)),
+            // OPA 1.23.0 gives the same results (#7011).
+            Case("json.match_schema of a deep document", "x := json.match_schema(input, $RECURSIVE_SCHEMA)[0]", jsonValue(objects), Bool.TRUE),
+            Case("json.match_schema with a chain of refs", "x := json.verify_schema(input)[0]", chainOfRefs, Bool.TRUE),
         )
     }
 }

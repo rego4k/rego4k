@@ -18,7 +18,7 @@ import rego4k.values.*
  * - `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026` if `escapeHtml` is true, as in Go's `json.Marshal`.
  *   U+2028 and U+2029 always become escapes. Backspace and form feed become `\b` and `\f`, as in Go 1.22 and later.
  *   Other control characters become `\u00XX`.
- * - Numbers have their [Num.text], for example `1.0` and `1e2` from source, and `100` for a computed number.
+ * - Numbers have their [Num.jsonText], for example `1.0` and `1e2` from source, and `100` for a computed number.
  */
 object JsonWriter {
     fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder = write(v, sb, escapeHtml, null)
@@ -48,7 +48,7 @@ object JsonWriter {
             val elements: List<Pair<Str?, Value>> = when (value) {
                 is Null -> { sb.append("null"); continue }
                 is Bool -> { sb.append(value.value); continue }
-                is Num -> { sb.append(value.text); continue }
+                is Num -> { sb.append(value.jsonText); continue }
                 is Str -> { quote(value.value, sb, escapeHtml); continue }
                 is Arr -> value.items.map { null to it }
                 is SetV -> value.map { null to it }

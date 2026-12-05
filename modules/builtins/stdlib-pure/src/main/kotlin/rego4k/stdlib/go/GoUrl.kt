@@ -91,7 +91,7 @@ import rego4k.optins.Rego4kVolatile
         private fun userinfo(): String = escape(username, USER) + (password?.let { ":${escape(it, USER)}" } ?: "")
 
         /** Go's `EscapedPath`: the raw path if it is a valid escape of the path. */
-        private fun escapedPath(): String {
+        fun escapedPath(): String {
             val raw = rawPath.byteText()
             return when {
                 raw.isNotEmpty() && validEncoded(raw, PATH) && runCatching { unescape(raw, PATH) }.getOrNull() == path -> raw

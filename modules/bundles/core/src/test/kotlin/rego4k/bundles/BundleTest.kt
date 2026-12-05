@@ -144,6 +144,14 @@ class BundleTest {
         assertEquals("data.json conflicts with other data at data.a.b", assertThrows<BundleException> { bundle.data(rego) }.message)
     }
 
+    /** OPA gave only `bad document type` (#6803). */
+    @Test
+    fun `a data file at the root with a value that is not an object is an error`() {
+        for (value in listOf("[1, 2, 3]", "null")) {
+            assertEquals("data.json must hold a JSON object", assertThrows<BundleException> { bundleOf(mapOf("data.json" to value)).data(rego) }.message)
+        }
+    }
+
     @Test
     fun `data files that give objects at the same path merge`() {
         val bundle = bundleOf(mapOf("data.json" to """{"a": {"b": 1}}""", "a/data.json" to """{"c": 2}"""))

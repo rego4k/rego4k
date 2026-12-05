@@ -417,3 +417,16 @@ cases:
   input: {"x": true}
   query: "data.p.r2 == [data.p.r0]"
   want_result: []
+- note: "conflicts/rules with the same var in their refs and other keys after it (#7182)"
+  modules:
+  - |
+    package p
+
+    x := "node"
+
+    obj[x].y := "foo"
+
+    obj[x].z contains "bar"
+  query: "x := data.p.obj"
+  want_result:
+  - {"x": {"node": {"y": "foo", "z": ["bar"]}}}

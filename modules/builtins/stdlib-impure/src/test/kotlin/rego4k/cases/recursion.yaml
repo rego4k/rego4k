@@ -23,3 +23,98 @@ cases:
     f(x) := y if { y := data.p.f(x) with input as 1 }
   query: "x := data.p.f(1)"
   want_error_code: rego_recursion_error
+- note: "recursion/a ref with a var and a key that is not the name of the rule (#8255)"
+  modules:
+  - |
+    package p
+
+    rule if {
+    	some root in ["foo", "bar"]
+    	data[root].sub
+    }
+  query: "x := data.p"
+  want_result:
+  - {"x": {}}
+- note: "recursion/a ref with a var that has the values of a constant array (#8255)"
+  modules:
+  - |
+    package p
+
+    rule if {
+    	some root in ["foo", "bar"]
+    	data[root].rule
+    }
+
+    object_values if {
+    	roots := {"a": "foo", "b": "bar"}
+    	some name in roots
+    	data[name].object_values
+    }
+
+    one_value if {
+    	x := {"k": ["foo"]}.k[0]
+    	data[x].one_value
+    }
+  query: "x := data.p"
+  want_result:
+  - {"x": {}}
+- note: "recursion/a ref with a var that one value makes recursive (#8255)"
+  modules:
+  - |
+    package p
+
+    rule if {
+    	some root in ["foo", "p"]
+    	data[root].rule
+    }
+  query: "x := data.p"
+  want_error_code: rego_recursion_error
+- note: "recursion/a ref with a var that comes before the expression with its values (#8255)"
+  modules:
+  - |
+    package p
+
+    rule if {
+    	data[root].rule
+    	root = "foo"
+    }
+  query: "x := data.p"
+  want_error_code: rego_recursion_error
+  want_error: "rule data.p.rule is recursive: data.p.rule -> data.p.rule"
+- note: "recursion/a ref with a var of the input (#8255)"
+  modules:
+  - |
+    package p
+
+    rule if data[input.x].rule
+  query: "x := data.p"
+  want_error_code: rego_recursion_error
+- note: "recursion/a ref with a constant var that selects the rule (#8255)"
+  modules:
+  - |
+    package p
+
+    rule if {
+    	x := "p"
+    	data[x].rule
+    }
+  query: "x := data.p"
+  want_error_code: rego_recursion_error
+  want_error: "rule data.p.rule is recursive: data.p.rule -> data.p.rule"
+- note: "recursion/a ref with a constant var into other keys of the same rule (#6813)"
+  modules:
+  - |
+    package play
+
+    p[x].foo.bar if {
+    	x := "a"
+    	not p[x].foo.baz
+    }
+
+    p[x].foo.baz if {
+    	x := "a"
+    	false
+    }
+  query: "x := data.play"
+  want_result:
+  - {"x": {"p": {"a": {"foo": {"bar": true}}}}}

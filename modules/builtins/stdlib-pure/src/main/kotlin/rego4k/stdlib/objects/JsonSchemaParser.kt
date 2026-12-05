@@ -19,9 +19,15 @@ import rego4k.optins.Rego4kVolatile
     private val parsedRefs = HashSet<String>()
 
     /** Examines [root], or throws a [SchemaError] with the message of gojsonschema. */
-    fun parse() = parseSchema(root, draftOf(root))
+    fun parse() = parseSchema(root to draftOf(root))
 
-    private fun parseSchema(node: Value, draft: Int) {
+    /**
+     * Examines a schema and its subschemas. It is deep-recursive, so a chain of 10000 `$ref` values does not overflow
+     * the stack.
+     */
+    private val parseSchema = DeepRecursiveFunction<Pair<Value, Int>, Unit> { (node, draft) -> schema(node, draft) }
+
+    private suspend fun DeepRecursiveScope<Pair<Value, Int>, Unit>.schema(node: Value, draft: Int) {
         if (draft >= DRAFT6 && node is Bool) return
         val m = node as? Obj ?: throw SchemaError("Expected: Valid Schema, given: Invalid JSON")
         string(m, if (draft == DRAFT4 || draft == HYBRID && m["id"] != null) "id" else "\$id")
@@ -29,7 +35,7 @@ import rego4k.optins.Rego4kVolatile
             val schemas = definitions as? Obj ?: throw invalidType("Array Of Schemas", "definitions")
             for (v in schemas.entries.map { it.value }) {
                 if (v !is Bool && v !is Obj) throw invalidType("Array Of Schemas", "definitions")
-                parseSchema(v, draft)
+                callRecursive(v to draft)
             }
         }
         string(m, "title")
@@ -38,32 +44,32 @@ import rego4k.optins.Rego4kVolatile
         if (ref != null && parsedRefs.add(ref)) {
             val target = resolveRef(root, ref)
             if (target !is Bool && target !is Obj) throw SchemaError("Valid Schema must be of type object")
-            return parseSchema(target, draft)
+            return callRecursive(target to draft)
         }
         m["type"]?.let(::parseTypes)
         m["properties"]?.let { properties ->
             val schemas = properties as? Obj ?: throw SchemaError("Properties must be of type object")
-            schemas.entries.forEach { parseSchema(it.value, draft) }
+            schemas.entries.forEach { callRecursive(it.value to draft) }
         }
-        m["additionalProperties"]?.let { if (it is Obj) parseSchema(it, draft) else if (it !is Bool) throw invalidType("boolean/Valid Schema", "additionalProperties") }
+        m["additionalProperties"]?.let { if (it is Obj) callRecursive(it to draft) else if (it !is Bool) throw invalidType("boolean/Valid Schema", "additionalProperties") }
         m["patternProperties"]?.let { patterns ->
             val schemas = patterns as? Obj ?: throw invalidType("Valid Schema", "patternProperties")
             for ((k, v) in schemas.entries) {
                 val pattern = (k as Str).value
                 if (!isValidRegex(pattern)) throw SchemaError("Invalid regex pattern '$pattern'")
-                parseSchema(v, draft)
+                callRecursive(v to draft)
             }
         }
-        if (draft >= DRAFT6) m["propertyNames"]?.let { if (it is Bool || it is Obj) parseSchema(it, draft) else throw invalidType("Valid Schema", "patternProperties") }
+        if (draft >= DRAFT6) m["propertyNames"]?.let { if (it is Bool || it is Obj) callRecursive(it to draft) else throw invalidType("Valid Schema", "patternProperties") }
         m["dependencies"]?.let { parseDependencies(it, draft) }
         m["items"]?.let { items ->
             when (items) {
-                is Arr -> items.items.forEach { if (it is Bool || it is Obj) parseSchema(it, draft) else throw invalidType("Valid Schema/Array Of Schemas", "items") }
-                is Bool, is Obj -> parseSchema(items, draft)
+                is Arr -> items.items.forEach { if (it is Bool || it is Obj) callRecursive(it to draft) else throw invalidType("Valid Schema/Array Of Schemas", "items") }
+                is Bool, is Obj -> callRecursive(items to draft)
                 else -> throw invalidType("Valid Schema/Array Of Schemas", "items")
             }
         }
-        m["additionalItems"]?.let { if (it is Obj) parseSchema(it, draft) else if (it !is Bool) throw invalidType("boolean/Valid Schema", "additionalItems") }
+        m["additionalItems"]?.let { if (it is Obj) callRecursive(it to draft) else if (it !is Bool) throw invalidType("boolean/Valid Schema", "additionalItems") }
         m["multipleOf"]?.let { if ((it as? Num ?: throw invalidType("Number", "multipleOf")).value.signum() <= 0) throw SchemaError("multipleOf must be strictly greater than 0") }
         for (key in listOf("minimum", "maximum")) m[key]?.let { if (it !is Num) throw SchemaError("$key must be of a Number") }
         parseExclusive(m, "exclusiveMinimum", "minimum", draft)
@@ -77,11 +83,11 @@ import rego4k.optins.Rego4kVolatile
         integer(m, "minItems")
         integer(m, "maxItems")
         m["uniqueItems"]?.let { if (it !is Bool) throw SchemaError("uniqueItems must be of a boolean") }
-        if (draft >= DRAFT6) m["contains"]?.let { parseSchema(it, draft) }
+        if (draft >= DRAFT6) m["contains"]?.let { callRecursive(it to draft) }
         parseUnique(m, "enum") {}
-        for (key in listOf("oneOf", "anyOf", "allOf")) array(m, key)?.forEach { parseSchema(it, draft) }
+        for (key in listOf("oneOf", "anyOf", "allOf")) array(m, key)?.forEach { callRecursive(it to draft) }
         val subschemas = if (draft >= DRAFT7) listOf("not", "if", "then", "else") else listOf("not")
-        for (key in subschemas) m[key]?.let { if (it is Bool || it is Obj) parseSchema(it, draft) else throw SchemaError("$key must be of an object") }
+        for (key in subschemas) m[key]?.let { if (it is Bool || it is Obj) callRecursive(it to draft) else throw SchemaError("$key must be of an object") }
     }
 
     private fun parseTypes(types: Value) {
@@ -101,12 +107,12 @@ import rego4k.optins.Rego4kVolatile
         }
     }
 
-    private fun parseDependencies(dependencies: Value, draft: Int) {
+    private suspend fun DeepRecursiveScope<Pair<Value, Int>, Unit>.parseDependencies(dependencies: Value, draft: Int) {
         val entries = dependencies as? Obj ?: throw SchemaError("dependencies must be of type object")
         for (v in entries.entries.map { it.value }) {
             when (v) {
                 is Arr -> if (v.items.any { it !is Str }) throw SchemaError("Dependency must be of type Schema Or Array Of Strings")
-                is Bool, is Obj -> parseSchema(v, draft)
+                is Bool, is Obj -> callRecursive(v to draft)
                 else -> throw SchemaError("Dependency must be of type Schema Or Array Of Strings")
             }
         }

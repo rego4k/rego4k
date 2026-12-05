@@ -42,16 +42,20 @@ import rego4k.optins.Rego4kVolatile
 
     private fun fmtNum(d: BigDecimal) = Num.format(d)
 
+    /** A [schema] to check against a [value] at the [field], with the list of the errors [out]. */
+    private data class Check(val schema: Value, val value: Value, val field: String, val out: MutableList<Err>)
+
     fun validate(root: Value, doc: Value): List<Err> {
         val errs = ArrayList<Err>()
-        fun go(s: Value, v: Value, field: String, out: MutableList<Err>) {
-            if (s is Bool) { if (!s.value) out += Err(field, "false", "False always fails validation"); return }
-            if (s !is Obj) return
-            (s["\$ref"] as? Str)?.let { go(resolveRef(root, it.value), v, field, out); return }
+        // Deep-recursive, so a deep document or a long chain of `$ref` values does not overflow the stack.
+        val go = DeepRecursiveFunction<Check, Unit> { (s, v, field, out) ->
+            if (s is Bool) { if (!s.value) out += Err(field, "false", "False always fails validation"); return@DeepRecursiveFunction }
+            if (s !is Obj) return@DeepRecursiveFunction
+            (s["\$ref"] as? Str)?.let { callRecursive(Check(resolveRef(root, it.value), v, field, out)); return@DeepRecursiveFunction }
             val types = when (val t = s["type"]) { is Str -> listOf(t.value); is Arr -> t.items.map { (it as Str).value }; else -> null }
             if (types != null && types.none { typeMatches(it, v) }) {
                 out += Err(field, "invalid_type", "Invalid type. Expected: ${types.joinToString("|")}, given: ${goType(v)}")
-                return
+                return@DeepRecursiveFunction
             }
             s["enum"]?.let { e -> if (e is Arr && v !in e.items) out += Err(field, "enum", "$field must be one of the following: ${e.items.joinToString(", ") { JsonWriter.write(it).toString() }}") }
             s["const"]?.let { c -> if (c != v) out += Err(field, "const", "$field does not match: ${JsonWriter.write(c)}") }
@@ -64,11 +68,11 @@ import rego4k.optins.Rego4kVolatile
                     for ((k, x) in v.entries) {
                         val name = (k as? Str)?.value ?: k.toString()
                         var matched = false
-                        props?.get(name)?.let { matched = true; go(it, x, sub(name), out) }
-                        for ((p, ps) in patterns) if (p.find(name, 0) != null) { matched = true; go(ps, x, sub(name), out) }
+                        props?.get(name)?.let { matched = true; callRecursive(Check(it, x, sub(name), out)) }
+                        for ((p, ps) in patterns) if (p.find(name, 0) != null) { matched = true; callRecursive(Check(ps, x, sub(name), out)) }
                         if (!matched) when (val ap = s["additionalProperties"]) {
                             Bool.FALSE -> out += Err(field, "additional_property_not_allowed", "Additional property $name is not allowed")
-                            is Obj -> go(ap, x, sub(name), out)
+                            is Obj -> callRecursive(Check(ap, x, sub(name), out))
                             else -> {}
                         }
                     }
@@ -77,9 +81,9 @@ import rego4k.optins.Rego4kVolatile
                 }
                 is Arr -> {
                     when (val items = s["items"]) {
-                        is Arr -> v.items.forEachIndexed { i, x -> if (i < items.size) go(items[i], x, sub("$i"), out) else (s["additionalItems"])?.let { ai -> if (ai == Bool.FALSE) out += Err(field, "array_no_additional_items", "No additional items allowed on array") else go(ai, x, sub("$i"), out) } }
+                        is Arr -> v.items.forEachIndexed { i, x -> if (i < items.size) callRecursive(Check(items[i], x, sub("$i"), out)) else (s["additionalItems"])?.let { ai -> if (ai == Bool.FALSE) out += Err(field, "array_no_additional_items", "No additional items allowed on array") else callRecursive(Check(ai, x, sub("$i"), out)) } }
                         null -> {}
-                        else -> v.items.forEachIndexed { i, x -> go(items, x, sub("$i"), out) }
+                        else -> v.items.forEachIndexed { i, x -> callRecursive(Check(items, x, sub("$i"), out)) }
                     }
                     (s["minItems"] as? Num)?.let { if (v.size < it.value.toInt()) out += Err(field, "array_min_items", "Array must have at least $it items") }
                     (s["maxItems"] as? Num)?.let { if (v.size > it.value.toInt()) out += Err(field, "array_max_items", "Array must have at most $it items") }
@@ -105,12 +109,12 @@ import rego4k.optins.Rego4kVolatile
                 }
                 else -> {}
             }
-            (s["allOf"] as? Arr)?.let { all -> val sub = ArrayList<Err>(); all.items.forEach { go(it, v, field, sub) }; if (sub.isNotEmpty()) { out += sub; out += Err(field, "number_all_of", "Must validate all the schemas (allOf)") } }
-            (s["anyOf"] as? Arr)?.let { any -> if (any.items.none { x -> ArrayList<Err>().also { go(x, v, field, it) }.isEmpty() }) out += Err(field, "number_any_of", "Must validate at least one schema (anyOf)") }
-            (s["oneOf"] as? Arr)?.let { one -> if (one.items.count { x -> ArrayList<Err>().also { go(x, v, field, it) }.isEmpty() } != 1) out += Err(field, "number_one_of", "Must validate one and only one schema (oneOf)") }
-            s["not"]?.let { n -> if (ArrayList<Err>().also { go(n, v, field, it) }.isEmpty()) out += Err(field, "number_not", "Must not validate the schema (not)") }
+            (s["allOf"] as? Arr)?.let { all -> val sub = ArrayList<Err>(); all.items.forEach { callRecursive(Check(it, v, field, sub)) }; if (sub.isNotEmpty()) { out += sub; out += Err(field, "number_all_of", "Must validate all the schemas (allOf)") } }
+            (s["anyOf"] as? Arr)?.let { any -> if (any.items.none { x -> ArrayList<Err>().also { callRecursive(Check(x, v, field, it)) }.isEmpty() }) out += Err(field, "number_any_of", "Must validate at least one schema (anyOf)") }
+            (s["oneOf"] as? Arr)?.let { one -> if (one.items.count { x -> ArrayList<Err>().also { callRecursive(Check(x, v, field, it)) }.isEmpty() } != 1) out += Err(field, "number_one_of", "Must validate one and only one schema (oneOf)") }
+            s["not"]?.let { n -> if (ArrayList<Err>().also { callRecursive(Check(n, v, field, it)) }.isEmpty()) out += Err(field, "number_not", "Must not validate the schema (not)") }
         }
-        go(root, doc, "(Root)", errs)
+        go(Check(root, doc, "(Root)", errs))
         return errs
     }
 

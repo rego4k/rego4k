@@ -97,3 +97,50 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "units.parse_bytes: units.parse_bytes: no byte amount provided"
+- note: "units/units.parse and units.parse_bytes of a large exponent (#9404)"
+  query: "x := units.parse(\"1e999999\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: exponent too large"
+- note: "units/units.parse_bytes of a large exponent (#9404)"
+  query: "x := units.parse_bytes(\"1e999999\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse_bytes: units.parse_bytes: exponent too large"
+- note: "units/units.parse of the largest exponent (#9404)"
+  query: "a := count(sprintf(\"%v\", [units.parse(\"1e30000\")])); b := units.parse(\"1e-999999\")"
+  want_result: []
+- note: "units/units.parse_bytes of a number with a large exponent and a unit (#8326)"
+  query: "x := units.parse_bytes(\"10000000000e100000000EiB\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse_bytes: units.parse_bytes: exponent too large"
+# OPA 1.23.0 cannot write the number +42 as JSON, so it gives an error.
+- note: "units/to_number of a text with a plus (#7207)"
+  query: "x := [to_number(\"42\"), to_number(\"+42\")]"
+  strict_error: true
+  want_result:
+  - {"x": [42, 42]}
+- note: "units/to_number of infinity (#7200)"
+  query: "x := to_number(\"Infinity\")"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "to_number: operand 1 must be valid number string but got string"
+- note: "units/to_number of Inf and NaN (#7200)"
+  query: "x := [v | some s in [\"Inf\", \"-Inf\", \"+inf\", \"NaN\", \"nan\", \"infinity\"]; v := to_number(s)]"
+  want_result:
+  - {"x": []}
+# OPA 1.23.0 cannot write these numbers as JSON, so it gives an error.
+- note: "units/json.marshal of a number with a plus (#7207)"
+  query: "x := json.marshal(to_number(\"+42\"))"
+  strict_error: true
+  want_result:
+  - {"x": "42"}
+- note: "units/the text of a number with a plus (#7207)"
+  query: "x := [sprintf(\"%v\", [to_number(\"+42\")]), to_number(\"+42\") == 42, to_number(\"+42\") + 0, sprintf(\"%d\", [to_number(\"+42\")])]"
+  want_result:
+  - {"x": ["42", true, 42, "42"]}
+- note: "units/a number with no digit before or after its decimal point (#7207)"
+  query: "x := [to_number(\".5\"), to_number(\"5.\"), to_number(\"-.5\"), to_number(\"-007\")]"
+  want_result:
+  - {"x": [0.5, 5, -0.5, -7]}

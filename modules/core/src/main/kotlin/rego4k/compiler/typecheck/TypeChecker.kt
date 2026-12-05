@@ -5,7 +5,7 @@ import rego4k.ast.Head
 import rego4k.ast.Rule
 import rego4k.ast.RuleKind
 import rego4k.ast.terms.*
-import rego4k.compiler.checks.RuleGraph
+import rego4k.compiler.checks.graphs.RuleGraph
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.exprs
 import rego4k.optins.Rego4kVolatile

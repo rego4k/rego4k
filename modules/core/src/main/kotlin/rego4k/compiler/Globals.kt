@@ -3,7 +3,10 @@ package rego4k.compiler
 import rego4k.values.Str
 import rego4k.ast.Import
 import rego4k.ast.Module
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Call
 import rego4k.ast.traversals.compareTerms
+import rego4k.ast.traversals.exprs
 import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.Ref
@@ -58,6 +61,18 @@ import rego4k.optins.Rego4kVolatile
     m.rules.mapNotNull { rule ->
         rule.head.args?.firstNotNullOfOrNull(::shadowedRoot)
             ?.let { RegoException(RegoException.COMPILE, "args must not shadow $it (use a different variable name)", rule.location) }
+    }
+}
+
+/**
+ * OPA's errors for each rule and each assigned var with the name `input` or `data` (`checkRootDocumentOverrides`). For
+ * example, `input := 1`, as a rule or in a body at any depth.
+ */
+@Rego4kVolatile fun rootOverrides(modules: List<Module>): List<RegoException> = modules.flatMap { m -> m.rules }.flatMap { rule ->
+    val ruleError = shadowedRoot(rule.head.ref.head)?.let { RegoException(RegoException.COMPILE, "rules must not shadow $it (use a different rule name)", rule.location) }
+    listOfNotNull(ruleError) + rule.exprs().mapNotNull { e ->
+        ((e.kind as? TermExpr)?.term as? Call)?.takeIf { it.opName == "assign" }?.args?.firstOrNull()?.takeIf { it is Var || it is Ref }?.let(::shadowedRoot)
+            ?.let { RegoException(RegoException.COMPILE, "variables must not shadow $it (use a different variable name)", e.location) }
     }
 }
 

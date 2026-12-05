@@ -135,3 +135,80 @@ cases:
     s contains 1 := 2
   query: "true"
   want_error_code: rego_parse_error
+- note: "rule-forms/a partial set and a partial object of sets with the same name (#8860)"
+  modules:
+  - |
+    package p
+
+    prefs := [{"id": "a"}, {"id": "b"}]
+
+    index contains p.id if some p in prefs
+
+    index[p.id] contains p if some p in prefs
+  query: "x := data.p.index"
+  want_error_code: rego_type_error
+- note: "rule-forms/a rule name with a dash (#7433)"
+  modules:
+  - |
+    package p
+
+    foo-bar := 1
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected minus token"
+- note: "rule-forms/a partial object next to a set in its extent (#6930)"
+  modules:
+  - |
+    package test
+
+    p.q contains "foo"
+
+    p[q] := r if {
+    	q := "bar"
+    	r := "baz"
+    }
+  query: "x := data.test"
+  want_result:
+  - {"x": {"p": {"bar": "baz", "q": ["foo"]}}}
+- note: "rule-forms/a package in the extent of a rule with a var in its ref (#6387)"
+  modules:
+  - |
+    package a
+
+    b[x].c := 1 if some x in ["y"]
+  - |
+    package a.b.z
+
+    d := 2
+  query: "x := data.a"
+  want_result:
+  - {"x": {"b": {"y": {"c": 1}, "z": {"d": 2}}}}
+- note: "rule-forms/a chain of bodies after if (#6370)"
+  modules:
+  - |
+    package p
+
+    r if { false } { true }
+  query: "x := data.p"
+  want_result:
+  - {"x": {"r": true}}
+- note: "rule-forms/a rule with only a name (#6364)"
+  modules:
+  - |
+    package p
+
+    r
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "var cannot be used for rule name"
+- note: "rule-forms/a partial set rule with if (#6184)"
+  modules:
+  - |
+    package p
+
+    s contains "x" if true
+
+    t["x"] if true
+  query: "x := data.p"
+  want_result:
+  - {"x": {"s": ["x"], "t": {"x": true}}}

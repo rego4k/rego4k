@@ -454,3 +454,41 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "div: divide by zero"
+# OPA 1.23.0 changes the value of the first modifier in place, so it gives another result.
+- note: "with/a modifier below another one gives a value that is equal to a literal (#9694)"
+  modules:
+  - |
+    package p
+
+    want := {"o": {"k": 9}}
+
+    r.eq if {
+    	y := input with input as {"o": {"k": 1}} with input.o.k as 9
+    	y == want
+    }
+
+    r.in_set if {
+    	y := input with input as {"o": {"k": 1}} with input.o.k as 9
+    	want in {y}
+    }
+
+    r.count := count({y, want}) if {
+    	y := input with input as {"o": {"k": 1}} with input.o.k as 9
+    }
+  query: "x := data.p.r"
+  want_result:
+  - {"x": {"count": 1, "eq": true, "in_set": true}}
+# OPA 1.23.0 changes the value of the first modifier in place, so it gives another result.
+- note: "with/a modifier below another one does not change the data of the store (#9694)"
+  modules:
+  - |
+    package p
+
+    r := {"x": x, "store": s} if {
+    	x := data.x with data.x as data.store with data.x.obj.k as 9
+    	s := data.store
+    }
+  data: {"store": {"obj": {"k": 1}}}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": {"store": {"obj": {"k": 1}}, "x": {"obj": {"k": 9}}}}

@@ -271,3 +271,37 @@ cases:
   query: "true"
   want_error_code: rego_parse_error
   want_error: "test-0.rego:3: rego_parse_error: annotation scope 'package' must be applied to package (have rule)"
+- note: "annotations/a rule with a var in its ref has its annotation (#7050)"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # description: bug
+    bug[x] := rego.metadata.rule().description if x := 5
+  query: "x := data.p.bug"
+  want_result:
+  - {"x": {"5": "bug"}}
+- note: "annotations/an error in the first attribute of a metadata block (#6587)"
+  modules:
+  - |
+    # METADATA
+    # description: `foo` bars
+    # title: foo
+    package foo
+  query: "x := data.foo"
+  want_error_code: rego_parse_error
+  want_error: "yaml: found character that cannot start any token"
+- note: "annotations/two metadata blocks without a statement between them (#6409)"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: one
+    # METADATA
+    # title: two
+    r := rego.metadata.rule().title
+  query: "x := data.p"
+  want_result:
+  - {"x": {"r": "one"}}

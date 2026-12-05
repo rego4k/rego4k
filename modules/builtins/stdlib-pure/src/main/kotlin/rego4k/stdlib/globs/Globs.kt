@@ -4,11 +4,12 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.patterns.PatternCache
 import rego4k.stdlib.strings.withBytes
 
 /** The glob builtins: `glob.match` and `glob.quote_meta`. */
 object Globs {
-    private val cache = java.util.concurrent.ConcurrentHashMap<Pair<Str, Set<Int>>, GlobPattern>()
+    private val cache = PatternCache<Pair<Str, Set<Int>>, GlobPattern>()
 
     /** The delimiters of `glob.match`. Each one must be one rune. An empty array gives `.`, and null gives no delimiter. */
     private fun delimiters(arg: Value): Set<Int> = when (arg) {
@@ -26,7 +27,7 @@ object Globs {
             val delimiters = delimiters(args[1])
             // OPA checks the type of the match before it compiles the pattern.
             val match = args.strValue(2)
-            Bool(cache.getOrPut(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(match))
+            Bool(cache.getOrCompile(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(match))
         },
         Builtin.Pure("glob.quote_meta", Type.function("pattern" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns a string which represents a version of the pattern where all asterisks have been escaped.") { args ->
             // Go's `glob.QuoteMeta` escapes bytes, so it keeps a byte that is not UTF-8.

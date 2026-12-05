@@ -179,3 +179,165 @@ cases:
     allow := true
   query: "data.p.r"
   want_result: [{}]
+- note: "compile-checks/a function in the extent of a rule with a var in its ref (#8461)"
+  modules:
+  - |
+    package p
+
+    a[x].c := i if some i, x in ["one", "two"]
+
+    a.b.d(x) := x
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "rule data.p.a[x].c conflicts with:\n  rule data.p.a.b.d at test-0.rego:5"
+- note: "compile-checks/two default rules in two modules (#7197)"
+  modules:
+  - |
+    package p
+
+    default allow := false
+  - |
+    package p
+
+    default allow := false
+  query: "x := data.p"
+  want_error_code: rego_type_error
+- note: "compile-checks/a rule and a package with the same path (#6301)"
+  modules:
+  - |
+    package p
+
+    q.r := 1
+  - |
+    package p.q
+
+    s := 2
+  query: "x := data.p"
+  want_result:
+  - {"x": {"q": {"r": 1, "s": 2}}}
+- note: "compile-checks/a complete rule at the path of a package (#6301)"
+  modules:
+  - |
+    package p
+
+    q := 1
+  - |
+    package p.q
+
+    s := 2
+  query: "x := data.p"
+  want_error_code: rego_type_error
+- note: "compile-checks/a rule with the name input or data (#6291)"
+  modules:
+  - |
+    package p
+
+    input.foo := 1
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rules must not shadow input (use a different rule name)"
+- note: "compile-checks/a rule with the name data (#6291)"
+  modules:
+  - |
+    package p
+
+    data := 1
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rules must not shadow data (use a different rule name)"
+- note: "compile-checks/a set and a function with one name (#6263)"
+  modules:
+  - |
+    package p
+
+    p contains x if x := 1
+
+    p[x] := y if { x := 1; y := 2 }
+  query: "x := data.p"
+  want_error_code: rego_type_error
+- note: "compile-checks/a local var with the name input or data (#6291)"
+  modules:
+  - |
+    package p
+
+    r if {
+    	input := {"a": 1}
+    	input.a == 1
+    }
+
+    s if { data := 1; data == 1 }
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "variables must not shadow input (use a different variable name)"
+- note: "compile-checks/a local var with the name input in a closure, a function and an else (#6291)"
+  modules:
+  - |
+    package p
+
+    r := [1 | input := 2]
+
+    f(x) if { true } else if { data := x }
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "variables must not shadow input (use a different variable name)"
+- note: "compile-checks/a var input from some, every and a parameter (#6291)"
+  modules:
+  - |
+    package p
+
+    r if some input in [1]
+  query: "x := data.p"
+  want_result:
+  - {"x": {}}
+- note: "compile-checks/a default rule with the name input (#6291)"
+  modules:
+  - |
+    package p
+
+    default input := 1
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rules must not shadow input (use a different rule name)"
+- note: "compile-checks/a function with the name data (#6291)"
+  modules:
+  - |
+    package p
+
+    data.f(x) := x
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rules must not shadow data (use a different rule name)"
+- note: "compile-checks/a partial set with the name input (#6291)"
+  modules:
+  - |
+    package p
+
+    input contains 1
+
+    r := count(input)
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rules must not shadow input (use a different rule name)"
+- note: "compile-checks/a rule below data (#6291)"
+  modules:
+  - |
+    package p
+
+    data.p.q := 1
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "rules must not shadow data (use a different rule name)"
+- note: "compile-checks/more errors of names (#6291)"
+  modules:
+  - |
+    package p
+
+    import data.x
+    import data.y as x
+
+    input := 1
+
+    r if { data := 1 }
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "import must not shadow import data.x"

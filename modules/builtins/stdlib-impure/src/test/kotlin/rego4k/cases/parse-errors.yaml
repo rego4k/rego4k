@@ -664,3 +664,58 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: illegal null character\n\tr := 1 if { x := $\"{\"`\"}\"; y := `\u0000` }\n\t                                ^\na.rego:2: rego_parse_error: illegal token\n\tr := 1 if { x := $\"{\"`\"}\"; y := `\u0000` }\n\t                                ^"
+- note: "parse-errors/an empty placeholder in a template string (#8243)"
+  modules:
+  - |
+    package p
+
+    interpolated := $"{input.b}: {}"
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "empty template-string expression"
+- note: "parse-errors/an import with a reserved name as its alias (#7255)"
+  modules:
+  - |
+    package p
+
+    import data.foo as input
+
+    x := 1
+  query: "x := data.p"
+  want_error_code: rego_parse_error
+  want_error: "unexpected import alias, must not be a reserved name, got: input"
+- note: "parse-errors/as as a var in an object before a comprehension (#6714)"
+  query: "{{\"b\": bt, \"a\": as} | as := [1, 2, 3][_]; bt := [\"a\", \"b\", \"c\"][_]}"
+  want_error_code: rego_parse_error
+  want_error: "unexpected as keyword"
+- note: "parse-errors/a string that does not end (#6563)"
+  modules:
+  - |
+    package play
+
+    s := "a
+  query: "x := data.play"
+  want_error_code: rego_parse_error
+  want_error: "non-terminated string"
+- note: "parse-errors/an array that does not end (#6563)"
+  modules:
+  - |
+    package play
+
+    s := [1, 2
+  query: "x := data.play"
+  want_error_code: rego_parse_error
+  want_error: "unexpected eof token: expected \",\" or \"]\""
+- note: "parse-errors/an object with a missing comma (#6563)"
+  modules:
+  - |
+    package play
+
+    s := {"a": 1 "b": 2}
+  query: "x := data.play"
+  want_error_code: rego_parse_error
+  want_error: "unexpected string token: non-terminated object"
+- note: "parse-errors/a tab in a string (#6068)"
+  query: "x := \"a\tb\""
+  want_result:
+  - {"x": "a\tb"}

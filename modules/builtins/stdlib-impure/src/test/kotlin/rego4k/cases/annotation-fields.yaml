@@ -120,3 +120,17 @@ cases:
 - note: "annotation-fields/rego.parse_module does not read METADATA blocks"
   query: "x := object.keys(rego.parse_module(\"a.rego\", \"package p\\n# METADATA\\n# scope: banana\\n# title: t\\nr := 1\\n\").rules[0])"
   want_result: [{"x":["body","head"]}]
+- note: "annotation-fields/yes and no in a custom field are strings (#7090)"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # custom:
+    #   problematic: yes
+    #   other: no
+    #   bool: true
+    rule := rego.metadata.rule().custom
+  query: "x := data.p.rule"
+  want_result:
+  - {"x": {"bool": true, "other": "no", "problematic": "yes"}}

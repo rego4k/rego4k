@@ -123,3 +123,61 @@ cases:
     r if not is_string(input)
   query: "x := data.p"
   want_result: [{"x": {}}]
+- note: "not/a set before a ref after not in a query (#9540)"
+  query: "not {\"foo\"}[\"bar\"]"
+  want_result:
+  - {}
+- note: "not/a set before a ref after not with rego v2 (#9540)"
+  modules:
+  - |
+    package p
+
+    import rego.v2
+
+    x if not {"foo"}["bar"]
+  query: "x := data.p"
+  want_result:
+  - {"x": {"x": true}}
+- note: "not/a set before a ref after not in a body with rego v2 (#9540)"
+  modules:
+  - |
+    package p
+
+    import rego.v2
+
+    x if {
+    	not {"foo"}["bar"]
+    }
+  query: "x := data.p"
+  want_result:
+  - {"x": {"x": true}}
+- note: "not/an undefined arg of a function in not, with rego v2 (#8387)"
+  modules:
+  - |
+    package p
+
+    import rego.v2
+
+    deny if not is_admin(input.user)
+
+    nested if not count([input.user]) == 1
+
+    compr if not {1 | input.user}[1]
+
+    is_admin(user) if user in ["admin", "alice"]
+  query: "x := data.p"
+  want_result:
+  - {"x": {"compr": true, "deny": true, "nested": true}}
+- note: "not/an undefined arg of a function in not, with rego v1 (#8387)"
+  modules:
+  - |
+    package p
+
+    deny if not is_admin(input.user)
+
+    nested if not count([input.user]) == 1
+
+    is_admin(user) if user in ["admin", "alice"]
+  query: "x := data.p"
+  want_result:
+  - {"x": {}}

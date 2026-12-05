@@ -648,3 +648,16 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "graphql.parse_query: Unexpected Float \"1.2\" in GraphQL string at location 1:1"
+- note: "graphql/a parse error with no location (#7622)"
+  query: "x := graphql.parse_schema(\"extend type X\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse_schema: Unexpected <EOF> in GraphQL string at location 1:14"
+- note: "graphql/a query that is empty (#7622)"
+  query: "x := [graphql.is_valid(\"\", \"\"), graphql.is_valid(\"{ a }\", \"\"), graphql.schema_is_valid(\"\")]"
+  want_result:
+  - {"x": [true, false, true]}
+- note: "graphql/parse gives no definitions in the AST of a query (#6829)"
+  query: "x := object.keys(graphql.parse(\"query { employeeByID(id: \\\"alice\\\") { salary }}\", \"type Employee {id: String! salary: Int!} schema { query: Query} type Query {employeeByID(id: String!): Employee}\")[0].Operations[0].SelectionSet[0])"
+  want_result:
+  - {"x": ["Alias", "Arguments", "Name", "SelectionSet"]}

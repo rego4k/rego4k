@@ -74,3 +74,30 @@ cases:
   query: "trace(data.p.base[\"١٢\"], n) with input as {{null: false, \"a/b\": `a`}: data.p.r0, input: [false, false]}"
   strict_error: true
   want_result: [{"n":true}]
+- note: "safety-order/a body whose expressions come before the expression that binds their var (#8302)"
+  modules:
+  - |
+    package p
+
+    a := z if {
+    	y = f(x)
+    	z = f(y)
+    	x = 2
+    }
+
+    b := z if {
+    	y = f([v | v = x][0])
+    	z = f(y)
+    	x = 2
+    }
+
+    c := z if {
+    	x = 2
+    	y = f([v | v = x][0])
+    	z = f(y)
+    }
+
+    f(x) := x + 1
+  query: "x := data.p"
+  want_result:
+  - {"x": {"a": 4, "b": 4, "c": 4}}

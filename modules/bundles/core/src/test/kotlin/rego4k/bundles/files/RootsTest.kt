@@ -39,6 +39,15 @@ class RootsTest {
         assertEquals("manifest roots [authz lib/roles] do not permit data at path '/lib/time'", e.message)
     }
 
+    /** OPA accepted such data with lazy loading (#9684). */
+    @Test
+    fun `a scalar or an array above a root is an error`() {
+        for (value in listOf("\"x\"", "[1]")) {
+            val e = assertThrows<BundleException>(value) { bundle("lib/data.json" to value).data(rego) }
+            assertEquals("manifest roots [authz lib/roles] do not permit data at path '/lib'", e.message)
+        }
+    }
+
     @Test
     fun `roots that overlap are an error`() {
         assertThrows<BundleException> { Manifest("""{"roots": ["authz", "authz/rules"]}""").roots }

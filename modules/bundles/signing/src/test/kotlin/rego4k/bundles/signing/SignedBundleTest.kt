@@ -164,6 +164,13 @@ class SignedBundleTest {
         SignedBundle.verify(files, verification("RS256").copy(excludeFiles = listOf("*.wasm")), rego)
     }
 
+    /** OPA read the signatures from each file whose name ends with `signatures.json` (#9289). */
+    @Test
+    fun `a file with a name that only ends as the signatures file is a file of the bundle`() {
+        val files = files("RS256") + ("foo.signatures.json" to "{}".toByteArray())
+        assertEquals("file foo.signatures.json not included in bundle signature", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+    }
+
     /** OPA 1.23.0 gives the same message. The first entry uses the digest in the signature. */
     @Test
     fun `a second file at the path of a signed file is not in the signature, as in OPA`() {

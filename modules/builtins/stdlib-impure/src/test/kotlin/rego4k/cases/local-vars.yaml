@@ -211,3 +211,66 @@ cases:
   query: "true"
   want_error_code: rego_unsafe_var_error
   want_error: "var input is unsafe"
+- note: "local-vars/a call of a local var with the name input (#9067)"
+  modules:
+  - |
+    package p
+
+    p if {
+    	input := 0
+    	input()
+    }
+  query: "x := data.p.p"
+  want_error_code: rego_compile_error
+- note: "local-vars/some with a var that the collection also binds (#9052)"
+  modules:
+  - |
+    package p
+
+    rule contains $"{i},{x}" if {
+    	some i, x in [[0]][i]
+    }
+
+    rule2 contains $"{i},{x}" if {
+    	i := 0
+    	some i, x in [[0]][i]
+    }
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "var i assigned before"
+- note: "local-vars/some with a var that an expression before it assigns (#9052)"
+  modules:
+  - |
+    package p
+
+    rule contains $"{i},{x}" if {
+    	i := 0
+    	some i, x in [[0]][_]
+    }
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "var i assigned above"
+- note: "local-vars/some in a chain that binds the name of the rule (#9052)"
+  modules:
+  - |
+    package p
+
+    i := [i, i, [i], i, [i], [i][i]][i] if {
+    	some i, [i] in [[i], [i][i]]
+    	some i, [i] in [[i], [1][i]]
+    }
+  query: "x := data.p.i"
+  want_error_code: rego_compile_error
+  want_error: "var i assigned before"
+- note: "local-vars/some in of a var that some declared (#7543)"
+  modules:
+  - |
+    package p
+
+    bug if {
+    	some i
+    	some i, x in []
+    }
+  query: "x := data.p"
+  want_error_code: rego_compile_error
+  want_error: "var i declared above"

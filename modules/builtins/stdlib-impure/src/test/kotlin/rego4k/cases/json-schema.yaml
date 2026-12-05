@@ -548,3 +548,57 @@ cases:
   query: "x := json.verify_schema(input)"
   input: {"allOf": [{"$ref": "#/definitions/x"}], "definitions": {"x": {"type": "string", "minLength": "x"}}}
   want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]
+- note: "json-schema/a schema with a ref to a file reads no file (#9000)"
+  query: "x := json.match_schema({\"a\": 1}, {\"$ref\": \"file:///etc/hostname\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "json-schema/a schema with a ref to a server (#8998)"
+  query: "x := json.match_schema({\"a\": 1}, {\"$ref\": \"http://127.0.0.1:1/schema.json\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "json-schema/an empty enum permits each value (#8910)"
+  query: "x := [json.match_schema(v, {\"enum\": []}) | some v in [1, \"a\", null, [], {}]]"
+  want_result:
+  - {"x": [[false, [{"desc": "(Root) must be one of the following: ", "error": "(Root): (Root) must be one of the following: ", "field": "(Root)", "type": "enum"}]], [false, [{"desc": "(Root) must be one of the following: ", "error": "(Root): (Root) must be one of the following: ", "field": "(Root)", "type": "enum"}]]]}
+- note: "json-schema/verify_schema of an empty enum (#8910)"
+  query: "x := json.verify_schema({\"enum\": []})"
+  want_result:
+  - {"x": [true, null]}
+- note: "json-schema/an array of objects and a pattern for a property (#6615)"
+  query: "x := [valid | some doc in [[{\"a\": \"ok\"}], [{\"a\": \"bar %%%\"}]]; [valid, _] := json.match_schema(doc, {\"type\": \"array\", \"items\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"string\", \"pattern\": \"^[a-zA-Z0-9_-]+$\"}}}})]"
+  want_error_code: rego_type_error
+  want_error: "json.match_schema: invalid argument(s)"
+- note: "json-schema/a pattern for a string (#6614)"
+  query: "x := json.match_schema({\"foo\": \"bar %%% !\"}, {\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\", \"pattern\": \"^[a-zA-Z0-9_-]+$\"}}})"
+  want_result:
+  - {"x": [false, [{"desc": "Does not match pattern '^[a-zA-Z0-9_-]+$'", "error": "foo: Does not match pattern '^[a-zA-Z0-9_-]+$'", "field": "foo", "type": "pattern"}]]}
+- note: "json-schema/a ref in allOf (#6523)"
+  query: "x := [json.match_schema({\"a\": 1, \"b\": \"x\"}, s)[0], json.match_schema({\"a\": \"no\", \"b\": \"x\"}, s)[0]]; s := {\"$defs\": {\"base\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"number\"}}}}, \"allOf\": [{\"$ref\": \"#/$defs/base\"}, {\"properties\": {\"b\": {\"type\": \"string\"}}}]}"
+  want_error_code: rego_compile_error
+  want_error: "var s referenced above"
+- note: "json-schema/a schema with a ref to itself (#6099)"
+  query: "x := [json.match_schema({\"a\": {\"a\": {\"v\": 1}}}, s)[0], json.match_schema({\"a\": {\"a\": {\"v\": \"x\"}}}, s)[0]]; s := {\"$ref\": \"#/$defs/node\", \"$defs\": {\"node\": {\"type\": \"object\", \"properties\": {\"a\": {\"$ref\": \"#/$defs/node\"}, \"v\": {\"type\": \"number\"}}}}}"
+  want_error_code: rego_compile_error
+  want_error: "var s referenced above"
+- note: "json-schema/a string with a pattern as the root (#6089)"
+  query: "x := [json.match_schema(\"\\\"abc\\\"\", {\"type\": \"string\", \"pattern\": \"^a\"})[0], json.match_schema(\"\\\"bc\\\"\", {\"type\": \"string\", \"pattern\": \"^a\"})[0]]"
+  want_result:
+  - {"x": [true, false]}
+- note: "json-schema/a schema with many definitions (#7011)"
+  modules:
+  - |
+    package p
+
+    # Each definition refers to the next one, so the schema has 2000 levels of refs.
+    defs := {name: {"type": "object", "properties": {"next": {"$ref": next}, "id": {"type": "string"}}} |
+    	some i in numbers.range(0, 1999)
+    	name := sprintf("d%d", [i])
+    	next := sprintf("#/definitions/d%d", [(i + 1) % 2000])
+    }
+
+    schema := {"$ref": "#/definitions/d0", "definitions": defs}
+
+    r := [json.match_schema({"id": "x", "next": {"id": "y"}}, schema)[0], json.match_schema({"id": "x", "next": {"id": 1}}, schema)[0]]
+  query: "x := data.p.r"
+  want_result:
+  - {"x": [true, false]}

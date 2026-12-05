@@ -50,3 +50,7 @@ cases:
   query: 'x := [strings.render_template("{{.a}}", {"a": "é😀 ­"}), strings.render_template("{{.a}}", {"a": 1e400}), strings.render_template("{{.a}}", {"a": 1.0})]'
   want_result:
   - x: ["é😀 ­", "1e400", "1.0"]
+- note: "strings/split with an empty delimiter (#8018)"
+  query: "x := [split(\"héllo\", \"\"), split(\"\", \"\"), split(\"\", \",\"), count(split(\"hello world\", \"\"))]"
+  want_result:
+  - {"x": [["h", "é", "l", "l", "o"], [], [""], 11]}

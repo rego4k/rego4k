@@ -28,3 +28,36 @@ cases:
   input: {"a": 1}
   query: "x := {1.0}; x[e] = input.a"
   want_result: [{"e": 1.0, "x": [1.0]}]
+- note: "sets/a set union in the value of an object (#7992)"
+  modules:
+  - |
+    package p
+
+    result1 := {"zones": {"Zone_A", "Zone_B"} | {"Zone_C"}}
+
+    result2 := {
+    	"zones": {"Zone_A", "Zone_B"} | {"Zone_C"},
+    }
+
+    result3 := {"zones": ({"Zone_A", "Zone_B"} | {"Zone_C"})}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"result1": {"zones": ["Zone_A", "Zone_B"]}, "result2": {"zones": ["Zone_A", "Zone_B", "Zone_C"]}, "result3": {"zones": ["Zone_A", "Zone_B", "Zone_C"]}}}
+- note: "sets/sum of a set of equal counts and of an array of equal counts (#7802)"
+  input: {"current": {"a": [1, 2, 3], "b": [3, 4, 5]}}
+  query: "x := [sum({x | x := count(input.current[_])}), sum([x | x := count(input.current[_])])]"
+  want_result:
+  - {"x": [3, 6]}
+- note: "sets/a union in parentheses in an object (#6588)"
+  modules:
+  - |
+    package play
+
+    x := {1, 2, 3}
+
+    y := {4, 5, 6}
+
+    r := {"response": (x | y)}
+  query: "x := data.play.r"
+  want_result:
+  - {"x": {"response": [1, 2, 3, 4, 5, 6]}}

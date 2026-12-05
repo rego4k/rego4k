@@ -23,9 +23,12 @@ import rego4k.optins.Rego4kVolatile
         var longName: String? = null
         while (true) {
             val header = input.readNBytes(BLOCK)
-            if (header.size < BLOCK || header.all { it == 0.toByte() }) return files
+            if (header.all { it == 0.toByte() }) return files
+            if (header.size < BLOCK) throw cutOff()
             val size = octal(header, 124, 12)
-            val content = input.readNBytes(size.toInt())
+            // A header can claim any size. `readNBytes` reserves memory only for the bytes that it reads.
+            val content = input.readNBytes(minOf(size, Int.MAX_VALUE.toLong()).toInt())
+            if (content.size < size) throw cutOff()
             input.skipNBytes((BLOCK - size % BLOCK) % BLOCK)
             when (header[156].toInt().toChar()) {
                 '0', '\u0000' -> {
@@ -48,6 +51,8 @@ import rego4k.optins.Rego4kVolatile
         }
         out.write(ByteArray(2 * BLOCK))
     }
+
+    private fun cutOff() = BundleException("the tar archive ends in the middle of a file")
 
     private fun name(header: ByteArray): String {
         val name = text(header, 0, 100)

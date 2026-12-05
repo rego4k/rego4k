@@ -1,10 +1,7 @@
-package rego4k.compiler.checks
+package rego4k.compiler.checks.graphs
 
 import rego4k.ast.Rule
-import rego4k.ast.terms.Call
-import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
-import rego4k.ast.traversals.terms
 import rego4k.compiler.compiled.RuleNode
 import rego4k.optins.Rego4kVolatile
 import rego4k.values.Str
@@ -18,15 +15,15 @@ import rego4k.values.Value
 class RulePath(val path: List<Value>, val rule: Rule) {
     /**
      * The paths that the rule uses: the paths of its refs into `data`, and the functions that it calls.
-     * A key that is not a scalar is null: it can select each key.
+     * A key that is not known is null: it can select each key (see [ruleUses]).
      */
-    val uses: List<List<Value?>> = rule.terms().mapNotNull { t ->
-        when {
-            t is Ref && t.headVar?.name == "data" -> t.path.map { (it as? Scalar)?.value }
-            t is Call && t.op.headVar?.name == "data" -> t.op.path.map { (it as? Scalar)?.value }
-            else -> null
-        }
-    }.toList()
+    val uses: List<List<Value?>> = generateSequence(rule) { (it as? Rule.Defined)?.elseRule }.flatMap(::ruleUses).toList()
+
+    /** The keys of the ref of the rule after its [path], for example `[null, "foo"]` for `p[x].foo`. A key that is not a scalar is null. */
+    private val suffix: List<Value?> = rule.head.ref.path.dropWhile { it is Scalar }.map { (it as? Scalar)?.value }
+
+    /** True if [keys] can select a document of the rule below its [path], or a document that holds one. */
+    fun intersects(keys: List<Value?>): Boolean = suffix.zip(keys).all { (a, b) -> a == null || b == null || a == b }
 
     /** The path as OPA prints a rule in an error: `data.a.p`. */
     override fun toString() = "data" + path.joinToString("") { if (it is Str) ".${it.value}" else "[$it]" }
@@ -126,8 +123,8 @@ class RuleGraph(val rules: List<RulePath>) {
     private fun selected(use: List<Value?>): List<Int> {
         val out = mutableListOf<Int>()
         var nodes = listOf(root)
-        for (key in use) {
-            nodes.forEach { out += it.rules }
+        for ((i, key) in use.withIndex()) {
+            nodes.forEach { node -> out += node.rules.filter { rules[it].intersects(use.drop(i)) } }
             nodes = if (key == null) nodes.flatMap { it.children.values } else nodes.mapNotNull { it.children[key] }
         }
         val below = ArrayDeque(nodes)

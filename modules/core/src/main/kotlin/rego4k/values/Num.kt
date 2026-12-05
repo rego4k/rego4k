@@ -25,6 +25,9 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
 
     val text: String get() = literal ?: format(value)
 
+    /** The number in JSON. The [text] of a number from source or from `to_number` can be no JSON number, for example `.5`, `+1` or `1_000`. */
+    val jsonText: String get() = if (literal == null || isJsonNumber(literal)) text else format(value)
+
     fun toBigIntegerOrNull(): BigInteger? = if (isInteger) value.toBigIntegerExact() else null
     fun toIntOrNull(): Int? = toBigIntegerOrNull()?.takeIf { it.bitLength() < 32 }?.toInt()
 
@@ -46,6 +49,22 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
     companion object {
         val ZERO = Num(0)
         val ONE = Num(1)
+        /** True if the number [text] is a number of JSON. This is a loop, because each output of a number calls it. */
+        private fun isJsonNumber(text: String): Boolean {
+            fun digit(i: Int) = i in text.indices && text[i] in '0'..'9'
+            val start = if (text.startsWith('-')) 1 else 0
+            if (text.startsWith("0", start) && digit(start + 1)) return false
+            // Each `.` must be between two digits.
+            return text.indices.all { i ->
+                when (text[i]) {
+                    '.' -> digit(i - 1) && digit(i + 1)
+                    '_' -> false
+                    '+' -> i > 0
+                    else -> true
+                }
+            }
+        }
+
         private val INT64_TEXT = Regex("""[0-9]*(\.0*)?""")
 
         /**

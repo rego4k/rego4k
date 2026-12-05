@@ -96,4 +96,15 @@ class LocationTest {
         val m = Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule("package p\n\n#title: t\r\nr := 1 # c\n", "p.rego")
         assertEquals(listOf("3:1 #title: t\r", "4:8 # c"), m.comments.map { short(it.location) })
     }
+
+    /** OPA gave `-` (#9531), `bar(1))` (#7989) and `mask` (#7128). */
+    @Test
+    fun `the text of a location is the text of the whole node`() {
+        fun rule(text: String) = Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule("package p\n$text\n", "p.rego").rules.single()
+        assertEquals("-1000", rule("x := -1000").head.value!!.location!!.text.toString())
+        val call = ((rule("r if foo(bar(1))") as Rule.Defined).body.single().kind as TermExpr).term as Call
+        assertEquals("bar(1)", call.args.single().location!!.text.toString())
+        assertEquals("b", rule("a.b if true").head.ref.path.single().location!!.text.toString()) // #6860: no location
+        assertEquals("mask contains \"foo\"", rule("mask contains \"foo\"").location!!.text.toString())
+    }
 }

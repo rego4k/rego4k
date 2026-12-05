@@ -255,3 +255,23 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "io.jwt.decode_verify: unknown token validation constraint: foo"
+- note: "jwt/decode_verify with an array of audiences (#7141)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"aud\": [\"a\", \"b\"]}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\", \"aud\": \"b\"})"
+  want_result:
+  - {"x": [true, {"alg": "HS256", "typ": "JWT"}, {"aud": ["a", "b"]}]}
+- note: "jwt/decode_verify with an array as the audience of the constraints (#7141)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"aud\": [\"a\", \"b\"]}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\", \"aud\": [\"b\"]})"
+  want_result: []
+- note: "jwt/decode_verify of a token that expired (#7749)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"exp\": 1000}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\"})"
+  want_result:
+  - {"x": [false, {}, {}]}
+- note: "jwt/decode_verify of a token that expired, with the time of its validity (#7749)"
+  query: "x := io.jwt.decode_verify(io.jwt.encode_sign({\"alg\": \"HS256\", \"typ\": \"JWT\"}, {\"exp\": 1000}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}), {\"secret\": \"secretsecretsecretsecretsecret\", \"time\": 999000000000})"
+  want_result:
+  - {"x": [true, {"alg": "HS256", "typ": "JWT"}, {"exp": 1000}]}
+- note: "jwt/encode_sign of a payload with a set (#6925)"
+  query: "x := io.jwt.decode(io.jwt.encode_sign({\"typ\": \"JWT\", \"alg\": \"HS256\"}, {\"roles\": {\"set item 1\"}}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0\"}))[1]"
+  strict_error: true
+  want_result:
+  - {"x": {"roles": ["set item 1"]}}

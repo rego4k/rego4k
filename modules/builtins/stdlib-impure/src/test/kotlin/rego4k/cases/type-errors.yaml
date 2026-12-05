@@ -610,3 +610,86 @@ cases:
     q if { true with data.p.r0 as 1 }
   query: "x := 1"
   want_result: [{"x": 1}]
+- note: "type-errors/the message of a conflict of a default rule and a partial rule (#9637)"
+  modules:
+  - |
+    package p
+
+    default p := "foo"
+
+    p[input.x] := "bar"
+  query: "x := data.p"
+  want_error_code: rego_type_error
+- note: "type-errors/an index that a static array does not have (#9505)"
+  query: "[1][1]"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: [1][1]"
+- note: "type-errors/a ref into an empty set (#9505)"
+  query: "set()[[]]"
+  want_result: []
+- note: "type-errors/a ref into a number in a static array (#8897)"
+  query: "[1, 2][i][j]"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: [1, 2][i][j]"
+- note: "type-errors/an undefined function in not with its location (#8717)"
+  modules:
+  - |
+    package p
+
+    import future.keywords.not
+
+    x if not f(1)
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined function f"
+- note: "type-errors/a ref with a tab in its key (#7550)"
+  query: "x := {\"a\": 1}[\"\\t\"]"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: {\"a\": 1}[\"\\t\"]"
+- note: "type-errors/a call of a rule with a default value (#7463)"
+  modules:
+  - |
+    package p
+
+    default f := ""
+
+    f := 1
+
+    r := f()
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.p.f"
+- note: "type-errors/a call of a rule (#7463)"
+  modules:
+  - |
+    package p
+
+    f := 1
+
+    r := f()
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.p.f"
+- note: "type-errors/a ref into an empty object (#7275)"
+  modules:
+  - |
+    package p
+
+    obj := {}
+
+    r := obj.bar
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: data.p.obj.bar"
+- note: "type-errors/some in of a function (#6840)"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    allow if {
+    	some x in f
+    }
+  query: "x := data.p"
+  want_error_code: rego_type_error

@@ -125,3 +125,14 @@ cases:
     h([count]) := count
   query: "x := data.a.f(1); y := data.a.g(1, 2); z := data.a.h([3])"
   want_result: [{"x": 1, "y": 3, "z": 3}]
+- note: "functions/a function with no args (#6314)"
+  modules:
+  - |
+    package p
+
+    f() := 1
+
+    r := f()
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.p.f"

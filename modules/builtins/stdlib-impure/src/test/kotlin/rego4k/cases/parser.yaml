@@ -349,3 +349,16 @@ cases:
 - note: "parser/rego.parse_module: the operator in is a ref with a string key"
   query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := \\\"x\\\", 1 in {\\\"x\\\": 1}\\ns := 1 in [1]\").rules[_].head.value.value[0]"
   want_result: [{"x": {"type": "ref", "value": [{"type": "var", "value": "internal"}, {"type": "string", "value": "member_3"}]}}, {"x": {"type": "ref", "value": [{"type": "var", "value": "internal"}, {"type": "string", "value": "member_2"}]}}]
+- note: "parser/a minus before a rule (#9272)"
+  modules:
+  - |
+    package semverisvalid-
+    leadingV := semver.is_valid("v1.1.12-rc1+foo")
+    valid := semver.is_valid("1.1.12-rc1+foo")
+  query: "x := data.semverisvalid"
+  want_error_code: rego_parse_error
+  want_error: "unexpected minus token"
+- note: "parser/numbers with a zero at their start (#6377)"
+  query: "x := [010]"
+  want_error_code: rego_parse_error
+  want_error: "unexpected number token: expected number without leading zero"

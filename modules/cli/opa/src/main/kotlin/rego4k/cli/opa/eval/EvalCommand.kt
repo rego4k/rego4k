@@ -21,6 +21,7 @@ import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.Tracer
 import rego4k.evaluator.tracers.explanations.Explanation
 import rego4k.partial.PartialOptions
+import rego4k.values.Str
 import rego4k.values.Value
 import java.nio.file.Files
 import java.nio.file.Path
@@ -175,18 +176,32 @@ class EvalCommand(private val rego: Rego) : Command {
 
     /** The input of `-i` or of `--stdin-input`, or null if there is none. */
     private fun input(line: CommandLine, console: Console): Value? {
-        val text = when {
-            line.bool("stdin-input") -> console.input.readAllBytes().toString(Charsets.UTF_8)
+        val bytes = when {
+            line.bool("stdin-input") -> console.input.readAllBytes()
             else -> line.text("input")?.let { path ->
                 if (!Files.isRegularFile(Path.of(path))) throw InputException("open $path: no such file or directory")
-                Files.readString(Path.of(path))
+                Files.readAllBytes(Path.of(path))
             } ?: return null
         }
+        val text = inputText(bytes)
         return try {
             JsonReader.parse(text)
         } catch (e: JsonReader.JsonError) {
-            throw InputException("unable to parse input: ${e.message}")
+            if ("yaml.unmarshal" in rego.builtins.types) yaml(text) else throw InputException("unable to parse input: ${e.message}")
         }
+    }
+
+    /** The YAML document [text]. As in OPA, an input that is not JSON is YAML. */
+    private fun yaml(text: String): Value = try {
+        rego.compileModules(emptyList()).query("x := yaml.unmarshal(input)", Str(text), strictBuiltinErrors = true).single().getValue("x")
+    } catch (e: RegoException) {
+        throw InputException("unable to parse input: ${e.message.removePrefix("yaml.unmarshal: ")}")
+    }
+
+    /** The text of an input without its byte order mark. A text with the byte order mark of UTF-16 is UTF-16, as PowerShell writes it. */
+    private fun inputText(bytes: ByteArray): String {
+        val utf16 = bytes.size >= 2 && setOf(bytes[0], bytes[1]) == setOf(0xfe.toByte(), 0xff.toByte())
+        return String(bytes, if (utf16) Charsets.UTF_16 else Charsets.UTF_8).removePrefix("\uFEFF")
     }
 
     private class InputException(message: String) : RuntimeException(message)

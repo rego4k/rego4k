@@ -48,7 +48,8 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 ├── compiler                `Compiler`, the globals of each package, the metadata of rules and the query rewrite
 │   ├── stages              `PolicyCompile` and `QueryCompile`: the stages of a compile, in the order of OPA's stages
 │   ├── resolution          The resolution of names: a global becomes its ref, and a local gets a unique name
-│   ├── checks              OPA's compile checks: calls, local vars, recursion, rule conflicts and `with` targets
+│   ├── checks              OPA's compile checks: calls, local vars, rule conflicts and `with` targets
+│   │   ├── graphs          `RuleGraph`: the rules that each rule uses, and the check of recursion
 │   │   └── safevars        OPA's safety check of vars, with the rewrites before it and the checks of `print`
 │   │       └── vars        The vars that an expression reads and binds, as OPA's safety check sees them
 │   ├── safety              The order of a body for safety: an expression after the expressions that bind its vars
@@ -97,6 +98,7 @@ rego4k.stdlib               `Builtins.Pure.stdlib(regex)`: the pure builtins wit
 ├── strings                 `concat`, `split`, `sprintf` and `strings.*`, on bytes or on runes as in Go
 ├── regex                   `regex.*`, the `RegexEngine` interface and `JavaRegexEngine`, with `java.util.regex`
 ├── globs                   `glob.match` and `glob.quote_meta`, with the glob patterns of gobwas/glob
+├── patterns                `PatternCache`: the compiled regexes and globs of the last calls
 ├── bits                    `bits.and`, `bits.or`, `bits.xor`, `bits.negate`, `bits.lsh` and `bits.rsh`
 ├── conversions             `to_number`
 ├── units                   `units.parse` and `units.parse_bytes`

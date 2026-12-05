@@ -63,3 +63,10 @@ cases:
 - note: "queries/one negated expression"
   query: "not true"
   want_result: []
+- note: "queries/a false expression before another expression (#6780)"
+  query: "false; 0"
+  want_result: []
+- note: "queries/a true expression before zero (#6780)"
+  query: "true; 0"
+  want_result:
+  - {}

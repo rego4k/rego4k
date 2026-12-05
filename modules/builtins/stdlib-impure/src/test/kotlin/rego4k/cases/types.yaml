@@ -412,3 +412,196 @@ cases:
   query: "x := 1"
   want_error_code: rego_type_error
   want_error: "match error"
+- note: "types/an iteration over an empty array or object literal is not a type error (#9517)"
+  modules:
+  - |
+    package p
+
+    f := out if {
+    	responses := []
+    	out := [x | some x in responses; x.required]
+    }
+
+    g := out if {
+    	m := {}
+    	out := [v | some v in m]
+    }
+
+    h := [x | some x in []]
+  query: "x := data.p"
+  want_result:
+  - {"x": {"f": [], "g": [], "h": []}}
+- note: "types/a ref into the arg of a function that a schema does not have (#9679)"
+  modules:
+  - |
+    # METADATA
+    # schemas:
+    # - input: {type: object, properties: {foo: {type: object, properties: {bar: {type: string}}}}}
+    package p
+
+    c if f(input.foo)
+
+    f(foo) if foo.baz
+  input: {"foo": {"bar": "x"}}
+  query: "x := data.p.c"
+  want_result: []
+- note: "types/the target of a with modifier that the schema does not have (#9618)"
+  modules:
+  - |
+    # METADATA
+    # schemas:
+    # - input: {type: object, properties: {params: {type: object}}}
+    package p
+
+    r if q with input.foo as {} with input.params as {}
+
+    q if input.params == {}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": true}
+- note: "types/two rules with inlined schemas for the same ref (#7679)"
+  modules:
+  - |
+    package test
+
+    # METADATA
+    # schemas:
+    #   - input.x: {"type": "number"}
+    p if {
+    	input.x == 42
+    }
+
+    # METADATA
+    # schemas:
+    #   - input.x: {"type": "string"}
+    q if {
+    	input.x == "foo"
+    }
+  input: {"x": 42}
+  query: "x := data.test"
+  want_result:
+  - {"x": {"p": true}}
+- note: "types/inlined schemas of two rules with other types, where one does not fit (#7571)"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # scope: rule
+    # schemas:
+    # - input: {"type": "object", "properties": {"a": {"type": "string"}}}
+    first if input.a == "s"
+
+    # METADATA
+    # scope: rule
+    # schemas:
+    # - input: {"type": "object", "properties": {"a": {"type": "number"}}}
+    second if input.a == 1
+  input: {"a": "s"}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"first": true}}
+- note: "types/sum of an array with the string value of a rule (#7273)"
+  modules:
+  - |
+    package p
+
+    a := "foo"
+
+    s := sum([1, a])
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "sum: invalid argument(s)"
+- note: "types/an annotation with a schema that does not exist (#7116)"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # schemas:
+    # - data.p.x: schema["nope"]
+    bug := data.p.x
+  query: "x := data.p"
+  want_result:
+  - {"x": {}}
+- note: "types/an object of single-value rules and a literal with some of its keys (#6751)"
+  modules:
+  - |
+    package p
+
+    obj["a"] := input.a
+
+    obj["b"] := input.b
+
+    test_obj2 if {"a": "1"} == obj with input as {"a": "1"}
+  query: "x := data.p.test_obj2"
+  want_result:
+  - {"x": true}
+- note: "types/a ref into a set of sets with a number from an array (#6736)"
+  modules:
+  - |
+    package p
+
+    ns := [1, 2, 3]
+
+    nums[x] contains ns if some x in ns
+
+    bug if {
+    	some n1 in ns
+    	some n2 in nums[n1]
+    }
+  query: "x := data.p"
+  want_result:
+  - {"x": {"bug": true, "ns": [1, 2, 3], "nums": {"1": [[1, 2, 3]], "2": [[1, 2, 3]], "3": [[1, 2, 3]]}}}
+- note: "types/object literals with sets as their keys (#6260)"
+  modules:
+  - |
+    package p
+
+    r := {{1}: "a", {2}: "b"}[{1}]
+
+    s if {{1}: "a"} == {{1}: "a"}
+  query: "x := data.p"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: {{1}: \"a\", {2}: \"b\"}[{1}]"
+- note: "types/a partial object with an override of a key (#6182)"
+  modules:
+  - |
+    package p
+
+    p[k] := v if some k, v in {"a": 1, "b": 2}
+
+    p.c := "str"
+
+    r := p.c
+
+    s := p.a + 1
+  query: "x := data.p"
+  want_result:
+  - {"x": {"p": {"a": 1, "b": 2, "c": "str"}, "r": "str", "s": 2}}
+- note: "types/a static key of a partial object that is undefined (#6138)"
+  modules:
+  - |
+    package p
+
+    o.a := 1 if input.x
+
+    o[k] := "s" if some k in ["a", "b"]
+
+    r := o.a
+  query: "x := data.p"
+  want_result:
+  - {"x": {"o": {"a": "s", "b": "s"}, "r": "s"}}
+- note: "types/a schema with a ref to itself (#6099)"
+  modules:
+  - |
+    # METADATA
+    # schemas:
+    # - input: {"$ref": "#/$defs/node", "$defs": {"node": {"type": "object", "properties": {"a": {"$ref": "#/$defs/node"}, "v": {"type": "number"}}}}}
+    package p
+
+    r := input.a.a.v
+  input: {"a": {"a": {"v": 1}}}
+  query: "x := data.p.r"
+  want_result:
+  - {"x": 1}

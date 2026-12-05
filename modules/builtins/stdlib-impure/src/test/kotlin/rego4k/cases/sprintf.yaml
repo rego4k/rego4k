@@ -105,3 +105,15 @@ cases:
     c: "%!(NOVERB)%!(EXTRA int64=1)"
     d: "%!é(int64=1)"
     e: "%!w(int64=1)"
+- note: "sprintf/%f of a number with only zeros after its decimal point (#9187)"
+  query: "x := sprintf(\"float: %f, %3.1f, %.3f, %f, %3.1f, %.3f\", [0.1, 10.2, .5, 0.0, 100.0, .0])"
+  want_result:
+  - {"x": "float: 0.100000, 10.2, 0.500, 0.000000, 100.0, 0.000"}
+- note: "sprintf/%f of an integer and %d of a float (#9187)"
+  query: "x := sprintf(\"%f %3.1f %d %d %g %e\", [1, 100, 1.0, 1.5, 100.0, 100.0])"
+  want_result:
+  - {"x": "%!f(int64=1) %!f(int64=100) %!d(float64=1) %!d(float64=1.5) 100 1.000000e+02"}
+- note: "sprintf/%T and %#v of each type (#6487)"
+  query: "x := [sprintf(\"%T %#v\", [v, v]) | some v in [true, \"true\", 1, 1.5, null, [1], {\"a\": 1}, {1}]]"
+  want_result:
+  - {"x": ["string \"true\"", "string \"true\"", "int64 1", "float64 1.5", "string \"null\"", "string \"[1]\"", "string \"{\\\"a\\\": 1}\"", "string \"{1}\""]}

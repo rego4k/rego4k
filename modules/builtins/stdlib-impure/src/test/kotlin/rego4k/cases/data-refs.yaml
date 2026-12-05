@@ -127,3 +127,78 @@ cases:
   input: {"k": "a"}
   query: "x := data.p.r5; y := data.p.r5.a; z := data.p.r6; w := data.p.r6.a[1]"
   want_result: [{"x": {"a": 1}, "y": 1, "z": {"a": {"1": 2}}, "w": 2}]
+- note: "data-refs/a ref with a var into packages with rules that have vars in their refs (#7399)"
+  modules:
+  - |
+    package broken
+
+    rule := data[first].allow.see.something_else if {
+    	first := "primary"
+    }
+
+    fixed := data.primary.allow.see.something_else
+  - |
+    package primary
+
+    allow[action].something if {
+    	action := input.action
+    }
+
+    allow[action].something_else if {
+    	action := input.action
+    }
+  input: {"action": "see"}
+  query: "x := data.broken"
+  want_result:
+  - {"x": {"fixed": true, "rule": true}}
+- note: "data-refs/an iteration over rules with static and dynamic parts in their refs (#6926)"
+  modules:
+  - |
+    package p
+
+    r.a[x] contains y if { some x in ["one", "two"]; some y in [1, 2] }
+
+    r.b contains 3
+
+    r[x].c := 4 if some x in ["d", "e"]
+
+    all := {[k, l] | some k; some l; r[k][l]}
+
+    values := [v | v := r[_][_]]
+
+    one := {k | r.a[k]}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"all": [["a", "one"], ["a", "two"], ["b", 3], ["d", "c"], ["e", "c"]], "one": ["one", "two"], "r": {"a": {"one": [1, 2], "two": [1, 2]}, "b": [3], "d": {"c": 4}, "e": {"c": 4}}, "values": [[1, 2], [1, 2], 3, 4, 4]}}
+- note: "data-refs/a key with a space (#6704)"
+  data: {"a": {"foo bar": {"x": 1}}}
+  query: "x := data.a[\"foo bar\"].x"
+  want_result:
+  - {"x": 1}
+- note: "data-refs/membership of a partial set in an iteration (#6483)"
+  modules:
+  - |
+    package p
+
+    s contains x if some x in numbers.range(1, 50)
+
+    r := count([y | some y in numbers.range(1, 100); y in s])
+  query: "x := data.p.r"
+  want_result:
+  - {"x": 50}
+- note: "data-refs/an iteration over a rule with vars in its ref (#6211)"
+  modules:
+  - |
+    package p
+
+    r[a].b[c] := d if {
+    	some a, v in {"x": {"y": 1, "z": 2}}
+    	some c, d in v
+    }
+
+    keys := {[i, j] | r[i].b[j]}
+
+    one := r.x.b.z
+  query: "x := data.p"
+  want_result:
+  - {"x": {"keys": [["x", "y"], ["x", "z"]], "one": 2, "r": {"x": {"b": {"y": 1, "z": 2}}}}}

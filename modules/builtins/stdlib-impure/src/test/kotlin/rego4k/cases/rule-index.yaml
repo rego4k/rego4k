@@ -1597,3 +1597,39 @@ cases:
   query: "x := data.p.r"
   strict_error: true
   want_result: [{"x": 2}]
+- note: "rule-index/in of a collection with a constant and a ref matches the ref (#9506)"
+  modules:
+  - |
+    package p
+
+    allow if input.x in {"a", input.y}
+
+    arr if input.x in ["a", input.y]
+
+    obj if input.x in {"k": "a", "l": input.y}
+
+    none if input.x in {"a", "c"}
+  input: {"x": "b", "y": "b"}
+  query: "x := data.p"
+  want_result:
+  - {"x": {"allow": true, "arr": true, "obj": true}}
+- note: "rule-index/in of a collection with a composite (#8918)"
+  modules:
+  - |
+    package p
+
+    allow if input.resource in [{"nested": 1}, "x"]
+  input: {"resource": "x"}
+  query: "x := data.p.allow"
+  want_result:
+  - {"x": true}
+- note: "rule-index/in of a collection with a composite that is equal to the input (#8918)"
+  modules:
+  - |
+    package p
+
+    allow if input.resource in [{"nested": 1}, "x"]
+  input: {"resource": {"nested": 1}}
+  query: "x := data.p.allow"
+  want_result:
+  - {"x": true}

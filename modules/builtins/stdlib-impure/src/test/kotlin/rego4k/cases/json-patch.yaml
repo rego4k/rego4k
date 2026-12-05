@@ -277,3 +277,16 @@ cases:
   query: "x := json.patch([1], [{\"op\": \"add\", \"path\": \"/1\", \"value\": 2}, {\"op\": \"add\", \"path\": \"/1\", \"value\": 3}, {\"op\": \"remove\", \"path\": \"/0\"}, {\"op\": \"copy\", \"from\": \"/1\", \"path\": \"/-\"}])"
   want_result:
   - x: [3, 2, 2]
+# OPA 1.23.0 stops with a panic.
+- note: "json-patch/a patch that removes the root document (#9603)"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"\"}])"
+  strict_error: true
+  want_result: []
+# OPA 1.23.0 stops with a panic.
+- note: "json-patch/a patch with an empty array as the path that removes the root document (#9603)"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": []}])"
+  want_result: []
+- note: "json-patch/a patch that removes the root document and adds a new one (#9603)"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"\"}, {\"op\": \"add\", \"path\": \"\", \"value\": 2}])"
+  want_result:
+  - {"x": 2}

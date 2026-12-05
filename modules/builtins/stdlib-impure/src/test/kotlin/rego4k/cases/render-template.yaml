@@ -28,3 +28,18 @@ cases:
   query: "x := [strings.render_template(\"{{.a}} {{.b}}\", {\"a\": null, \"b\": [null]}), strings.render_template(\"{{range .b}}{{.}}{{end}}\", {\"b\": [null, 1]})]"
   want_result:
   - x: ["<undefined> [<nil>]", "<undefined>1"]
+- note: "render-template/a key that the vars do not have (#7931)"
+  query: "x := strings.render_template(\"{{.missing}}\", {\"a\": 1})"
+  strict_error: true
+  want_result:
+  - {"x": "<undefined>"}
+- note: "render-template/a nested key that the vars do not have in if (#7931)"
+  query: "x := strings.render_template(\"{{if .obj.foo}}yes{{else}}no{{end}}\", {\"obj\": {}})"
+  strict_error: true
+  want_result:
+  - {"x": "no"}
+- note: "render-template/index with a key that the vars do not have (#7931)"
+  query: "x := strings.render_template(\"{{with index .obj \\\"foo\\\"}}{{.}}{{else}}none{{end}}\", {\"obj\": {}})"
+  strict_error: true
+  want_result:
+  - {"x": "none"}

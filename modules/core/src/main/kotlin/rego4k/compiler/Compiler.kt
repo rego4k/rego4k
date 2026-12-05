@@ -2,7 +2,7 @@ package rego4k.compiler
 
 import rego4k.ast.Body
 import rego4k.ast.Module
-import rego4k.compiler.checks.RuleGraph
+import rego4k.compiler.checks.graphs.RuleGraph
 import rego4k.compiler.stages.PolicyCompile
 import rego4k.compiler.stages.QueryCompile
 import rego4k.compiler.typecheck.TypeChecker

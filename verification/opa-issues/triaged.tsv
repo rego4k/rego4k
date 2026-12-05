@@ -10,3 +10,333 @@ GHSA-6m8w-jc87-6cr7	tested	DataApiContract: a part with Rego, and a part with a 
 GHSA-hcw3-j74m-qc58	tested	FormatterTest: the elements of an array keep their order
 GHSA-g2pf-6v5v-qcc8	tested	SignedBundleTest: a bundle with no signature fails with a key ID and without one, and a delta bundle is an error
 GHSA-pf4h-74fx-87r6	tested	trailing-zeros.yaml
+9702	tested	graphs.yaml
+9700	irrelevant	The messages of rego4k name the keyword, not a type of the code
+9694	tested	with.yaml
+9685	irrelevant	rego4k has no diagnostic listener. RequestSizeLimit limits the body of each request
+9684	tested	RootsTest: a scalar or an array above a root is an error
+9682	fixed	BundleArchiveTest: a tar header with a size that the file does not have is an error
+9679	tested	types.yaml
+9652	irrelevant	rego4k has no configuration file
+9648	irrelevant	rego4k has no store that bundles share
+9640	irrelevant	rego4k test has no --bench
+9639	irrelevant	OPA 1.23.0 and rego4k both stop, because the formatted text is not valid
+9637	tested	type-errors.yaml
+9627	irrelevant	rego4k has no filter compile of the Compile API
+9626	tested	OpaIssuesTest of the formatter
+9624	irrelevant	rego4k has no filter compile of the Compile API
+9622	fixed	OpaIssuesTest of the formatter
+9618	tested	types.yaml
+9617	irrelevant	The search of OPA's site
+9608	irrelevant	rego4k compiles no Wasm
+9606	tested	OpaPartialEvaluationTest
+9603	tested	json-patch.yaml
+9595	tested	OpaPartialEvaluationTest
+9592	tested	OpaIssuesTest of the formatter
+9588	tested	net.yaml
+9565	tested	net.yaml
+9562	tested	arithmetic.yaml
+9552	irrelevant	The version of OPA's release binaries
+9545	irrelevant	rego4k has no write of the Data API
+9540	fixed	not.yaml
+9539	irrelevant	rego4k has no REPL
+9538	irrelevant	rego4k has no decision logs
+9531	tested	LocationTest: the text of a location is the text of the whole node
+9530	irrelevant	A problem of OPA's debug adapter. The debugger of rego4k shows the bindings of the step, not a list of locals by frame
+9528	tested	net.yaml
+9517	tested	types.yaml
+9506	tested	rule-index.yaml
+9505	tested	type-errors.yaml
+9504	irrelevant	rego4k has no inspect command
+9489	irrelevant	A test of OPA's issue policy
+9409	irrelevant	The speed of Go's tracer
+9407	tested	OpaIssuesTest of the formatter
+9404	tested	units.yaml
+9383	tested	OpaPartialEvaluationTest
+9366	tested	integers.yaml: substring with the largest int64
+9365	tested	arithmetic.yaml
+9323	irrelevant	rego4k has no authorizer. Its Data API reads %2F as a separator of the path on purpose (see DocumentPaths)
+9320	irrelevant	rego4k has no allow_net, and its http.send has no unix:// URLs
+9301	tested	FileHashTest: data.yml is a structured file
+9289	tested	SignedBundleTest: a file with a name that only ends as the signatures file is a file of the bundle
+9272	tested	parser.yaml
+9187	tested	sprintf.yaml
+9139	tested	OpaPartialEvaluationTest
+9122	irrelevant	rego4k has no decision logs
+9114	irrelevant	A dependency of OPA. The cases of glob.yaml test rego4k's own port
+9109	tested	OpaIssuesTest of the formatter
+9087	fixed	PatternCacheTest
+9067	tested	local-vars.yaml
+9053	tested	OpaIssuesTest of the formatter
+9052	tested	local-vars.yaml
+9000	tested	json-schema.yaml
+8998	tested	json-schema.yaml
+8918	tested	rule-index.yaml
+8910	tested	json-schema.yaml
+8897	tested	type-errors.yaml
+8896	irrelevant	rego4k has no REPL
+8894	tested	OpaIssuesTest of the formatter
+8890	irrelevant	A problem of OPA's debug adapter
+8860	tested	rule-forms.yaml
+8859	tested	membership.yaml
+8854	irrelevant	rego4k builds no bundle from entrypoint annotations
+8828	irrelevant	Memory of the Go process
+8824	irrelevant	OPA's documentation
+8817	irrelevant	Memory of the Go process
+8814	irrelevant	OPA's container image
+8804	tested	OpaIssuesTest of the formatter
+8797	irrelevant	rego4k has no store that compiles modules again
+8792	irrelevant	The User-Agent of OPA's HTTP client
+8765	tested	OpaIssuesTest of the formatter
+8743	irrelevant	A change of Go's encoding/json. The cases of json-unmarshal.yaml test the results
+8719	tested	unsafe-vars.yaml
+8717	tested	type-errors.yaml
+8692	tested	OpaBuiltinsTest compares the types of all builtins with OPA
+8630	irrelevant	OPA's decision logs in Grafana
+8558	tested	OpaIssuesTest of the formatter
+8531	tested	SignedBundleTest: the key comes from the kid header or the keyid claim if the config has no key ID
+8473	irrelevant	rego4k gets no bundles from services
+8465	irrelevant	A schema of rego4k cannot refer to a file
+8461	tested	compile-checks.yaml
+8459	irrelevant	OPA's container image
+8445	irrelevant	OPA's container image
+8431	irrelevant	OPA's site
+8387	tested	not.yaml
+8385	irrelevant	rego4k has no optimized build
+8369	irrelevant	rego4k has no optimized build
+8363	irrelevant	A data race of Go code
+8326	tested	units.yaml
+8321	irrelevant	OPA's in-memory store
+8302	tested	safety-order.yaml
+8284	irrelevant	rego4k has no optimized build
+8272	tested	arrays.yaml
+8266	irrelevant	The speed of the Go evaluator
+8255	fixed	recursion.yaml
+8243	tested	parse-errors.yaml
+8215	irrelevant	rego4k has no discovery
+8208	irrelevant	A dependency of OPA
+8197	irrelevant	The version of an OPA extension
+8162	tested	template-vars.yaml
+8158	irrelevant	The AST of rego4k is immutable
+8157	tested	template-vars.yaml
+8156	tested	OpaIssuesTest of the formatter
+8124	irrelevant	rego4k evaluates no Wasm
+8123	irrelevant	rego4k has no decision logs
+8093	irrelevant	OPA's documentation
+8081	irrelevant	rego4k has no polling configuration
+8070	irrelevant	An OPA build with no OCI
+8049	irrelevant	OPA's site
+8026	irrelevant	OPA's site
+8021	irrelevant	rego4k has no discovery
+8018	tested	strings.yaml
+8016	irrelevant	OPA's site
+8014	irrelevant	A Go type of OPA's test runner
+8009	irrelevant	A data race of Go code
+7997	irrelevant	A question about the result of the partial evaluation
+7992	tested	sets.yaml
+7989	tested	LocationTest: the text of a location is the text of the whole node
+7973	irrelevant	rego4k evaluates no Wasm
+7956	irrelevant	rego4k has no REPL
+7938	irrelevant	rego4k evaluates no Wasm
+7935	tested	unsafe-vars.yaml
+7931	tested	render-template.yaml
+7870	irrelevant	A panic of OPA's loader. ReloadTest tests the reload of the bundles of rego4k
+7869	irrelevant	rego4k has no bundle plugin
+7863	irrelevant	OPA's site
+7850	irrelevant	rego4k has no exec command
+7840	irrelevant	rego4k has no exec command
+7831	irrelevant	rego4k has no configuration file
+7830	irrelevant	rego4k test has no --var-values
+7802	tested	sets.yaml
+7764	tested	x509-verify-chains.yaml: the chains with an intermediate certificate as a root
+7759	irrelevant	rego4k evaluates no Wasm
+7758	irrelevant	OPA's container image
+7755	irrelevant	OPA's site
+7754	irrelevant	OPA's site
+7749	tested	jwt.yaml
+7742	tested	OpaIssuesTest of the formatter
+7735	irrelevant	The default address of OPA's container
+7729	irrelevant	OPA's site
+7725	tested	json-text.yaml
+7710	irrelevant	OPA's site
+7705	irrelevant	OPA's documentation
+7699	irrelevant	A dependency of OPA. The cases of graphql.yaml test the messages
+7679	tested	types.yaml
+7667	irrelevant	A data race of Go code
+7656	tested	composites.yaml
+7647	tested	print.yaml
+7646	irrelevant	rego4k has no bundle plugin
+7627	irrelevant	A dependency of OPA
+7622	tested	graphql.yaml
+7605	irrelevant	OPA's site
+7604	irrelevant	OPA's site
+7603	irrelevant	OPA's site
+7590	irrelevant	A test of OPA
+7588	irrelevant	rego4k supports only Rego v1
+7586	irrelevant	A test of OPA
+7579	irrelevant	OPA's playground
+7571	tested	types.yaml
+7565	tested	OpaIssuesTest of the formatter
+7564	irrelevant	rego4k has no decision logs
+7562	irrelevant	rego4k has no decision logs
+7550	tested	type-errors.yaml
+7543	tested	local-vars.yaml
+7530	tested	time.yaml
+7526	irrelevant	rego4k has no decision logs
+7518	irrelevant	OPA's container image
+7492	irrelevant	rego4k has no status plugin
+7490	tested	The commands of ComparisonWithOpaTest have time.now_ns() in a partial evaluation
+7471	irrelevant	The build of OPA
+7463	tested	type-errors.yaml
+7461	irrelevant	rego4k reads no OCI images
+7459	irrelevant	rego4k has no inspect command
+7452	irrelevant	OPA's site
+7438	irrelevant	rego4k test has no JSON output
+7433	tested	rule-forms.yaml
+7415	irrelevant	rego4k evaluates no IR
+7409	irrelevant	rego4k supports only Rego v1
+7399	tested	data-refs.yaml
+7360	irrelevant	OPA's documentation
+7347	irrelevant	OPA's Go API
+7346	irrelevant	OPA's container image
+7321	irrelevant	rego4k has no optimized build
+7320	irrelevant	OPA's documentation
+7310	tested	every.yaml
+7304	irrelevant	The default address of OPA's container
+7301	irrelevant	rego4k has no REPL
+7297	irrelevant	rego4k supports only Rego v1
+7291	irrelevant	rego4k has no bench command
+7282	tested	DataApiContract: a part with a backslash
+7276	irrelevant	Gatekeeper
+7275	tested	type-errors.yaml
+7273	tested	types.yaml
+7269	tested	arithmetic.yaml
+7266	irrelevant	The speed of the Go evaluator
+7264	irrelevant	OPA's documentation
+7262	irrelevant	OPA's documentation
+7256	irrelevant	OPA's documentation
+7255	tested	parse-errors.yaml
+7248	irrelevant	rego4k supports only Rego v1
+7238	irrelevant	A test of OPA
+7220	tested	OpaPartialEvaluationTest
+7207	fixed	units.yaml
+7205	irrelevant	rego4k test has no --bench
+7200	tested	units.yaml
+7197	tested	compile-checks.yaml
+7189	irrelevant	rego4k reads no OCI images
+7186	irrelevant	rego4k has no store that bundles share
+7185	irrelevant	A question about a configuration
+7182	tested	conflicts.yaml
+7174	irrelevant	rego4k has no status plugin
+7157	irrelevant	rego4k compiles no Wasm
+7141	tested	jwt.yaml
+7136	irrelevant	rego4k check has no --ignore
+7128	tested	LocationTest: the text of a location is the text of the whole node
+7127	tested	The commands of ComparisonWithOpaTest have an unknown that is not a ref
+7117	irrelevant	A panic of Go code with no reproduction
+7116	tested	types.yaml
+7115	irrelevant	A plugin of OPA
+7092	irrelevant	rego4k reads no OCI images
+7090	tested	annotation-fields.yaml
+7050	tested	annotations.yaml
+7049	irrelevant	A question about Kubernetes
+7038	irrelevant	A test of OPA
+7032	tested	print.yaml
+7011	fixed	json-schema.yaml: a schema with many definitions; DeepNestingTest: json.match_schema with a chain of refs
+6999	tested	OpaIssuesTest of the formatter
+6991	irrelevant	rego4k evaluates no Wasm
+6988	fixed	EvalInputTest: an input can have a byte order mark
+6986	irrelevant	OPA's site
+6979	tested	every.yaml
+6978	irrelevant	A test of OPA
+6973	irrelevant	rego4k does not write a module from its AST
+6946	irrelevant	rego4k has no inspect command
+6939	irrelevant	rego4k has no bundle plugin
+6930	tested	rule-forms.yaml
+6926	tested	data-refs.yaml
+6925	tested	jwt.yaml
+6910	irrelevant	A path of Windows drives in OPA's loader
+6909	irrelevant	rego4k has no optimized build
+6908	irrelevant	The speed of OPA's cache of globs. PatternCache has OPA's limit now
+6905	irrelevant	rego4k has no tracing of requests
+6904	irrelevant	The HTTP server of OPA. http4k reads a chunked request
+6897	tested	compile-checks.yaml: two default rules in two modules
+6893	irrelevant	rego4k gets no bundles from services
+6892	irrelevant	A question about a configuration
+6887	tested	complete-rules.yaml
+6883	irrelevant	rego4k has no decision logs
+6872	irrelevant	rego4k supports only Rego v1
+6860	tested	LocationTest: the text of a location is the text of the whole node
+6854	tested	yaml.yaml
+6849	irrelevant	rego4k has no bundle plugin
+6840	tested	type-errors.yaml
+6833	tested	keywords.yaml
+6829	tested	graphql.yaml
+6828	fixed	PatternCacheTest
+6816	tested	The directory tests/builtin-errors of ComparisonWithOpaTest
+6813	fixed	recursion.yaml
+6812	irrelevant	rego4k has no inspect command
+6804	irrelevant	rego4k has no authorizer, and its server does not decode gzip
+6803	fixed	BundleTest: a data file at the root with a value that is not an object is an error
+6798	irrelevant	A rule about the scope of an annotation for opa build
+6795	irrelevant	The speed of the Go evaluator
+6794	irrelevant	rego4k compiles no Wasm
+6790	tested	every.yaml
+6787	irrelevant	OPA's Go API
+6783	irrelevant	OPA's documentation
+6780	tested	queries.yaml
+6779	irrelevant	The text of the location of an annotation in OPA's AST JSON, which rego4k does not give
+6777	irrelevant	A dependency of OPA
+6770	irrelevant	rego4k has no inspect command
+6769	irrelevant	A data race of Go code
+6768	irrelevant	A question about a policy of Rego v0
+6766	tested	OpaIssuesTest of the formatter
+6765	fixed	providers.yaml
+6762	tested	every.yaml
+6759	irrelevant	rego4k has no cache of http.send responses that stays after a query
+6757	irrelevant	OPA's documentation
+6753	irrelevant	Memory of the Go process
+6751	tested	types.yaml
+6749	tested	The commands of ComparisonWithOpaTest have a missing file
+6742	irrelevant	A question about the specification of annotations
+6740	irrelevant	The speed of the Go evaluator
+6736	tested	types.yaml
+6727	irrelevant	OPA's documentation
+6720	irrelevant	An OPA release
+6716	tested	object-subset.yaml
+6714	tested	parse-errors.yaml
+6704	tested	data-refs.yaml
+6701	tested	keywords.yaml
+6697	irrelevant	rego4k has no discovery
+6687	irrelevant	OPA's site
+6685	irrelevant	rego4k has no deps command
+6661	irrelevant	rego4k compiles no Wasm
+6660	tested	keywords.yaml
+6652	tested	keywords.yaml
+6651	irrelevant	rego4k has no tracing of requests
+6615	tested	json-schema.yaml
+6614	tested	json-schema.yaml
+6613	irrelevant	rego4k has no exec command
+6591	irrelevant	rego4k has no inspect command
+6590	irrelevant	rego4k reads no OCI images
+6588	tested	sets.yaml; OpaIssuesTest of the formatter
+6587	tested	annotations.yaml
+6585	irrelevant	A question with no reproduction
+6584	irrelevant	rego4k has no store that bundles share
+6580	irrelevant	rego4k reads no OCI images
+6566	tested	complete-rules.yaml
+6563	tested	parse-errors.yaml
+6557	irrelevant	OPA's site
+6536	irrelevant	rego4k supports only Rego v1
+6533	irrelevant	A dependency of OPA
+6531	irrelevant	rego4k test has no coverage
+6529	irrelevant	rego4k has no optimized build
+6523	tested	json-schema.yaml
+6514	irrelevant	rego4k has no size limit of a bundle. BundleArchiveTest tests the size in a tar header
+6509	irrelevant	A field of OPA's Go AST
+6487	tested	sprintf.yaml
+6486	irrelevant	A question about partial evaluation with no reproduction
+6483	tested	data-refs.yaml
+6467	tested	OpaIssuesTest of the formatter
+6457	irrelevant	rego4k has no inspect command
+6450	irrelevant	rego4k has no optimized build

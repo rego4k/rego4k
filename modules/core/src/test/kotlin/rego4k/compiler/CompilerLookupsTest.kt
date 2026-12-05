@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
-import rego4k.compiler.checks.RuleGraph
-import rego4k.compiler.checks.RulePath
+import rego4k.compiler.checks.graphs.RuleGraph
+import rego4k.compiler.checks.graphs.RulePath
 import rego4k.compiler.checks.safevars.isGeneratedVar
 import rego4k.compiler.typecheck.environments.TypeTree
 import rego4k.parser.grammar.Parser

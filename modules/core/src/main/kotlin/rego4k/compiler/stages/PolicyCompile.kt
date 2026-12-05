@@ -11,10 +11,10 @@ import rego4k.compiler.alwaysDefined
 import rego4k.compiler.checks.CompileErrors
 import rego4k.compiler.checks.FunctionCalls
 import rego4k.compiler.checks.LocalVars
-import rego4k.compiler.checks.RuleGraph
-import rego4k.compiler.checks.RulePath
+import rego4k.compiler.checks.graphs.RuleGraph
+import rego4k.compiler.checks.graphs.RulePath
 import rego4k.compiler.checks.WithTargets
-import rego4k.compiler.checks.recursion
+import rego4k.compiler.checks.graphs.recursion
 import rego4k.compiler.checks.ruleConflicts
 import rego4k.compiler.checks.safevars.DynamicTerms
 import rego4k.compiler.checks.safevars.Expansion
@@ -34,6 +34,7 @@ import rego4k.compiler.resolution.Resolver
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.resolution.resolveDefault
 import rego4k.compiler.resolution.resolveDefined
+import rego4k.compiler.rootOverrides
 import rego4k.compiler.rootShadows
 import rego4k.compiler.typecheck.TypedRule
 import rego4k.errors.RegoException
@@ -101,10 +102,11 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
 
     /**
      * Examines the args of functions that are `input` or `data` (`rootShadows` in `Globals.kt`). Then examines the names
-     * of the imports of each module (`duplicateImports` in `Globals.kt`). These errors do not stop the compile.
+     * of rules, vars and imports (`rootOverrides` and `duplicateImports`). These errors do not stop the compile.
      */
     private fun checkGlobals() {
         errors.stage(rootShadows(modules))
+        errors.recoverable(rootOverrides(modules))
         errors.recoverable(duplicateImports(modules))
     }
 
@@ -214,7 +216,7 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
         return typed
     }
 
-    /** Examines the recursion of rules (`checks/Recursion.kt`). */
+    /** Examines the recursion of rules (`checks/graphs/Recursion.kt`). */
     private fun checkRecursion(graph: RuleGraph) {
         errors.stage(recursion(graph))
     }

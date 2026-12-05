@@ -203,3 +203,8 @@ cases:
   query: "x := [time.parse_duration_ns(\"1.h\"), time.parse_duration_ns(\".5h\"), time.parse_duration_ns(\"+.5s\")]"
   want_result:
   - x: [3600000000000, 1800000000000, 500000000]
+- note: "time/a year that is too far for nanoseconds (#7530)"
+  query: "x := time.parse_ns(\"2006-01-02T15:04:05Z\", \"2336-01-02T15:04:05Z\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: time outside of valid range"
