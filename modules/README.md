@@ -68,7 +68,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 ├── sources                 `Source`: gives a document one node at a time, when the policy reads it
 │   ├── builders            `FieldsSource` and `ObjectSource`: sources that fetch each key only when the policy reads it
 │   ├── lazies              `LazyDocument`, and the lazy objects and arrays of a source
-│   └── reads               `Read`, `ReadRecorder` and `ReadRecord`: the parts of a document that an evaluation read
+│   └── reads               `Read`, `ReadRecord` and `DirtyCheck`: the parts of a document that an evaluation read
 ├── errors                  `RegoException`: an error with an OPA error code
 ├── types                   The types of values, as OPA's type checker sees them
 ├── ast                     The nodes of a parsed module: `Module`, `Import`, `Rule`, `Head`, `Expr` and `With`
