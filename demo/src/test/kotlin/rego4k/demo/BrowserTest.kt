@@ -201,8 +201,9 @@ class BrowserTest {
                 browser.open(base, "/policies/default/decisions?example=carol-deletes-a-user")
                 browser.click("decide", "document.querySelectorAll('#decision pre').length > 0")
             },
+            "signed-decisions" to { browser, base -> browser.open(base, "/signed-decisions") },
             "verification" to { browser, base ->
-                browser.open(base, "/policies/default/decisions?example=carol-deletes-a-user")
+                browser.open(base, "/policies/default/signed-decisions?example=carol-deletes-a-user")
                 browser.click("decide", "document.getElementById('verify') !== null")
                 browser.click("verify", "document.getElementById('cosign-command') !== null")
                 browser.eval("document.getElementById('verification').scrollIntoView()")

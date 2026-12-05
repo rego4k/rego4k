@@ -232,7 +232,7 @@ class DemoTest {
         driver.findElement(By.id("example-carol-deletes-a-user")).click()
         driver.findElement(By.id("decide")).click()
         assertEquals("/policies/default/decisions?example=carol-deletes-a-user", driver.currentUrl)
-        assertEquals("Decisions: RBAC for an HTTP API - rego4k demo", driver.title)
+        assertEquals("Unsigned decisions: RBAC for an HTTP API - rego4k demo", driver.title)
         assertEquals(example("default", "carol-deletes-a-user"), input())
         assertTrue(driver.findElements(By.cssSelector("#colours-input .tok-string")).isNotEmpty())
     }
@@ -273,13 +273,13 @@ class DemoTest {
         driver.findElement(By.cssSelector("#bundle-choice summary")).click()
         driver.findElement(By.id("bundle-kubernetes")).click()
         assertEquals("/policies/kubernetes/decisions", driver.currentUrl)
-        assertEquals("Decisions: Kubernetes admission - rego4k demo", driver.title)
+        assertEquals("Unsigned decisions: Kubernetes admission - rego4k demo", driver.title)
         assertEquals(listOf("kubernetes"), chosenBundle())
         assertEquals(example("kubernetes", "compliant-pod"), input())
         assertEquals("Example: compliant-pod", text("example-description"))
         assertTrue(text("decisions").contains("/bundles/kubernetes/v1/data/kubernetes/admission/review")) { text("decisions") }
         driver.findElement(By.id("decide")).click()
-        assertEquals(listOf("200 OK", "200 OK"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
+        assertEquals(listOf("200 OK"), statuses())
         // The link of the chosen bundle opens it again, with its first example.
         type("{}")
         driver.findElement(By.id("bundle-kubernetes")).click()
@@ -314,14 +314,14 @@ class DemoTest {
             driver.get(page)
             driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Decisions" }.click()
             assertEquals("/policies/default/decisions", driver.currentUrl) { page }
-            assertEquals("Decisions: RBAC for an HTTP API - rego4k demo", driver.title)
+            assertEquals("Unsigned decisions: RBAC for an HTTP API - rego4k demo", driver.title)
             assertEquals(listOf("default"), chosenBundle())
             assertEquals(example("default", "alice-edits-a-report"), input())
             assertEquals("Example: alice-edits-a-report", driver.findElement(By.cssSelector("#example-description h2")).text)
             assertEquals("docs-decisions", driver.findElement(By.cssSelector(".docs-link")).getDomAttribute("id"))
         }
         driver.findElement(By.id("decide")).click()
-        assertTrue(text("signed").contains("\"entrypoint\": \"httpapi/authz/decision\"")) { text("signed") }
+        assertTrue(text("result").contains("\"allow\": ")) { text("result") }
     }
 
     @Test
@@ -333,22 +333,23 @@ class DemoTest {
     }
 
     @Test
-    fun `Decide shows the decision and the signed decision`() {
+    fun `Decide shows the decision of the Data API`() {
         driver.get("/policies/default/decisions?example=carol-deletes-a-user")
         driver.findElement(By.id("decide")).click()
         assertTrue(text("result").contains("\"allow\": true")) { text("result") }
         assertTrue(driver.findElements(By.cssSelector("#result .tok-string")).map { it.text }.contains("\"allow\""))
-        assertEquals(listOf("200 OK", "200 OK"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
-        assertTrue(driver.findElements(By.cssSelector("#decision .time")).all { it.text.endsWith(" ms") })
-        assertTrue(text("signed").contains("\"entrypoint\": \"httpapi/authz/decision\"")) { text("signed") }
-        assertTrue(text("signed").contains("\"subject\": \"visitor\"")) { text("signed") }
+        assertEquals(listOf("200 OK"), statuses())
+        assertTrue(driver.findElement(By.cssSelector("#decision .time")).text.endsWith(" ms"))
     }
+
+    private fun statuses() = driver.findElements(By.cssSelector("#decision .status")).map { it.text }
 
     @Test
     fun `before Decide, the page has no Verify button, and Verify after Decide shows a valid decision with its digests`() {
         driver.get("/policies/default")
         driver.findElement(By.id("example-carol-deletes-a-user")).click()
         driver.findElement(By.id("decide")).click()
+        driver.findElement(By.linkText("Signed")).click()
         assertTrue(driver.findElements(By.id("verify")).isEmpty())
         driver.findElement(By.id("decide")).click()
         assertTrue(text("verification").contains("Verify the envelope")) { text("verification") }
@@ -361,7 +362,7 @@ class DemoTest {
 
     @Test
     fun `Verify gives the files and the cosign command, and the input file is the canonical input that the subject digests`() {
-        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
+        driver.get("/policies/default/signed-decisions?example=carol-deletes-a-user")
         driver.findElement(By.id("decide")).click()
         driver.findElement(By.id("verify")).click()
         assertEquals(COSIGN, text("cosign-command"))
@@ -375,7 +376,7 @@ class DemoTest {
 
     @Test
     fun `after a change of the input, Verify tells that the input digest is not the digest of the input on the page`() {
-        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
+        driver.get("/policies/default/signed-decisions?example=carol-deletes-a-user")
         driver.findElement(By.id("decide")).click()
         type("""{"user": "bob", "method": "DELETE", "path": "/users/dave"}""")
         driver.findElement(By.id("verify")).click()
@@ -388,7 +389,7 @@ class DemoTest {
 
     @Test
     fun `an envelope that is not valid gives the reason`() {
-        val response = demo(Request(POST, "/policies/default/decisions/verify").header("Content-Type", "application/json").body("""{"input": "{}", "envelope": "{}"}"""))
+        val response = demo(Request(POST, "/policies/default/signed-decisions/verify").header("Content-Type", "application/json").body("""{"input": "{}", "envelope": "{}"}"""))
         assertTrue(response.bodyString().contains("Not valid: the envelope has no array signatures")) { response.bodyString() }
     }
 
@@ -428,8 +429,12 @@ class DemoTest {
         driver.get("/policies/expenses/decisions?example=self-approval")
         driver.findElement(By.id("decide")).click()
         assertTrue(text("result").contains("only erin, the manager of carol, can approve")) { text("result") }
-        assertEquals(listOf("200 OK", "500 Internal Server Error"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
-        assertTrue(text("signed").contains("the query called an impure builtin")) { text("signed") }
+        assertEquals(listOf("200 OK"), statuses())
+        driver.findElement(By.linkText("Signed")).click()
+        driver.findElement(By.id("decide")).click()
+        assertEquals(listOf("500 Internal Server Error"), statuses())
+        assertTrue(text("result").contains("the query called an impure builtin")) { text("result") }
+        assertTrue(driver.findElements(By.id("verify")).isEmpty())
     }
 
     @Test
@@ -489,11 +494,8 @@ class DemoTest {
         driver.findElement(By.id("example-carol-deletes-a-user")).click()
         driver.findElement(By.id("decide")).click()
         assertEquals(listOf("docs-decisions https://rego4k.dev/docs/server/#the-hosted-bundles"), links())
-        driver.findElement(By.id("decide")).click()
-        assertEquals(
-            listOf("docs-decisions https://rego4k.dev/docs/server/#the-hosted-bundles", "docs-signed-decision https://rego4k.dev/decision/v2/"),
-            links(),
-        )
+        driver.findElement(By.linkText("Signed")).click()
+        assertEquals(listOf("docs-signed-decision https://rego4k.dev/decision/v2/"), links())
         driver.findElement(By.id("open-debugger")).click()
         val debugger = listOf("docs-debugger https://rego4k.dev/docs/debugger/", "docs-editor https://rego4k.dev/guides/debugger/#step-through-a-policy")
         assertEquals(debugger, links())
@@ -616,7 +618,7 @@ class DemoTest {
 
     @Test
     fun `each page loads the fonts and the tokens of the design system, then the tokens of the modules, and nothing from another host except Fontshare`() {
-        val pages = listOf("/", "/policies/kubernetes", "/policies/default/decisions", "/debugger/", "/shaking/", "/openapi")
+        val pages = listOf("/", "/policies/kubernetes", "/policies/default/decisions", "/policies/default/signed-decisions", "/debugger/", "/shaking/", "/openapi")
         for (page in pages) {
             driver.get(page)
             val stylesheets = driver.findElements(By.cssSelector("link[rel=stylesheet]")).map { it.getAttribute("href") }

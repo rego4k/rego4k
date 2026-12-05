@@ -41,6 +41,16 @@ import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.directories.BundleDirectory
 import rego4k.demo.directories.DemoDirectory
 import rego4k.demo.directories.DirectoryException
+import rego4k.demo.pages.decisions.DecisionKind
+import rego4k.demo.pages.decisions.Decisions
+import rego4k.demo.pages.decisions.ENVELOPE
+import rego4k.demo.pages.decisions.NEW_EXAMPLE
+import rego4k.demo.pages.decisions.PURE
+import rego4k.demo.pages.decisions.SIGNED_INPUT
+import rego4k.demo.pages.decisions.VALUES
+import rego4k.demo.pages.decisions.decision
+import rego4k.demo.pages.decisions.decisionPage
+import rego4k.demo.pages.decisions.decisions
 import rego4k.demo.verifications.DemoKeys
 import rego4k.demo.verifications.Verification
 import rego4k.signing.verifier.bundles.BundleName
@@ -62,25 +72,26 @@ import rego4k.values.Str
  * - `POST /policies/{name}/examples/{example}`: choose an example. The response replaces the element `example`.
  * - `POST /policies/{name}/files/{path}`: show the file with the path in the code view. The response replaces the
  *   element `files`.
+ * - `GET /debug`: a redirect to the debugger with the first bundle and its first example. The navigation opens it.
+ * - `POST /policies/{name}/api/texts/input`: the errors of the input, after a change of its text (see `textEditor`).
+ *   The editor sends this action to a path relative to the page of the decisions.
+ *
+ * Each [DecisionKind] has its own page of the decisions. The paths of the unsigned decisions are these. The paths of the
+ * signed decisions have `signed-decisions` in place of `decisions`:
  * - `GET /decisions?bundle={name}&example={example}`: a redirect to the page of the decisions of the bundle, or of the
  *   first bundle if there is no parameter `bundle`. The choice of the bundle on the page of the decisions sends it.
- * - `GET /debug`: a redirect to the debugger with the first bundle and its first example. The navigation opens it.
  * - `GET /policies/{name}/decisions?example={example}`: the page of the decisions, with the input of the example, or
  *   of the first example if there is no parameter `example`.
  * - `POST /policies/{name}/decisions`: ask the decision server for the decision of the input in the signals. The
- *   response replaces the element `decision`. If the input is not JSON, the page does not call the server.
- *   If the signal `pure` is true, the page also evaluates the decision with only the pure and the provided builtins
- *   (see [PureDecisions]). The signal `values` chooses the values of the signed decision: "" for the hashes only, or
- *   `input,policy`. The response also patches the signal `envelope` with the DSSE envelope of the signed decision, or "" if the server
- *   did not sign it.
- * - `POST /policies/{name}/decisions/verify`: verify the envelope in the signal `envelope` (see [Verification]), and
- *   compare its digests with the input in the signals. The response replaces the element `verification`.
+ *   response replaces the element `decision`. If the input is not JSON, the page does not call the server (see [decide]).
  * - `POST /policies/{name}/decisions/examples`: save the input in the signals as a new example with the name in the
  *   signal `newExample`. The response replaces the element `decisions`.
  * - `POST /policies/{name}/decisions/examples/{example}`: copy the example into the signal `input`. The response
  *   patches the signal and replaces the element `decisions`.
- * - `POST /policies/{name}/api/texts/input`: the errors of the input, after a change of its text (see `textEditor`).
- *   The editor sends this action to a path relative to the page of the decisions.
+ *
+ * Only the signed decisions have this path:
+ * - `POST /policies/{name}/signed-decisions/verify`: verify the envelope in the signal `envelope` (see [Verification]),
+ *   and compare its digests with the input in the signals. The response replaces the element `verification`.
  */
 @OptIn(Rego4kVolatile::class)
 class PolicyPages(
@@ -117,39 +128,11 @@ class PolicyPages(
             val file = policy?.file(request.path("path")!!)
             if (policy == null || file == null) notFound else patch { files(policy, file) }
         },
-        DECISIONS bind GET to { request ->
-            val name = request.query("bundle") ?: directory.bundles().firstOrNull()?.name
-            val policy = name?.let(::policy)
-            when {
-                name == null -> redirect("/")
-                policy == null -> notFound
-                else -> redirect(request.query("example")?.let(policy::example)?.let(policy::decisionsUrl) ?: policy.decisionsPath)
-            }
-        },
         DEBUG bind GET to {
             val policy = policies().first.firstOrNull()
             redirect(policy?.examples?.firstOrNull()?.let(policy::debuggerUrl) ?: DEBUGGER)
         },
-        "/policies/{name}/decisions" bind GET to { request ->
-            val policy = policy(request.path("name")!!)
-            val example = request.query("example")?.let { policy?.example(it) } ?: policy?.examples?.firstOrNull()
-            if (policy == null) notFound else html(decisionPage(policy, names(), example, input(example?.text ?: "{}"), signedInput))
-        },
-        "/policies/{name}/decisions" bind POST to { request ->
-            val policy = policy(request.path("name")!!)
-            val input = input(signal(request, Field.INPUT.signal))
-            when {
-                policy == null -> notFound
-                input.errors.isNotEmpty() -> patch(envelopeSignal("")) { decision(policy, input, emptyList(), null) }
-                else -> {
-                    val calls = calls.of(policy, input.text, if (signedInput) optionalSignal(request, SIGNED_INPUT) else "", optionalSignal(request, VALUES))
-                    val signed = calls.firstOrNull { it.id == Decisions.SIGNED && it.response.status == OK }
-                    val pure = if (flag(request, PURE)) pureDecision(policy, input.text) else null
-                    patch(envelopeSignal(signed?.response?.bodyString().orEmpty())) { decision(policy, input, calls, pure) }
-                }
-            }
-        },
-        "/policies/{name}/decisions/verify" bind POST to { request ->
+        "/policies/{name}${DecisionKind.SIGNED.path}/verify" bind POST to { request ->
             val policy = policy(request.path("name")!!)
             val envelope = signal(request, ENVELOPE)
             val input = input(signal(request, Field.INPUT.signal))
@@ -162,7 +145,28 @@ class PolicyPages(
                 }
             }
         },
-        "/policies/{name}/decisions/examples" bind POST to { request ->
+        "/policies/{name}/${Action.text(Field.INPUT).path}" bind POST to { request -> patch { errors(COMPONENTS, input(signal(request, Field.INPUT.signal))) } },
+        routes(DecisionKind.entries.map(::decisionRoutes)),
+    ))
+
+    /** The routes of the page of the decisions of the [kind]. */
+    private fun decisionRoutes(kind: DecisionKind): RoutingHttpHandler = routes(
+        kind.path bind GET to { request ->
+            val name = request.query("bundle") ?: directory.bundles().firstOrNull()?.name
+            val policy = name?.let(::policy)
+            when {
+                name == null -> redirect("/")
+                policy == null -> notFound
+                else -> redirect(policy.decisionsUrl(kind, request.query("example")?.let(policy::example)))
+            }
+        },
+        "/policies/{name}${kind.path}" bind GET to { request ->
+            val policy = policy(request.path("name")!!)
+            val example = request.query("example")?.let { policy?.example(it) } ?: policy?.examples?.firstOrNull()
+            if (policy == null) notFound else html(decisionPage(kind, policy, names(), example, input(example?.text ?: "{}"), signedInput))
+        },
+        "/policies/{name}${kind.path}" bind POST to { request -> decide(kind, request) },
+        "/policies/{name}${kind.path}/examples" bind POST to { request ->
             val name = request.path("name")!!
             val input = input(signal(request, Field.INPUT.signal))
             val example = signal(request, NEW_EXAMPLE)
@@ -176,16 +180,42 @@ class PolicyPages(
                 }
             }
             val policy = policy(name)
-            if (policy == null) notFound else patch { decisions(policy, names(), policy.example(example), input, emptyList(), status, signedInput) }
+            if (policy == null) notFound else patch { decisions(kind, policy, names(), policy.example(example), input, status, signedInput) }
         },
-        "/policies/{name}/decisions/examples/{example}" bind POST to { request ->
+        "/policies/{name}${kind.path}/examples/{example}" bind POST to { request ->
             val policy = policy(request.path("name")!!)
             val example = policy?.example(request.path("example")!!)
             if (policy == null || example == null) notFound
-            else patch(inputSignal(example.text)) { decisions(policy, names(), example, input(example.text), emptyList(), null, signedInput) }
+            else patch(inputSignal(example.text)) { decisions(kind, policy, names(), example, input(example.text), null, signedInput) }
         },
-        "/policies/{name}/${Action.text(Field.INPUT).path}" bind POST to { request -> patch { errors(COMPONENTS, input(signal(request, Field.INPUT.signal))) } },
-    ))
+    )
+
+    /**
+     * The decision of the [kind] for the input in the signals of the [request], as an event that replaces the element
+     * `decision`. If the input is not JSON, the page does not call the server.
+     * - An unsigned decision: if the signal `pure` is true, the page also evaluates the decision with only the pure and the
+     *   provided builtins (see [PureDecisions]).
+     * - A signed decision: the signal `values` chooses its values, "" for the hashes only or `input,policy`. The response
+     *   also patches the signal `envelope` with the DSSE envelope, or "" if the server did not sign the decision.
+     */
+    private fun decide(kind: DecisionKind, request: Request): Response {
+        val policy = policy(request.path("name")!!) ?: return notFound
+        val input = input(signal(request, Field.INPUT.signal))
+        val valid = input.errors.isEmpty()
+        return when (kind) {
+            DecisionKind.UNSIGNED -> {
+                val call = if (valid) calls.unsigned(policy, input.text) else null
+                val pure = if (valid && flag(request, PURE)) pureDecision(policy, input.text) else null
+                patch { decision(policy, input, call, pure) }
+            }
+            DecisionKind.SIGNED -> {
+                val upstream = if (signedInput) optionalSignal(request, SIGNED_INPUT) else ""
+                val call = if (valid) calls.signed(policy, input.text, upstream, optionalSignal(request, VALUES)) else null
+                val envelope = call?.response?.takeIf { it.status == OK }?.bodyString().orEmpty()
+                patch(envelopeSignal(envelope)) { decision(policy, input, call, null) }
+            }
+        }
+    }
 
     /**
      * The decision of the [policy] for the JSON [input] with only the pure and the provided builtins (see [PureDecisions]).
@@ -282,23 +312,8 @@ private fun flag(request: Request, name: String): Boolean = Body.string(ContentT
 /** The name of a new example: it is the name of a file and a part of a URL. */
 private val EXAMPLE_NAME = Regex("[a-z0-9][a-z0-9-]{0,63}")
 
-/** The JSON of the signals with the input [text], as `data-signals` and a patch of the signals give them. */
-internal fun inputSignal(text: String): String = JsonWriter.write(Obj.of(Field.INPUT.signal to Str(text)), escapeHtml = false).toString()
+/** The JSON of the signal with the input [text], as a patch of the signals gives it. */
+private fun inputSignal(text: String): String = JsonWriter.write(Obj.of(Field.INPUT.signal to Str(text)), escapeHtml = false).toString()
 
-/** The JSON of the signals with the [envelope] of the signed decision, as `data-signals` and a patch of the signals give them. */
-internal fun envelopeSignal(envelope: String): String = JsonWriter.write(Obj.of(ENVELOPE to Str(envelope)), escapeHtml = false).toString()
-
-/** The signal of the switch that also evaluates the decision with only the pure and the provided builtins. */
-internal const val PURE = "pure"
-
-/**
- * The signal of the choice of the values of the signed decision on the page of the decisions: "" for the hashes only,
- * or the items of [DEMO_INCLUSIONS] for the query parameter `include`.
- */
-internal const val VALUES = "values"
-
-/** The signal of the signed input of an upstream on the page of the decisions: a DSSE envelope, or "" for none. */
-internal const val SIGNED_INPUT = "signedInput"
-
-/** The signal of the DSSE envelope of the last signed decision on the page of the decisions, or "" if there is none. */
-internal const val ENVELOPE = "envelope"
+/** The JSON of the signal with the [envelope] of the signed decision, as a patch of the signals gives it. */
+private fun envelopeSignal(envelope: String): String = JsonWriter.write(Obj.of(ENVELOPE to Str(envelope)), escapeHtml = false).toString()

@@ -507,6 +507,9 @@ The modules are:
     entrypoints, `api/authz/decision` and `deployments/approval/decision` (`DemoBundles.firstToShake` and
     `firstEntrypoints`), so its first view deletes 252 of 408 lines and removes 10 of 18 files. The two share `has_role`.
     `DemoTest` drives all of it with `DatastarWebDriver`.
+  - The unsigned and the signed decisions have a page each: `/decisions` and `/signed-decisions` (2026-12-05). A choice at
+    the top of the page moves between them, with the same bundle and the same example. `DecisionKind` in
+    `pages/decisions/` gives the paths of both. The home page of the site links to `/signed-decisions`, so keep that URL.
   - The demo has the look of the site (2026-12-03). `demo.css` uses only the tokens, and it maps the custom properties
     of the debugger (`--bg`, `--panel`, `--tok-keyword`, `--mono` and so on) to the tokens on the `body`. Code is on
     the green block. `BrowserTest` checks each page at 390 and 1440 px in both themes, and `./gradlew :demo:shots`
@@ -1753,7 +1756,7 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    - `InputSigner` of `rego4k-signing-signer` signs an input on the JVM. The README of the verifier shows the steps for
      another language, with openssl and with `cosign attest-blob`.
    - Done later: the demo has the flags `--upstream-key` and `--upstream-algorithm` of `rego4k run --server`, or the
-     environment variables `UPSTREAM_KEYS` and `UPSTREAM_ALGORITHM`. With keys, the page of the decisions has a field
+     environment variables `UPSTREAM_KEYS` and `UPSTREAM_ALGORITHM`. With keys, the page of the signed decisions has a field
      for the signed input, and the signed input is optional. See "Signed input from an upstream" in the
      [README of the demo](demo/README.md).
 

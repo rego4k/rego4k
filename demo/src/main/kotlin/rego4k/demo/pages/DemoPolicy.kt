@@ -2,6 +2,7 @@ package rego4k.demo.pages
 
 import rego4k.debugger.signals.SourceFile
 import rego4k.demo.bundles.DemoMetadata
+import rego4k.demo.pages.decisions.DecisionKind
 import java.net.URLEncoder
 
 /**
@@ -31,26 +32,30 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     /** The path of the action that shows the [file] in the code view, for example `/policies/kubernetes/files/admission.rego`. */
     fun filePath(file: SourceFile): String = "$path/files/${file.name}"
 
-    /** The path of the page that asks the decision server for decisions, for example `/policies/kubernetes/decisions`. */
-    val decisionsPath: String get() = "$path/decisions"
+    /** The path of the page of the decisions of the [kind], for example `/policies/kubernetes/signed-decisions`. */
+    fun decisionsPath(kind: DecisionKind): String = path + kind.path
 
-    /** The URL of the page of the decisions with the input of the [example], for example `/policies/kubernetes/decisions?example=compliant-pod`. */
-    fun decisionsUrl(example: SourceFile): String = "$decisionsPath?example=${encode(example.exampleName)}"
+    /**
+     * The URL of the page of the decisions of the [kind] with the input of the [example], for example
+     * `/policies/kubernetes/decisions?example=compliant-pod`. Without an example, the page opens with the first one.
+     */
+    fun decisionsUrl(kind: DecisionKind, example: SourceFile?): String =
+        decisionsPath(kind) + example?.let { "?example=${encode(it.exampleName)}" }.orEmpty()
 
-    /** The path of the action that verifies the signed decision of the page of the decisions. */
-    val verifyPath: String get() = "$decisionsPath/verify"
+    /** The path of the action that verifies the decision of the page of the signed decisions. */
+    val verifyPath: String get() = "${decisionsPath(DecisionKind.SIGNED)}/verify"
 
-    /** The path of the action that saves the input of the page of the decisions as a new example. */
-    val newExamplePath: String get() = "$decisionsPath/examples"
+    /** The path of the action that saves the input of the page of the decisions of the [kind] as a new example. */
+    fun newExamplePath(kind: DecisionKind): String = "${decisionsPath(kind)}/examples"
 
-    /** The path of the action that copies the [example] into the input of the page of the decisions. */
-    fun examplePath(example: SourceFile): String = "$decisionsPath/examples/${example.exampleName}"
+    /** The path of the action that copies the [example] into the input of the page of the decisions of the [kind]. */
+    fun examplePath(kind: DecisionKind, example: SourceFile): String = "${newExamplePath(kind)}/${example.exampleName}"
 
-    /** The path of the [decision][DemoMetadata.decision] in the Data API of the bundle, for example `/bundles/default/v1/data/httpapi/authz/decision`. */
-    val dataPath: String get() = "/bundles/$name/v1/data/${metadata.decision}"
-
-    /** The path of the signed decision of the bundle, for example `/bundles/default/v1/signed/data/httpapi/authz/decision`. */
-    val signedPath: String get() = "/bundles/$name/v1/signed/data/${metadata.decision}"
+    /**
+     * The path of the [decision][DemoMetadata.decision] of the [kind] in the REST API of the bundle, for example
+     * `/bundles/default/v1/data/httpapi/authz/decision`.
+     */
+    fun apiPath(kind: DecisionKind): String = "/bundles/$name/${kind.api}/${metadata.decision}"
 
     /**
      * The query of the debugger: it binds the decision to the var `decision`, for example
@@ -66,14 +71,8 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     val shakingUrl: String get() = "$SHAKING?bundle=${encode(name)}&entrypoint=${encode(metadata.decision)}"
 }
 
-/**
- * The path that opens the page of the decisions of a bundle. Its query parameters `bundle` and `example` give the bundle
- * and the example. Without them, it opens the first bundle with its first example.
- */
-internal const val DECISIONS = "/decisions"
-
-/** The URL that opens the page of the decisions of the [bundle], for example `/decisions?bundle=kubernetes`. */
-internal fun decisionsOf(bundle: String): String = "$DECISIONS?bundle=${encode(bundle)}"
+/** The URL that opens the page of the decisions of the [kind] of the [bundle], for example `/decisions?bundle=kubernetes`. */
+internal fun decisionsOf(kind: DecisionKind, bundle: String): String = "${kind.path}?bundle=${encode(bundle)}"
 
 /** The path of the tree shaking page. Its query parameters `bundle` and `entrypoint` give the bundle and the entrypoint. */
 internal const val SHAKING = "/shaking/"

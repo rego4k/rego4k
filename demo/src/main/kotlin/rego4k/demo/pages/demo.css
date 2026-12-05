@@ -56,7 +56,6 @@ body {
 @media (max-width: 900px) { body.window #modules { display: none; } }
 .docs-link { color: var(--color-muted); text-decoration: none; }
 .docs-link:hover { color: var(--color-accent); text-decoration: underline; }
-#decision p.docs { margin: 0 0 var(--space-1); font-size: var(--text-xs); }
 #navigation .home .product { color: var(--color-muted); }
 #navigation .home svg { width: var(--mark-size); height: var(--mark-size); flex: none; }
 #navigation .home .brace { stroke: var(--color-accent); }
@@ -121,6 +120,12 @@ body {
 .decisions h1 a:hover { color: var(--color-accent); }
 .decisions h2 { font-size: var(--text-xs); margin: var(--space-2); color: var(--color-muted); font-weight: var(--weight-bold); }
 .decisions .explorer p, .decisions .explorer form { margin: var(--space-1) var(--space-2); }
+/* The choice of the kind of decision: the pages of the decisions as two links in one pill, as the control of the theme.
+   The link of the current page has the accent. */
+.decisions .kind-choice { display: flex; margin: var(--space-2); border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); overflow: hidden; }
+.decisions .kind-choice a { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--space-1) var(--space-2); font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-body); color: var(--color-muted); text-decoration: none; }
+.decisions .kind-choice a:hover { color: var(--color-text); }
+.decisions .kind-choice a[aria-current] { background: var(--color-accent-soft); color: var(--color-text); }
 /* The choice of the bundle: a list that opens below its summary, with a link to the decisions of each bundle. */
 .decisions .bundle-choice { margin: var(--space-1) var(--space-2) var(--space-2); font-size: var(--text-sm); }
 .decisions .bundle-choice summary { cursor: pointer; color: var(--color-muted); }
@@ -204,6 +209,7 @@ body {
 @media (pointer: coarse), (max-width: 900px) {
   .key-hint { display: none; }
   .page button, .page .button, .page .examples button, .decisions button, .page input, .decisions .new-example input { min-height: 44px; }
+  .decisions .kind-choice a { min-height: 44px; }
   .decisions .bundle-choice summary, .decisions .bundle-choice a { padding-block: 10px; }
   .page .policies li a { padding-block: 10px; }
   .decisions .switch, .docs-link, #modules .chip { display: inline-flex; align-items: center; min-height: 44px; }

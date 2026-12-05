@@ -17,6 +17,7 @@ object Robots {
 Disallow: /debugger/
 Disallow: /shaking/
 Disallow: /policies/*/decisions
+Disallow: /policies/*/signed-decisions
 Disallow: /v1/
 Disallow: /bundles/
 Disallow: /openapi.json

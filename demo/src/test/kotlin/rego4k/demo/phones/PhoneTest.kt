@@ -87,6 +87,18 @@ class PhoneTest {
     }
 
     @Test
+    fun `the choice of the kind of decision opens the signed decisions with Decide in view, and Decide scrolls to the signed decision`() {
+        follow("Decisions")
+        assertEquals(emptyList<String>(), hidden(listOf("kind-choice")))
+        browser.open(base, browser.text("[...document.querySelectorAll('#kind-choice a')].find(a => a.textContent === 'Signed').getAttribute('href')"))
+        assertEquals(emptyList<String>(), hidden(listOf("kind-choice", "decide")))
+        browser.click("decide", "scrollY > 0 && document.getElementById('verify') !== null && ${inView("#decision h2")}")
+        browser.click("verify", "document.getElementById('verification-result') !== null")
+        assertTrue(browser.text("document.getElementById('verification-result').textContent").startsWith("Valid:"))
+        assertEquals("", browser.errors())
+    }
+
+    @Test
     fun `the tree shaking page scrolls to the dry run after Shake, and to the file after a click on a file`() {
         follow("Tree shaking")
         assertEquals(emptyList<String>(), hidden(listOf("shake")))

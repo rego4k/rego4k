@@ -14,7 +14,7 @@ import rego4k.values.Obj
 import java.net.URI
 
 /**
- * The page of the decisions offers a signed decision with the hashes only, or with the values of the input and the
+ * The page of the signed decisions offers a signed decision with the hashes only, or with the values of the input and the
  * policy source. The demo never includes the data, and the page says why.
  */
 class SignedDecisionValuesTest {
@@ -28,17 +28,18 @@ class SignedDecisionValuesTest {
     private fun text(id: String) = driver.findElement(By.id(id)).text
 
     /** The predicate of the signed decision that the page shows. */
-    private fun predicate() = (JsonReader.parse(text("signed")) as Obj)["predicate"] as Obj
+    private fun predicate() = (JsonReader.parse(text("result")) as Obj)["predicate"] as Obj
 
-    /** Opens the page of the decisions from the navigation, as a user does. */
-    private fun openDecisions() {
+    /** Opens the page of the signed decisions from the navigation, as a user does. */
+    private fun openSignedDecisions() {
         driver.get("/")
         driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Decisions" }.click()
+        driver.findElement(By.linkText("Signed")).click()
     }
 
     @Test
     fun `at first the page chooses the hashes only, and says why the demo never includes the data`() {
-        openDecisions()
+        openSignedDecisions()
         assertEquals("true", driver.findElement(By.id("values-hashes")).getAttribute("checked"))
         assertEquals(null, driver.findElement(By.id("values-included")).getAttribute("checked"))
         assertTrue(text("values-note").contains("It does not allow the data")) { text("values-note") }
@@ -51,7 +52,7 @@ class SignedDecisionValuesTest {
 
     @Test
     fun `with values, the signed decision holds the input and the policy source, and it verifies`() {
-        openDecisions()
+        openSignedDecisions()
         driver.findElement(By.id("values-included")).click()
         driver.findElement(By.id("decide")).click()
         assertTrue(text("decision").contains("?include=input,policy")) { text("decision") }

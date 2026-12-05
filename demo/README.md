@@ -29,9 +29,21 @@ decision server**. The page of the decisions opens. It has the layout of the deb
 input in the middle, and the decision on the right. Above the input is the description of the example,
 `examples/carol-deletes-a-user.md`, as Markdown. The list **Bundle** above the examples opens the decisions of
 another bundle, with its first example. Click **Decide** or press Ctrl+Enter. The page shows the response
-of `POST /bundles/default/v1/data/httpapi/authz/decision`: `{"allow": true, "roles": ["viewer", "admin"]}`. Below it
-is the signed decision: the in-toto statement that the server signed, with the output, the hashes of the input and
-the bundle, and the principal `visitor`. Change the input, for example the user to `bob`, and decide again.
+of `POST /bundles/default/v1/data/httpapi/authz/decision`: `{"allow": true, "roles": ["viewer", "admin"]}`.
+Change the input, for example the user to `bob`, and decide again.
+
+Turn on **Only pure builtins**, and click **Decide** again. The page also evaluates the decision with
+`Rego(..., pure = true)` (`PureDecisions`): an engine with only the pure and the provided builtins. For the policy
+**Expense approval with http.send**, the engine does not compile the bundle, because it has no `http.send`. The page
+shows the error of the engine below the decision of the server, which has all the builtins. For the other policies,
+the two decisions are the same. `time.now_ns` in **Change windows** is a provided builtin, so a pure engine accepts it.
+
+### Signed decisions
+
+At the top of the page, the choice **Unsigned** or **Signed** opens the other page of the decisions, with the same
+bundle and the same example. `/signed-decisions` opens the signed decisions of the first bundle. Click **Signed**, then
+**Decide**. The page shows the response of `POST /bundles/default/v1/signed/data/httpapi/authz/decision`: the in-toto
+statement that the server signed, with the output, the hashes of the input and the bundle, and the principal `visitor`.
 
 Click **Verify** below the signed decision. The page verifies the DSSE envelope with `rego4k-signing-verifier`
 (`DemoKeys`): the signature, and the certificate chain to the root certificate in `keys/demo-root.pem`. It shows the
@@ -47,8 +59,8 @@ cosign verify-blob-attestation --key demo.pub --signature decision.json \
 
 The page keeps the envelope in the Datastar signal `envelope`, so the server keeps no state.
 
-Above **Decide**, the choice **Signed decision** has **Hashes only** (the default) and **With values: the input and
-the policy source**. With values, the page asks for the signed decision with `?include=input,policy`, and the
+Above **Decide**, the choice **Values of the signed decision** has **Hashes only** (the default) and
+**With values: the input and the policy source**. With values, the page asks for the signed decision with `?include=input,policy`, and the
 statement holds the input and the `.rego` files of the bundle. **Verify** shows the values in the fact **Values**. The
 demo allows these values with `Inclusions(allowInputInAttestations = true, dangerouslyAllowPolicyInAttestations = true)`
 (`DEMO_INCLUSIONS`), because its pages show each policy to every visitor. It does not allow the data: the demo is public, and a
@@ -70,18 +82,12 @@ demo the public keys of the upstreams, with the flags of `rego4k run --server`:
   and `UPSTREAM_ALGORITHM` give the keys. On Heroku, set them with `heroku config:set`, as a config var. The files of
   the keys must be in the image.
 
-With keys, the page of the decisions has the field **Signed input**. Paste the envelope of the upstream into it, for
+With keys, the page of the signed decisions has the field **Signed input**. Paste the envelope of the upstream into it, for
 example the output of `rego4k sign-input httpapi/authz/decision -i input.json --signing-key billing.key
 --signing-algorithm ES256 --signing-key-id billing`, and click **Decide**. The signed decision then holds the signed
 input. The signed input is optional: with an empty field, the server signs a decision with no signed input. Thus the
 examples still work. If the envelope is not valid, the signed decision gives 400 with the reason. Without keys, the
 page has no field, and the server ignores a signed input.
-
-Turn on **Only pure builtins**, and click **Decide** again. The page also evaluates the decision with
-`Rego(..., pure = true)` (`PureDecisions`): an engine with only the pure and the provided builtins. For the policy
-**Expense approval with http.send**, the engine does not compile the bundle, because it has no `http.send`. The page
-shows the error of the engine below the decision of the server, which has all the builtins. For the other policies,
-the two decisions are the same. `time.now_ns` in **Change windows** is a provided builtin, so a pure engine accepts it.
 
 Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
 `decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step. The panel on
@@ -124,7 +130,7 @@ demo. `./gradlew :demo:run` and the tests set the property. To start `main` from
 8181.
 
 Each screen links to its docs on rego4k.dev, in a line below the navigation, for example "→ How the debugger works".
-The signed decision also links to the page of its format. All the links are in `DocsLinks`, so a change of the site
+The page of the signed decisions links to the page of their format. All the links are in `DocsLinks`, so a change of the site
 needs one change in the demo. `DocsLinksTest` reads the pages of the site in `site/content/pages`, and fails if a page
 or a heading of a link does not exist.
 
@@ -360,10 +366,14 @@ client of the debugger (`/debugger/datastar.js`):
 | `POST /policies/{name}/examples/{example}` | Datastar: choose an example. The response replaces the element `example`. |
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
 | `GET /decisions?bundle={name}&example={example}` | A redirect to the page of the decisions of the bundle and the example. Without parameters, it opens the first bundle with its first example. The link **Decisions** of the navigation and the list **Bundle** of the page of the decisions open it. |
+| `GET /signed-decisions?bundle={name}&example={example}` | The same for the page of the signed decisions. The home page of rego4k.dev links to it. |
 | `GET /policies/{name}/decisions?example={example}` | The page of the decisions, with the input of the example. The link **Ask the decision server** opens it. |
-| `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. With the keys of upstreams, the signed decision also gets the signed input in the signal `signedInput`. If the input is not JSON, the page shows the error and does not call the server. |
-| `POST /policies/{name}/decisions/examples` | Datastar: save the input as the new example with the name in the signal `newExample`. The response replaces the element `decisions`. |
-| `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. |
+| `GET /policies/{name}/signed-decisions?example={example}` | The page of the signed decisions, with the input of the example. The choice **Signed** of the page of the decisions opens it. |
+| `POST /policies/{name}/decisions` | Datastar: the decision of the input in the signals, from the decision server. If the input is not JSON, the page shows the error and does not call the server. |
+| `POST /policies/{name}/signed-decisions` | Datastar: the signed decision of the input in the signals. With the keys of upstreams, it also gets the signed input in the signal `signedInput`. |
+| `POST /policies/{name}/signed-decisions/verify` | Datastar: verify the envelope in the signal `envelope`. The response replaces the element `verification`. |
+| `POST /policies/{name}/decisions/examples` | Datastar: save the input as the new example with the name in the signal `newExample`. The response replaces the element `decisions`. The page of the signed decisions has the same action below `signed-decisions`. |
+| `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. The page of the signed decisions has the same action below `signed-decisions`. |
 | `POST /policies/{name}/api/texts/input` | Datastar: the errors of the input after a change, for the editor of the debugger (`textEditor`). |
 | `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`PAGE_FRAME`), with `DemoCatalog` as its catalog. |
 | `/shaking/?bundle={name}&entrypoint={decision}` | The tree shaking page of `TreeShaking` ([`rego4k-server-shaking`](../modules/server/shaking/README.md)), inside the same frame as the debugger (`PAGE_FRAME`). The link **Show tree shaking for the decision** of the page of a policy opens it, with the path of the decision as the entrypoint. |
@@ -376,6 +386,9 @@ shows the files with the parts of the debugger: its explorer and its code view, 
 and JSON. The example input and the decisions are coloured JSON. Each page writes `sources.css` of the debugger
 (`sourceStyles`) before `demo.css`, so the demo has the colours of the debugger in a light and a dark theme. A link to the debugger
 is `/debugger/?bundle=<name>&query=<query>&input=<input>`, so the debugger opens the same bundle with the same input.
+
+The unsigned and the signed decisions have a page each, with the same code (`pages/decisions/`): a `DecisionKind` gives
+the paths, and `SigningControls.kt` has the controls that only the signed decisions have.
 
 The page of the decisions has the layout of the debugger: the class `ide` of `sources.css`. It fills the window below
 the navigation, and each column scrolls in its own box. Its parts are the parts of the debugger: the explorer with the
@@ -416,13 +429,16 @@ checks the removed files and the deleted lines. It opens the tree shaking page f
 of the bundle `platform` for its two first entrypoints and the kept rules of `lib/roles.rego`, removes an entrypoint,
 and then shakes it for other entrypoints. `BrowserTest` adds an entrypoint with Enter in a real browser.
 
+`DecisionKindTest` opens the page of the unsigned and the page of the signed decisions, and moves between them with a
+bundle and an example. `PhoneTest` does the same on a phone.
+
 `DirectoryDemoTest` drives the demo on a temporary directory with `DatastarWebDriver`: an edit in the debugger that it
 saves, a file that another editor changed before the save, a `bundle.tar.gz` that is read-only, a new bundle, a name
 that is not safe, and an input that the page of the decisions saves as an example. `DemoCatalogTest` tests where a
 save writes each file, the refusals (a changed file, a path that leaves the bundle, a YAML data file, a read-only
 bundle), the reload of the server and the watch. `BundleDirectoryTest` and `InsidePathsTest` test each rule of the
 layout and each path that can escape the directory. `OptionsTest` tests the command line, with the keys of upstreams.
-`SignedInputTest` opens the page of the decisions of a demo with the key of an upstream: an empty field, a signed
+`SignedInputTest` opens the page of the signed decisions of a demo with the key of an upstream: an empty field, a signed
 input that the signed decision holds, and an envelope that is not valid.
 
 `DemoTest` also checks that each page loads the tokens and the fonts of the design system, and nothing from another

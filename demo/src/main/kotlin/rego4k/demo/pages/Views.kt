@@ -23,6 +23,7 @@ import rego4k.debugger.models.Explorer
 import rego4k.debugger.pages.codeView
 import rego4k.debugger.pages.explorerRows
 import rego4k.debugger.signals.SourceFile
+import rego4k.demo.pages.decisions.DecisionKind
 import rego4k.optins.Rego4kVolatile
 
 // The HTML of the pages of the policies. A button sends a Datastar `@post`, and the response replaces an element of the
@@ -150,7 +151,7 @@ internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile) {
             spans(jsonSpans(example.text))
         }
         p("actions") {
-            a(policy.decisionsUrl(example), classes = "button") {
+            a(policy.decisionsUrl(DecisionKind.UNSIGNED, example), classes = "button") {
                 id = "decide"
                 +"Ask the decision server"
             }

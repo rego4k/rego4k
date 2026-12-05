@@ -29,7 +29,7 @@ import rego4k.demo.pages.DEMO_TOKENS
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.TOKENS_PATH
 import rego4k.demo.pages.DOCS_FRAME
-import rego4k.demo.pages.DEMO_INCLUSIONS
+import rego4k.demo.pages.decisions.DEMO_INCLUSIONS
 import rego4k.demo.pages.PolicyPages
 import rego4k.demo.verifications.DemoKeys
 import rego4k.server.DecisionServer
@@ -65,7 +65,7 @@ import rego4k.signing.verifier.Principal
  * [SecurityHeaders], also a rejection.
  *
  * If there are [signedInputs], the signed decisions accept the signed input of an upstream, and the page of the
- * decisions has a field for it. Without them, the signed decisions ignore a signed input.
+ * signed decisions has a field for it. Without them, the signed decisions ignore a signed input.
  *
  * A signed decision can include the input and the policy source, and never the data (see [DEMO_INCLUSIONS]).
  *

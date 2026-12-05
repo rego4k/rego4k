@@ -30,6 +30,7 @@ import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.debugger.scripts.Script
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.pages.decisions.DecisionKind
 import rego4k.demo.themes.themeChoice
 import rego4k.debugger.scripts.firstPaint
 import rego4k.debugger.scripts.requestFailure
@@ -173,7 +174,7 @@ internal const val FONTSHARE = "https://api.fontshare.com/v2/css?f[]=cabinet-gro
 
 /**
  * The navigation at the top of each page, in the look of rego4k.dev: the mark and the wordmark, the pages of the demo,
- * with Decisions on the first bundle and its first example (see [DECISIONS]), then the site and the code of rego4k on the right, and the control of the theme (see `themeChoice`).
+ * with Decisions on the first bundle and its first example (see [DecisionKind]), then the site and the code of rego4k on the right, and the control of the theme (see `themeChoice`).
  * In a narrow window, they are in a menu that the button **Menu** opens, and Escape closes. The signal `_menu` is true
  * while the menu is open. It is local to the page: Datastar does not send a signal with a `_`.
  */
@@ -200,7 +201,7 @@ private fun FlowContent.navigation() {
             id = "menu"
             attributes["data-class:open"] = "\$_menu"
             a("/") { +"Policies" }
-            a(DECISIONS) { +"Decisions" }
+            a(DecisionKind.UNSIGNED.path) { +"Decisions" }
             a(DEBUG) { +"Debugger" }
             a("/shaking/") { +"Tree shaking" }
             a("/openapi") { +"OpenAPI" }

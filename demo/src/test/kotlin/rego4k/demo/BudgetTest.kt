@@ -34,14 +34,16 @@ class BudgetTest {
     }
 
     @Test
-    fun `the page of the decisions shows the error of a decision that uses more than the budget`() {
+    fun `each page of the decisions shows the error of a decision that uses more than the budget`() {
         val driver = driver(Demo(budget = Budget(steps = 10)))
         driver.get("/policies/default")
         driver.findElement(By.id("decide")).click()
-        driver.findElement(By.id("decide")).click()
-        val errors = driver.findElements(By.cssSelector("#decision .text-error")).map { it.text }
-        assertEquals(2, errors.size, errors.toString())
-        assertTrue(errors.all { it.startsWith("eval_cancel_error: caller cancelled query execution: the evaluation used more than 10 steps") }) { errors.toString() }
+        for (page in listOf("Unsigned", "Signed")) {
+            driver.findElement(By.id("kind-choice")).findElement(By.linkText(page)).click()
+            driver.findElement(By.id("decide")).click()
+            val error = driver.findElement(By.cssSelector("#decision .text-error")).text
+            assertTrue(error.startsWith("eval_cancel_error: caller cancelled query execution: the evaluation used more than 10 steps")) { "$page: $error" }
+        }
     }
 
     @Test

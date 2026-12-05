@@ -19,7 +19,7 @@ import java.io.File
 import java.net.URI
 
 /**
- * The page of the decisions of a demo with the key of an upstream, as `--upstream-key billing=tls-leaf.pem
+ * The page of the signed decisions of a demo with the key of an upstream, as `--upstream-key billing=tls-leaf.pem
  * --upstream-algorithm ES256` gives it. The key is a key of the tests of `rego4k-signing-verifier`.
  */
 class SignedInputTest {
@@ -38,11 +38,12 @@ class SignedInputTest {
 
     private fun driver(demo: Demo) = Browser(demo).driver
 
-    /** Opens the page of the decisions from the navigation of the list of the policies, as a user does. */
-    private fun DatastarWebDriver.openDecisions() {
+    /** Opens the page of the signed decisions from the navigation of the list of the policies, as a user does. */
+    private fun DatastarWebDriver.openSignedDecisions() {
         get("/")
         findElements(By.cssSelector("#navigation a")).single { it.text == "Decisions" }.click()
-        assertEquals("/policies/default/decisions", currentUrl)
+        findElement(By.linkText("Signed")).click()
+        assertEquals("/policies/default/signed-decisions?example=alice-edits-a-report", currentUrl)
     }
 
     private fun DatastarWebDriver.text(id: String) = findElement(By.id(id)).text
@@ -52,21 +53,21 @@ class SignedInputTest {
     @Test
     fun `without the keys of upstreams, the page has no field for a signed input`() {
         val driver = driver(Demo())
-        driver.openDecisions()
+        driver.openSignedDecisions()
         assertTrue(driver.findElements(By.id("signed-input")).isEmpty())
     }
 
     @Test
     fun `with the key of an upstream, the signed decision holds the signed input of the field, and an empty field is no signed input`() {
         val driver = driver(Demo(signedInputs = SignedInputs(upstreams, required = false)))
-        driver.openDecisions()
+        driver.openSignedDecisions()
         val field = driver.findElement(By.id("signed-input"))
         assertEquals("", field.getAttribute("value"))
 
         // An empty field: the server signs a decision with no signed input.
         driver.findElement(By.id("decide")).click()
-        assertEquals(listOf("200 OK", "200 OK"), driver.statuses())
-        assertFalse(driver.text("signed").contains("signedInput")) { driver.text("signed") }
+        assertEquals(listOf("200 OK"), driver.statuses())
+        assertFalse(driver.text("result").contains("signedInput")) { driver.text("result") }
 
         // The envelope of the upstream for the input on the page.
         val input = JsonReader.parse(driver.text("input"))
@@ -74,13 +75,13 @@ class SignedInputTest {
         val envelope = upstream.sign(Query.Entrypoint("httpapi/authz/decision"), input)
         driver.findElement(By.id("signed-input")).run { clear(); sendKeys(envelope) }
         driver.findElement(By.id("decide")).click()
-        assertEquals(listOf("200 OK", "200 OK"), driver.statuses())
-        assertTrue(driver.text("signed").contains("\"signedInput\"")) { driver.text("signed") }
+        assertEquals(listOf("200 OK"), driver.statuses())
+        assertTrue(driver.text("result").contains("\"signedInput\"")) { driver.text("result") }
 
         // An envelope that is not valid: the signed decisions refuse it.
         driver.findElement(By.id("signed-input")).run { clear(); sendKeys("""{"payload": "", "payloadType": "", "signatures": []}""") }
         driver.findElement(By.id("decide")).click()
-        assertEquals(listOf("200 OK", "400 Bad Request"), driver.statuses())
+        assertEquals(listOf("400 Bad Request"), driver.statuses())
         assertTrue(driver.text("decision").contains("the signed input is not valid")) { driver.text("decision") }
     }
 }

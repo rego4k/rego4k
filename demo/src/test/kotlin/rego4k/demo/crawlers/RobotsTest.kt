@@ -18,7 +18,7 @@ class RobotsTest {
         assertEquals(OK, response.status)
         assertEquals("text/plain; charset=utf-8", response.header("Content-Type"))
         val disallowed = response.bodyString().lines().filter { it.startsWith("Disallow: ") }.map { it.removePrefix("Disallow: ") }
-        assertEquals(listOf("/debugger/", "/shaking/", "/policies/*/decisions", "/v1/", "/bundles/", "/openapi.json"), disallowed)
+        assertEquals(listOf("/debugger/", "/shaking/", "/policies/*/decisions", "/policies/*/signed-decisions", "/v1/", "/bundles/", "/openapi.json"), disallowed)
     }
 
     @Test
@@ -31,6 +31,8 @@ class RobotsTest {
         assertEquals("/policies/default", driver.currentUrl)
         assertEquals(emptyList<String>(), noindex())
         driver.findElement(By.id("decide")).click()
+        assertEquals(listOf("noindex"), noindex())
+        driver.findElement(By.linkText("Signed")).click()
         assertEquals(listOf("noindex"), noindex())
         for (page in listOf("Debugger", "Tree shaking")) {
             driver.findElements(By.cssSelector("#navigation a")).single { it.text == page }.click()
