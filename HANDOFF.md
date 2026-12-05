@@ -1932,5 +1932,17 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
        valid or a broken input, query or body. The property: rego4k must never give a server error (status 500 or an
        exception) for a request that OPA answers below 500, and must copy OPA's error body shape (a `code`) on a 400.
        A request that OPA answers with a server error is not comparable.
-    6. The formatter compared with `opa fmt` on generated programs. The formatted text must also parse to the same AST.
-    7. The port of Go's X.509 parser, on damaged certificates.
+    6. Done (`formatter/opa-fmt`): the target formats each module of a generated program with the formatter of rego4k
+       and with `opa fmt`, in the plain layout and with line breaks. The text of rego4k must be the text of `opa fmt`,
+       byte for byte, and a second format must agree with `opa fmt`. Where the texts differ, it says if they parse to
+       the same rules (`LAYOUT`) or to other rules (`MEANING`). It skips a module that the parser of rego4k normalizes
+       but `opa fmt` keeps, for example a duplicate object key. It found a crash of the formatter on a value in
+       parentheses at the end of the source (now fixed). It does not run in the gate: `opa fmt` writes a keyword in a
+       rule head key as a ref in brackets (`r[data.d["in"]]`) and rego4k keeps the dot, a gap that the nightly run surfaces.
+    7. Done (`x509/damaged`): the target mutates valid certificates (it flips bytes, truncates, inserts bytes, zeroes a
+       region, or makes random bytes) and feeds them to the port of Go's crypto/x509 through the `crypto.x509.*` and
+       `crypto.parse_private_keys` builtins. The parser must not crash: an exception in it becomes an
+       `eval_internal_error`, which the target re-throws so the fuzzer records a fault. For the certificate parsers,
+       rego4k and `opa eval` must accept the same inputs; it does not compare the fields of a parsed certificate, nor
+       the key builtins, which skip an invalid block where OPA errors. The seeds are a sample of the certificates of
+       x509-limbo. Wycheproof has no X.509 certificate vectors.
