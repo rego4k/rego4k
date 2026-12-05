@@ -37,7 +37,7 @@ See [`rego4k-cli-full`](../full/README.md) for the jar and its start script. An 
 | `check <path>...` | `-b`, `-f` (`pretty`, `json`) |
 | `fmt [path...]` | `-w`, `-l`, `-d` (`--diff`), `--fail` |
 | `parse <path>` | `-f` (`pretty`, `json`), `--json-include` (`locations`, `comments`, and `-` before an option to exclude it) |
-| `test <path>...` | `-v`, `-b`, `-r` (`--run`), `-z`, `--strict-builtin-errors`, `--fail-on-empty` |
+| `test <path>...` | `-v`, `-b`, `-r` (`--run`), `-p` (`--parallel`), `-z`, `--strict-builtin-errors`, `--fail-on-empty` |
 | `build <path>...` | `-b`, `-o`, `-r` (`--revision`) |
 
 A flag has the forms of OPA's flags: `--format json`, `--format=json`, `-f json`, `-fjson` and `-f=json`. A bool flag
@@ -59,7 +59,7 @@ rego4k does not have stops, and does not get another result. The flags are:
 - `fmt`: `--capabilities`, `--check-result`, `--compatible`, `--drop-v0-imports`, `--v0-compatible` and `--v0-v1`.
 - `parse`: `--compatible` and `--v0-compatible`.
 - `test`: `--bench`, `--benchmem`, `--capabilities`, `--compatible`, `--count`, `-c` (`--coverage`), `--coverage-runs`,
-  `--explain`, `-f` (`--format`), `--ignore`, `-m`, `-p`, `-s`, `--sort`, `-t`, `--threshold`, `--timeout`,
+  `--explain`, `-f` (`--format`), `--ignore`, `-m`, `-s`, `--sort`, `-t`, `--threshold`, `--timeout`,
   `--v0-compatible`, `--var-values` and `-w`. `-b` with more than one path is also an error: rego4k reads one bundle.
 - `build`: each flag of `opa build` except `-b`, `-o` and `-r`. `-O` is OPA's optimization by partial evaluation. It is
   not the tree shaking of rego4k (`rego4k shake`), so `rego4k build` rejects it. `-t wasm` and `-t plan` need a compiler

@@ -18,6 +18,9 @@ sealed interface FlagType {
     /** A flag with a text value. If the command line gives the flag more than one time, each value counts, for example `-d a -d b`. */
     data object Text : FlagType
 
+    /** A flag with an integer value, such as `-p 4`. */
+    data object Int : FlagType
+
     /** A flag whose value must be one of the [values], for example `--format json`. */
     class Choice(val values: List<String>) : FlagType
 }
