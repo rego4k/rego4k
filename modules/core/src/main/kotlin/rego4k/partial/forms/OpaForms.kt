@@ -42,6 +42,9 @@ class OpaForm(private val rewrites: OpaRewrites, private val renames: OpaNames.R
     private companion object {
         /** The vars of the compiler of rego4k that hold a moved term: `MovedTerms`, `DynamicTerms`, `Expansion` and the domain of `every`. */
         val MOVED = Regex("""^\$(term|d|e|domain)\d+$""")
+
+        /** The vars of `MovedTerms`, for a term of a head or a `with` value. */
+        val HEAD_TERM = Regex("""^[$]term\d+$""")
     }
 
     fun body(body: Body): Body = rewrites.body(templates(body)).map(::expr)
@@ -129,10 +132,27 @@ class OpaForm(private val rewrites: OpaRewrites, private val renames: OpaNames.R
         is ArrayTerm -> arrayOf(t.items.map(::term))
         is SetTerm -> setOf(t.items.map(::term))
         is ObjectTerm -> objectOf(t.entries.map { (k, v) -> term(k) to term(v) })
-        is ArrayCompr -> t.copy(head = term(t.head), body = body(t.body))
-        is SetCompr -> t.copy(head = term(t.head), body = body(t.body))
-        is ObjectCompr -> t.copy(key = term(t.key), value = term(t.value), body = body(t.body))
+        is ArrayCompr -> t.copy(head = term(t.head), body = headBody(t.body))
+        is SetCompr -> t.copy(head = term(t.head), body = headBody(t.body))
+        is ObjectCompr -> t.copy(key = term(t.key), value = term(t.value), body = headBody(t.body))
         else -> t
+    }
+
+    /**
+     * The OPA form of the [body] of a rule or a comprehension. The compiler of rego4k moves the terms of the head into
+     * expressions at the end of the body. If the body without them is only `true`, OPA's compiler replaces the `true`
+     * with them (`appendToBody`).
+     */
+    fun headBody(body: Body): Body {
+        val replaced = body.size > 1 && body[0].with.isEmpty() && body[0].kind == TermExpr(OpaRule.TRUE) && body.drop(1).all(::movesHead)
+        return body(if (replaced) body.drop(1) else body)
+    }
+
+    /** True if [e] moves a term of a head into the body: `$termN = t`, or a call with the output `$termN`. */
+    private fun movesHead(e: Expr): Boolean {
+        val call = (e.kind as? TermExpr)?.term as? Call ?: return false
+        val v = (if (call.opName == "eq") call.args.first() else call.args.lastOrNull()) as? Var ?: return false
+        return HEAD_TERM.matches(v.name)
     }
 }
 

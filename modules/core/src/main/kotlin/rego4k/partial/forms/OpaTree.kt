@@ -98,7 +98,7 @@ class OpaNode {
                     key = head.key?.let(form::term),
                     value = head.value?.let(form::term) ?: if (kind == RuleKind.MULTI) null else OpaRule.TRUE,
                     args = head.args?.map(form::term),
-                    body = form.body((branch as? Rule.Defined)?.body.orEmpty()).ifEmpty { listOf(Expr(TermExpr(OpaRule.TRUE))) },
+                    body = form.headBody((branch as? Rule.Defined)?.body.orEmpty()).ifEmpty { listOf(Expr(TermExpr(OpaRule.TRUE))) },
                     isDefault = branch is Rule.Default,
                     elses = emptyList(),
                 )
