@@ -10,6 +10,7 @@ import rego4k.gradle.checks.Readmes
 import rego4k.gradle.checks.UnusedCode
 import rego4k.gradle.checks.UnusedImports
 import rego4k.gradle.conformance.FetchOpaTests
+import rego4k.gradle.interop.JavaInterop
 import java.util.concurrent.Callable
 
 plugins {
@@ -100,7 +101,12 @@ if (projectDir.startsWith(modulesDir)) {
         module.set(projectDir.relativeTo(modulesDir).invariantSeparatorsPath)
         modules.set(rootProject.subprojects.map { it.projectDir }.filter { it.startsWith(modulesDir) }.map { it.relativeTo(modulesDir).invariantSeparatorsPath })
     }
-    tasks.check { dependsOn(packageTree) }
+    val javaInterop = tasks.register<JavaInterop>("javaInterop") {
+        val tool = project(":unused-code")
+        classpath = files(Callable { tool.extensions.getByType<SourceSetContainer>()["main"].runtimeClasspath })
+        checkedClasses.from(sourceSets.main.get().output.classesDirs)
+    }
+    tasks.check { dependsOn(packageTree, javaInterop) }
     apply(plugin = "published")
 }
 
