@@ -80,10 +80,10 @@ class RegoTypeChecker(builtins: Map<String, FunctionType>) : TypeChecker {
 /**
  * A branch of a rule for the type checker: the rule after OPA's rewrites and in OPA's order, its [path] in the data document
  * (for example `["a", "p"]` for `p[x]` in `package a`) and the [suffix] of its head ref (`[x]`). The path ends at the first
- * term of the head ref that is not a scalar.
+ * term of the head ref that is not a scalar. [isElse] is true for an `else` branch.
  */
 @Rego4kVolatile
-class TypedRule(val path: List<Value>, val suffix: List<Term>, val rule: Rule)
+class TypedRule(val path: List<Value>, val suffix: List<Term>, val rule: Rule, val isElse: Boolean)
 
 /**
  * The tree of the [types] of the builtins, by the parts of their names. The type checker only reads it: each change goes
@@ -112,7 +112,8 @@ private class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Te
 
     /**
      * The rules that a `with` modifier of a rule replaces. Their values are not known, so the empty collections in their
-     * types are any (`replacedRules` in OPA). For example, `default r := {}` is often replaced by a test.
+     * types are any (`replacedRules` in OPA). For example, `default r := {}` is often replaced by a test. As in OPA, an
+     * `else` branch is not in the set, so its empty collections keep their types.
      */
     private var replaced = emptySet<TypedRule>()
 
@@ -121,7 +122,7 @@ private class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Te
         val typed = graph.rules.zip(rules).toMap()
         val targets = rules.flatMap { r -> r.rule.exprs().flatMap { it.with }.map { it.target }.filter { it.headVar?.name == "data" } }
             .map { t -> t.path.map { (it as? Scalar)?.value } }
-        replaced = targets.flatMap(graph::selectedBy).map(typed::getValue).toSet()
+        replaced = targets.flatMap(graph::selectedBy).map(typed::getValue).filterNot { it.isElse }.toSet()
         graph.dependencyOrder().map(typed::getValue).forEach { Trampoline.run { check(it) } }
     }
 

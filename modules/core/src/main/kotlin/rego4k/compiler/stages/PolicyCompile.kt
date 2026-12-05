@@ -125,7 +125,7 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
             val pkg = packagePath(m.pkg)
             val expansion = Expansion(moduleGlobals(m, globalsByPackage.getValue(pkg)), names, arity, moves)
             m.rules.flatMap { rule -> generateSequence(rule) { (it as? Rule.Defined)?.elseRule }.map { rule to it } }
-                .map { (rule, r) -> Branch(pkg, if (r is Rule.Defined) expansion.rule(r, metadata.of(pkg, rule)) else r) }
+                .map { (rule, r) -> Branch(pkg, if (r is Rule.Defined) expansion.rule(r, metadata.of(pkg, rule)) else r, isElse = r !== rule) }
                 .also { subjects += expansion.subjects }
         }
     }
@@ -204,11 +204,11 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
         val checked = branches.map { if (it.rule is Rule.Defined) safety.check(it.rule) else null }
         errors.stage(checked.flatMap { it?.errors.orEmpty() })
         val dynamics = DynamicTerms(names, equalsAsUnification = true)
-        val typed = branches.zip(checked) { (pkg, r), c ->
+        val typed = branches.zip(checked) { (pkg, r, isElse), c ->
             val ordered = if (r is Rule.Defined) r.copy(body = dynamics.body(c!!.body)) else r
             val (ground, suffix) = headPath(r.head.ref)
             val scalars = suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
-            TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered)
+            TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered, isElse)
         }
         subjects += dynamics.subjects
         return typed
@@ -231,5 +231,5 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
         rule is Rule.Defined && rule.body.isEmpty() && rule.kind == RuleKind.SINGLE && rule.head.ref.path.size == 1
 
     /** A branch of a rule (the rule or one of its `else` branches) after the rewrites, with the path of its package. */
-    private data class Branch(val pkg: List<String>, val rule: Rule)
+    private data class Branch(val pkg: List<String>, val rule: Rule, val isElse: Boolean)
 }

@@ -582,3 +582,31 @@ cases:
   query: "v = [\"p\"]; net.cidr_contains_matches(\"a\", {v[0]: data.p.r3, data.p.r3: v}, i)"
   want_error_code: rego_type_error
   want_error: "net.cidr_contains_matches: invalid argument(s)"
+# A `with` modifier can replace the rule r0, so the empty collections in its type are any. An `else` branch keeps its type.
+- note: "typeerrors/the empty object of an else branch of a replaced rule keeps its type"
+  modules:
+  - |
+    package p
+
+    r0 := 1 if input.x
+    else := {}
+
+    r2 if { j := {{}} & r0 }
+
+    q if { true with data.p.r0 as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "and: invalid argument(s)"
+- note: "typeerrors/the empty object of a replaced rule has any type"
+  modules:
+  - |
+    package p
+
+    r0 := {} if input.x
+    else := 1
+
+    r2 if { j := {{}} & r0 }
+
+    q if { true with data.p.r0 as 1 }
+  query: "x := 1"
+  want_result: [{"x": 1}]
