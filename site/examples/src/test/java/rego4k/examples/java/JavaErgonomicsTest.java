@@ -74,7 +74,7 @@ class JavaErgonomicsTest {
      */
     @TestFactory
     List<DynamicNode> regoTestsRunDirectlyFromJavaJunit() {
-        return RegoTests.INSTANCE.junit(EngineAndQueries.standardEngine(), new File(POLICIES.toString()));
+        return RegoTests.junit(EngineAndQueries.standardEngine(), new File(POLICIES.toString()));
     }
 
     @Test
@@ -262,7 +262,7 @@ class JavaErgonomicsTest {
         assertEquals(new Principal("https://login.example.com", "billing"), decision.getPrincipal());
         assertEquals(FIXED_TIME, decision.getTimestamp());
         assertEquals(new BundleName("billing"), decision.getBundle());
-        assertEquals(Sha256.Companion.of(input), decision.getInput());
+        assertEquals(Sha256.of(input), decision.getInput());
         assertEquals(64, decision.getPolicy().getHex().length());
         assertEquals(64, decision.getData().getHex().length());
         assertEquals(64, decision.getPolicySource().getHex().length());
@@ -270,7 +270,7 @@ class JavaErgonomicsTest {
 
         SignedInput signedInput = SigningAndServer.signAndVerifyInput(CERTIFICATES, input, FIXED_TIME);
         assertEquals(FIXED_TIME, signedInput.getClaim().getTimestamp());
-        assertEquals(Sha256.Companion.of(input), signedInput.getClaim().getInput());
+        assertEquals(Sha256.of(input), signedInput.getClaim().getInput());
 
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         try {

@@ -1,6 +1,5 @@
 package rego4k.examples.java;
 
-import kotlin.Unit;
 import org.http4k.core.Filter;
 import org.http4k.core.Method;
 import org.http4k.core.Request;
@@ -9,13 +8,12 @@ import rego4k.Rego;
 import rego4k.bundles.Bundle;
 import rego4k.caches.RegoCache;
 import rego4k.server.DecisionServer;
-import rego4k.server.api.UnsafeBuiltins;
 import rego4k.server.bundles.HostedBundles;
 import rego4k.server.opa.OpaApi;
 import rego4k.signing.algorithms.SignatureAlgorithm;
+import rego4k.signing.signer.DecisionReproduction;
 import rego4k.signing.signer.DecisionSigner;
 import rego4k.signing.signer.InputSigner;
-import rego4k.signing.signer.ReproduceKt;
 import rego4k.signing.signer.SignedDecision;
 import rego4k.signing.signer.SigningKey;
 import rego4k.signing.verifier.Decision;
@@ -37,7 +35,6 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 
 /**
@@ -57,7 +54,7 @@ public final class SigningAndServer {
         Instant fixedTime
     ) throws IOException {
         Rego rego = EngineAndQueries.reproducibleEngine(fixedTime, RegoCache.NONE);
-        Bundle bundle = Bundle.Companion.read(bundlePath);
+        Bundle bundle = Bundle.read(bundlePath);
         String leafKeyPem = Files.readString(certificatesDir.resolve("leaf.key"));
         String chainPem = Files.readString(certificatesDir.resolve("leaf.pem"))
             + Files.readString(certificatesDir.resolve("intermediate.pem"));
@@ -68,17 +65,7 @@ public final class SigningAndServer {
             new Key(leafKeyPem, SignatureAlgorithm.ES256),
             chainPem
         );
-        DecisionSigner signer = new DecisionSigner(
-            bundle,
-            rego,
-            key,
-            false,
-            new BundleName("billing"),
-            false,
-            Map.of(),
-            Set.of("version", "commit"),
-            false
-        );
+        DecisionSigner signer = new DecisionSigner(bundle, rego, key, false, new BundleName("billing"));
         SignedDecision signed = signer.sign(
             new Query.Entrypoint("authz/allow"),
             input,
@@ -90,7 +77,7 @@ public final class SigningAndServer {
             new Trust.Authorities(rootPem, SignatureAlgorithm.ES256)
         );
         Decision decision = verifier.verify(signed.getEnvelope());
-        ReproduceKt.reproduce(decision, bundle, rego, input, bundle.data(rego), Map.of());
+        DecisionReproduction.reproduce(decision, bundle, rego, input, bundle.data(rego));
         return decision;
     }
 
@@ -114,11 +101,11 @@ public final class SigningAndServer {
         Query.Entrypoint entrypoint = new Query.Entrypoint("authz/allow");
         String envelope = new InputSigner(upstreamKey, InstantSource.fixed(fixedTime))
             .sign(entrypoint, input);
-        SignedInput verified = SignedInput.Companion.verify(
+        SignedInput verified = SignedInput.verify(
             envelope,
             new Trust.Keys(Map.of("billing-2026", upstreamPublicKey))
         );
-        verified.checkFor(Sha256.Companion.of(input), entrypoint);
+        verified.checkFor(Sha256.of(input), entrypoint);
         return verified;
     }
 
@@ -130,17 +117,14 @@ public final class SigningAndServer {
         BundleName billing = new BundleName("billing");
         HostedBundles bundles = new HostedBundles(
             rego,
-            () -> Bundle.Companion.read(bundlePath),
-            Map.of(billing, () -> Bundle.Companion.read(bundlePath))
+            () -> Bundle.read(bundlePath),
+            Map.of(billing, () -> Bundle.read(bundlePath))
         );
-        bundles.reload(HostedBundles.Companion.getDEFAULT());
-        bundles.reloadEvery(Duration.ofMinutes(5), scheduler, (bundleName, error) -> Unit.INSTANCE);
+        bundles.reload();
+        bundles.reloadEvery(Duration.ofMinutes(5), scheduler, (bundleName, error) -> { });
 
         Filter noOp = next -> next;
-        DecisionServer server = new DecisionServer(
-            noOp,
-            List.of(OpaApi.INSTANCE.module(bundles, new UnsafeBuiltins()))
-        );
+        DecisionServer server = new DecisionServer(noOp, List.of(OpaApi.module(bundles)));
         Request request = Request.Companion.create(
             Method.POST,
             "/bundles/billing/v1/data/authz/allow",

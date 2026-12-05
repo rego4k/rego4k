@@ -57,7 +57,7 @@ import rego4k.signing.verifier.inclusions.Inclusion
  * val withValues = signer.sign(Query.Entrypoint("authz/allow"), input, data, principal, include = setOf(Inclusion.INPUT, Inclusion.POLICY))
  * ```
  */
-class DecisionSigner(
+class DecisionSigner @JvmOverloads constructor(
     bundle: Bundle,
     private val rego: Rego,
     private val signingKey: SigningKey,

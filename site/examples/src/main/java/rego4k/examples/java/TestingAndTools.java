@@ -2,14 +2,12 @@ package rego4k.examples.java;
 
 import rego4k.Rego;
 import rego4k.bundles.Bundle;
-import rego4k.opa.Toolchain;
 import rego4k.opa.capabilities.DataResponse;
 import rego4k.opa.capabilities.EvalOptions;
 import rego4k.opa.capabilities.Evaluation;
-import rego4k.opa.embedded.EmbeddedToolchainKt;
+import rego4k.opa.embedded.EmbeddedToolchain;
 import rego4k.testing.TestResult;
 import rego4k.testing.TestRunner;
-import rego4k.testing.TestRunnerKt;
 import rego4k.testing.files.PolicyFiles;
 import rego4k.testing.reports.PrettyReport;
 import rego4k.values.Bool;
@@ -17,17 +15,10 @@ import rego4k.values.Value;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
- * Demonstrates Java ergonomics for {@link TestRunner} and the {@link Toolchain} capabilities.
- *
- * <p>Good: {@link PolicyFiles#read}, {@link PrettyReport#text}, and {@link Evaluation} work with
- * standard JDK types, and {@link EvalOptions} has a no-argument constructor.
- *
- * <p>Bad: {@code TestRunner.Companion.invoke} requires all 5 positional arguments and takes
- * {@code kotlin.text.Regex} instead of {@code java.util.regex.Pattern}, {@link TestRunnerKt#run}
- * and {@link EmbeddedToolchainKt#embedded} are {@code *Kt} extension functions, and
- * {@link Evaluation#data} requires an explicit {@link EvalOptions}.
+ * Demonstrates Java ergonomics for {@link TestRunner} and the {@link Evaluation} capability.
  */
 public final class TestingAndTools {
     private TestingAndTools() {
@@ -38,26 +29,20 @@ public final class TestingAndTools {
      */
     public static TestRunSummary runRegoTests(Path policiesDir) {
         Rego rego = EngineAndQueries.standardEngine();
-        TestRunner runner = TestRunner.Companion.invoke(
-            rego,
-            null,
-            false,
-            true,
-            Runtime.getRuntime().availableProcessors()
-        );
-        Bundle bundle = PolicyFiles.INSTANCE.read(policiesDir);
-        List<TestResult> results = TestRunnerKt.run(runner, bundle);
-        String report = PrettyReport.INSTANCE.text(results, true);
+        TestRunner runner = TestRunner.create(rego, Pattern.compile(".*authz.*"), false, true);
+        Bundle bundle = PolicyFiles.read(policiesDir);
+        List<TestResult> results = runner.runBundle(bundle);
+        String report = PrettyReport.text(results, true);
         return new TestRunSummary(results, report);
     }
 
     /**
-     * Evaluates an entrypoint through the {@link Evaluation} capability of {@link Toolchain}.
+     * Evaluates an entrypoint through the {@link Evaluation} capability of {@link EmbeddedToolchain}.
      */
     public static boolean evaluateWithToolchain(Path policiesDir, Value input) {
         Rego rego = EngineAndQueries.standardEngine();
-        Evaluation engine = EmbeddedToolchainKt.embedded(Toolchain.Companion, rego);
-        Bundle bundle = Bundle.Companion.read(policiesDir);
+        Evaluation engine = new EmbeddedToolchain(rego);
+        Bundle bundle = Bundle.read(policiesDir);
         DataResponse response = engine.data(bundle, "authz/allow", input, new EvalOptions());
         return Bool.TRUE.equals(response.getResult());
     }

@@ -28,6 +28,8 @@ import rego4k.testing.TestResult
  * end of a line. Thus each line of a trace has two spaces after its location column and two spaces at its end.
  */
 object PrettyReport {
+    @JvmStatic
+    @JvmOverloads
     fun text(results: List<TestResult>, verbose: Boolean = false): String {
         val out = Output()
         var dirty = false

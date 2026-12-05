@@ -142,12 +142,14 @@ data class Bundle(
 
     companion object {
         /** Reads a bundle from a `.tar.gz` file. A signed bundle causes a [BundleException]: see [of]. */
+        @JvmStatic
         fun read(input: InputStream): Bundle = of(BundleArchive.read(input))
 
         /**
          * Reads a bundle from a directory, or from a `.tar.gz` file if [path] is a file. A signed bundle causes a
          * [BundleException]: see [of].
          */
+        @JvmStatic
         fun read(path: Path): Bundle = if (path.isDirectory()) of(BundleArchive.read(path)) else path.inputStream().use(::read)
 
         /**
@@ -161,6 +163,7 @@ data class Bundle(
          * as in `opa build`. `opa eval` and the OPA server keep only the last module, because they find a module by its path.
          * rego4k does not copy them, because then a module that is in the bundle has no effect, and no message tells the user.
          */
+        @JvmStatic
         fun of(files: List<Pair<String, ByteArray>>): Bundle {
             for ((path, _) in files) {
                 if (isRootFile(path, ".signatures.json")) throw BundleException("$path: to read a signed bundle, verify it with rego4k-bundles-signing")

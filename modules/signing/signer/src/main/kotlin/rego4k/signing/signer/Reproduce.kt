@@ -1,3 +1,5 @@
+@file:JvmName("DecisionReproduction")
+
 package rego4k.signing.signer
 
 import rego4k.Rego
@@ -41,6 +43,7 @@ import rego4k.values.Value
  * Use a [rego] with the builtins of the engine that made the decision. A different version of rego4k can give a
  * different output, see [Decision.rego4kVersion].
  */
+@JvmOverloads
 fun Decision.reproduce(bundle: Bundle?, rego: Rego, input: Value?, data: Value?, callFilters: Map<String, CallFilter> = emptyMap()) {
     val calls = included.calls
     if (calledImpureBuiltin && calls == null) throw DecisionException("the query called an impure builtin, and the decision has no record of the calls, so its output cannot be reproduced")

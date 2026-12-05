@@ -1,3 +1,5 @@
+@file:JvmName("BundleShaking")
+
 package rego4k.bundles.shaking
 
 import rego4k.Rego
@@ -60,6 +62,7 @@ import rego4k.bundles.shaking.modules.shakenSource
  * If a kept rule calls `rego.metadata.chain()`, the shaken bundle also keeps the package annotations that the chain
  * can include. See [chainPackageDeclarations].
  */
+@JvmOverloads
 fun Bundle.shake(rego: Rego, vararg entrypoints: String, wasm: WasmModules = WasmModules.DROP): ShakenBundle {
     val parsed = parse(rego)
     val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)

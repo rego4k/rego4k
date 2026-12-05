@@ -29,6 +29,7 @@ object PolicyFiles {
      *
      * The result has no manifest.
      */
+    @JvmStatic
     fun read(vararg paths: Path): Bundle {
         val modules = LinkedHashMap<RegoFileName, RegoFile>()
         val dataFiles = LinkedHashMap<DataFileName, MutableList<DataFile>>()
@@ -53,6 +54,7 @@ object PolicyFiles {
      * of a directory starts with the path of the directory, for example `policies/authz_test.rego`. The name of a module
      * of an archive is its path in the archive, with a `/` at its start, as `opa build` writes it: `/authz_test.rego`.
      */
+    @JvmStatic
     fun bundle(path: Path): Bundle {
         val bundle = Bundle.read(path)
         val modules = bundle.modules.mapKeys { (name, _) -> RegoFileName(if (path.isDirectory()) path.resolve(name.value).toString() else "/${name.value}") }

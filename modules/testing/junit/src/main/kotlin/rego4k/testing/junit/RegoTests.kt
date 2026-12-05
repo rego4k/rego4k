@@ -38,10 +38,12 @@ import java.net.URI
  */
 object RegoTests {
     /** The dynamic tests of the policy files at [paths], read as `opa test <path>...` reads them (see [PolicyFiles.read]). */
+    @JvmStatic
     fun junit(rego: Rego, vararg paths: File): List<DynamicNode> =
         junit(TestRunner(rego, traced = true), PolicyFiles.read(*paths.map(File::toPath).toTypedArray()))
 
     /** The dynamic tests of the results of [runner] on [bundle]. */
+    @JvmStatic
     fun junit(runner: TestRunner, bundle: Bundle): List<DynamicNode> =
         runner.run(bundle).groupBy { it.pkg }.map { (pkg, results) -> dynamicContainer(pkg, source(results.first().location, line = false), results.map(::node).stream()) }
 

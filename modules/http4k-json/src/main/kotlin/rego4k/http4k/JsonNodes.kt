@@ -1,3 +1,5 @@
+@file:JvmName("Http4kJson")
+
 package rego4k.http4k
 
 import org.http4k.format.Json
