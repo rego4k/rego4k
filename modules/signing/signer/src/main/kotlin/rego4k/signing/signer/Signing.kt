@@ -2,6 +2,7 @@ package rego4k.signing.signer
 
 import rego4k.Rego
 import rego4k.bundles.Bundle
+import rego4k.signing.signer.policies.CompiledBundle
 import rego4k.signing.verifier.bundles.BundleName
 
 /**
@@ -28,7 +29,7 @@ class Signing @JvmOverloads constructor(
     fun decision(
         bundle: Bundle,
         settings: (SigningSettings) -> SigningSettings = { it },
-    ): DecisionSigner = DecisionSigner(bundle, rego, signingKey, settings(default))
+    ): DecisionSigner = DecisionSigner(CompiledBundle.of(bundle, rego), rego.runtime, signingKey::sign, settings(default))
 
     /**
      * A [DecisionSigner] for [bundle] with the [bundleName], and with the settings that [settings] gives from
@@ -39,5 +40,5 @@ class Signing @JvmOverloads constructor(
         bundle: Bundle,
         bundleName: BundleName?,
         settings: (SigningSettings) -> SigningSettings = { it },
-    ): DecisionSigner = DecisionSigner(bundle, rego, signingKey, settings(default), bundleName)
+    ): DecisionSigner = DecisionSigner(CompiledBundle.of(bundle, rego, bundleName), rego.runtime, signingKey::sign, settings(default))
 }

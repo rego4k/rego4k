@@ -26,7 +26,8 @@ import java.time.ZoneId
  * The principal and the name have no effect on the evaluation. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
  */
 fun Rego.Policy.decide(
-    policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Value, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId, runtime: Value,
+    policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Value, data: Value, principal: Principal?,
+    timestamp: Instant = rego.clock.instant(), localZone: ZoneId = rego.localZone, runtime: Value = rego.runtime,
     impureCalls: ImpureCalls = ImpureCalls.LIVE,
 ): Decision {
     val result = prepare(query.source).result(input, data, timestamp = timestamp, localZone = localZone, runtime = runtime, impureCalls = impureCalls)
@@ -40,8 +41,9 @@ fun Rego.Policy.decide(
  * subject of the decision is `reads`, with the digest of the reads.
  */
 fun Rego.Policy.decide(
-    policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Source?, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId,
-    runtime: Value, withValues: Boolean, impureCalls: ImpureCalls = ImpureCalls.LIVE,
+    policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Source?, data: Value, principal: Principal?,
+    timestamp: Instant = rego.clock.instant(), localZone: ZoneId = rego.localZone, runtime: Value = rego.runtime,
+    withValues: Boolean, impureCalls: ImpureCalls = ImpureCalls.LIVE,
 ): Decision {
     val prepared = prepare(query.source)
     val recorded = prepared.recorded(input, data) { lazyInput, lazyData -> prepared.result(lazyInput, lazyData, timestamp = timestamp, localZone = localZone, runtime = runtime, impureCalls = impureCalls) }
