@@ -344,7 +344,7 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
         ul("facts") {
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
             // `OpaBuiltinsTest` checks this number.
-            li { strong { +"196 of 196" }; p { +"builtins of OPA work in rego4k. This leaves out the 11 deprecated ones, which Rego v1 rejects." } }
+            li { strong { +"196 of 196" }; p { +"All Rego v1 builtins are available in rego4k. This leaves out the 11 deprecated ones." } }
             li {
                 strong { +"2045 of 2193" }; p {
                 +"explanations match "; code { +"opa eval --explain full" }; +" exactly. "; a(

@@ -29,7 +29,7 @@ fun opaBuiltins(): List<Obj> {
     return ((JsonReader.parse(text) as Obj)["builtins"] as Arr).items.map { it as Obj }
 }
 
-/** rego4k has each builtin of OPA, without the deprecated ones. Rego v1 rejects those. The home page gives the number. */
+/** rego4k has each builtin of OPA that is not deprecated. The home page gives the number. */
 class OpaBuiltinsTest {
     private val builtins = Builtins.stdlib(Re2Engine)
 
