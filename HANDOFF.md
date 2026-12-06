@@ -635,8 +635,12 @@ The modules are:
   - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTestEngine` (package `rego4k.testing.junit.engine`, ID
     `rego4k`, registered through `META-INF/services/org.junit.platform.engine.TestEngine`) is a JUnit Platform
     `TestEngine` that discovers `RegoTestSuite` classes and objects, compiles each suite once, and runs its rules in
-    parallel with real durations and single-rule selection. `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI
-    and the line of each rule. `DemoBundlesTest` in the demo uses it.
+    parallel with real durations and single-rule selection. `RegoTestFailureHandler` is a `ServiceLoader` hook called
+    when a test fails. `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI and the line of each rule.
+    `DemoBundlesTest` in the demo uses it.
+  - `modules/testing/debugger` (`rego4k-testing-debugger`): `RegoTestDebugger` implements `RegoTestFailureHandler` and
+    registers via `ServiceLoader`, opening the time-travelling debugger (`rego4k-server-debugger`) paused on a failed
+    test when `REGO4K_DEBUG` (or a user-specified env var) is set.
   - `rego4k test` of `modules/cli/opa` is the command line of `opa test` (see below).
   - Not done: the traceback of an error, the list of the values of a conflict (an evaluator change), `--coverage`,
     `--bench`, `--format json`, `--var-values`, time limits, and more than one bundle.

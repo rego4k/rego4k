@@ -247,8 +247,13 @@ rego4k.testing              `TestRunner`, `TestResult`, `Outcome` and `TestCase`
 
 [`testing/junit`](testing/junit/README.md): the Rego tests as JUnit 5 dynamic tests and a JUnit Platform `TestEngine`.
 ```text
-rego4k.testing.junit        `RegoTestSuite` and `RegoTests.junit`: suite interface and JUnit 5 dynamic tests
+rego4k.testing.junit        `RegoTestSuite`, `RegoTestFailureHandler` and `RegoTests.junit`: suite interface, failure hook and JUnit 5 dynamic tests
 └── engine                  `RegoTestEngine`, `SuiteDiscovery`, `SuiteExecution` and descriptors for JUnit Platform
+```
+
+[`testing/debugger`](testing/debugger/README.md): opens the time-travelling debugger on a failed Rego test in JUnit.
+```text
+rego4k.testing.debugger     `RegoTestDebugger`: env-var gated debugger launch on JUnit test failure
 ```
 
 [`cli/core`](cli/core/README.md): the base of the command line: a command, its flags, and the dispatch to the commands.
