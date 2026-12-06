@@ -11,7 +11,9 @@ import org.opentest4j.AssertionFailedError
 import org.opentest4j.TestAbortedException
 import rego4k.Rego
 import rego4k.builtins.Builtins
+import rego4k.bundles.Bundle
 import rego4k.stdlib.stdlib
+import rego4k.testing.TestResult
 import java.io.File
 import rego4k.re2.Re2Engine
 
@@ -60,6 +62,27 @@ class RegoTestsTest {
         }
         assertTrue(message.contains("  checked\n")) { message }
         assertTrue(message.contains("| | Fail 1 = 2")) { message }
+    }
+
+    @Test
+    fun `onSuiteFinished runs once after all dynamic tests finish`() {
+        val suiteResults = ArrayList<List<TestResult>>()
+        val handler = object : RegoTestFailureHandler {
+            override fun onFailure(rego: Rego, bundle: Bundle, result: TestResult) {}
+            override fun onSuiteFinished(rego: Rego, bundle: Bundle, results: List<TestResult>) {
+                suiteResults += results
+            }
+        }
+        val tests = tests(RegoTests.junit(rego, File("$DIR/failing"), onFailure = handler))
+        tests.forEach { (_, test) ->
+            try {
+                test.executable.execute()
+            } catch (_: AssertionFailedError) {
+            } catch (_: TestAbortedException) {
+            }
+        }
+        assertEquals(1, suiteResults.size)
+        assertEquals(4, suiteResults.single().size)
     }
 
     /** Each dynamic test below [nodes], with the names of its path. A container gives its children one time. */

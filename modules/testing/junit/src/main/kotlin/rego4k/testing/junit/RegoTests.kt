@@ -17,6 +17,7 @@ import rego4k.testing.reports.PrettyReport
 import rego4k.testing.run
 import java.io.File
 import java.net.URI
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The Rego tests of policy files as JUnit 5 dynamic tests. A test class returns them from a `@TestFactory`:
@@ -50,24 +51,50 @@ object RegoTests {
         runner: TestRunner,
         bundle: Bundle,
         onFailure: RegoTestFailureHandler = RegoTestFailureHandler.discovered(),
-    ): List<DynamicNode> =
-        runner.run(bundle).groupBy { it.pkg }.map { (pkg, results) ->
-            dynamicContainer(pkg, source(results.first().location, line = false), results.map { node(it, runner.rego, bundle, onFailure) }.stream())
+    ): List<DynamicNode> {
+        val results = runner.run(bundle)
+        val remaining = AtomicInteger(results.sumOf(::leafCount))
+        val onLeafDone = {
+            if (remaining.decrementAndGet() == 0) onFailure.onSuiteFinished(runner.rego, bundle, results)
         }
+        return results.groupBy { it.pkg }.map { (pkg, pkgResults) ->
+            dynamicContainer(
+                pkg,
+                source(pkgResults.first().location, line = false),
+                pkgResults.map { node(it, runner.rego, bundle, onFailure, onLeafDone) }.stream(),
+            )
+        }
+    }
 
-    private fun node(result: TestResult, rego: Rego, bundle: Bundle, onFailure: RegoTestFailureHandler): DynamicNode {
+    private fun leafCount(result: TestResult): Int =
+        if (result.cases.isEmpty()) 1 else result.cases.sumOf(::leafCount)
+
+    private fun leafCount(case: TestCase): Int =
+        if (case.cases.isEmpty()) 1 else case.cases.sumOf(::leafCount)
+
+    private fun node(
+        result: TestResult,
+        rego: Rego,
+        bundle: Bundle,
+        onFailure: RegoTestFailureHandler,
+        onLeafDone: () -> Unit,
+    ): DynamicNode {
         val source = source(result.location, line = true)
         if (result.cases.isNotEmpty()) {
-            return dynamicContainer(result.name, source, result.cases.map { node(result, it, source, rego, bundle, onFailure) }.stream())
+            return dynamicContainer(result.name, source, result.cases.map { node(result, it, source, rego, bundle, onFailure, onLeafDone) }.stream())
         }
         return dynamicTest(result.name, source) {
-            when (result.outcome) {
-                Outcome.PASS -> {}
-                Outcome.SKIPPED -> abort<Unit>("${result.fullName} is a todo_test_")
-                Outcome.FAIL, Outcome.ERROR -> {
-                    onFailure.onFailure(rego, bundle, result)
-                    fail<Unit>(report(result))
+            try {
+                when (result.outcome) {
+                    Outcome.PASS -> {}
+                    Outcome.SKIPPED -> abort<Unit>("${result.fullName} is a todo_test_")
+                    Outcome.FAIL, Outcome.ERROR -> {
+                        onFailure.onFailure(rego, bundle, result)
+                        fail<Unit>(report(result))
+                    }
                 }
+            } finally {
+                onLeafDone()
             }
         }
     }
@@ -80,14 +107,19 @@ object RegoTests {
         rego: Rego,
         bundle: Bundle,
         onFailure: RegoTestFailureHandler,
+        onLeafDone: () -> Unit,
     ): DynamicNode =
         if (case.cases.isNotEmpty()) {
-            dynamicContainer(case.name, source, case.cases.map { node(result, it, source, rego, bundle, onFailure) }.stream())
+            dynamicContainer(case.name, source, case.cases.map { node(result, it, source, rego, bundle, onFailure, onLeafDone) }.stream())
         } else {
             dynamicTest(case.name, source) {
-                if (!case.passed) {
-                    onFailure.onFailure(rego, bundle, result)
-                    fail<Unit>("${case.name}: FAIL\n${report(result)}")
+                try {
+                    if (!case.passed) {
+                        onFailure.onFailure(rego, bundle, result)
+                        fail<Unit>("${case.name}: FAIL\n${report(result)}")
+                    }
+                } finally {
+                    onLeafDone()
                 }
             }
         }

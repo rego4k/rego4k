@@ -49,9 +49,18 @@ object SuiteExecution {
         val failureHandler = config.failureHandler
         val lock = Any()
         val outcome = try {
-            val (skipped, runnable) = packages.flatMap { it.children.filterIsInstance<RuleDescriptor>() }.partition { it.test.skipped }
-            skipped.forEach { listener.executionSkipped(it, "${it.test.document.text()} is a todo_test_") }
-            runnable.forEachParallel(config.parallel) { executeRule(it, config, runner, policy, data, failureHandler, listener, lock) }
+            val allRules = packages.flatMap { it.children.filterIsInstance<RuleDescriptor>() }
+            val results = arrayOfNulls<TestResult>(allRules.size)
+            val indexed = allRules.mapIndexed { index, rule -> index to rule }
+            val (skipped, runnable) = indexed.partition { (_, rule) -> rule.test.skipped }
+            skipped.forEach { (index, rule) ->
+                results[index] = runner.run(policy, rule.test, data)
+                listener.executionSkipped(rule, "${rule.test.document.text()} is a todo_test_")
+            }
+            runnable.forEachParallel(config.parallel) { (index, rule) ->
+                results[index] = executeRule(rule, config, runner, policy, data, failureHandler, listener, lock)
+            }
+            failureHandler.onSuiteFinished(config.rego, config.bundle, results.filterNotNull())
             TestExecutionResult.successful()
         } catch (e: Throwable) {
             TestExecutionResult.failed(e)
@@ -69,13 +78,13 @@ object SuiteExecution {
         failureHandler: RegoTestFailureHandler,
         listener: EngineExecutionListener,
         lock: Any,
-    ) {
+    ): TestResult? {
         synchronized(lock) { listener.executionStarted(rule) }
         val result = try {
             runner.run(policy, rule.test, data)
         } catch (e: Throwable) {
             synchronized(lock) { listener.executionFinished(rule, TestExecutionResult.failed(e)) }
-            return
+            return null
         }
         if (result.outcome == Outcome.FAIL || result.outcome == Outcome.ERROR) {
             failureHandler.onFailure(suite.rego, suite.bundle, result)
@@ -92,6 +101,7 @@ object SuiteExecution {
                 listener.executionFinished(rule, outcome)
             }
         }
+        return result
     }
 
     private fun reportCase(parent: TestDescriptor, result: TestResult, case: TestCase, listener: EngineExecutionListener) {
