@@ -8,8 +8,15 @@ import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.ColorScheme
 import com.sun.net.httpserver.HttpServer
 import org.http4k.server.HttpExchangeHandler
+import rego4k.Rego
+import rego4k.builtins.Builtins
+import rego4k.caches.RegoCache
+import rego4k.debugger.server.DebugSession
+import rego4k.debugger.signals.SourceFile
 import rego4k.demo.Demo
 import rego4k.demo.files.DemoFiles
+import rego4k.re2.Re2Engine
+import rego4k.stdlib.stdlib
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.URLEncoder
@@ -44,6 +51,7 @@ fun main(args: Array<String>) {
             DemoServer().use { demo ->
                 for ((name, scheme) in SCHEMES) debuggerAtBreakpoint(browser, demo.url, scheme, output.resolve("debugger-$name.png"))
             }
+            for ((name, scheme) in SCHEMES) testDebuggerSession(browser, scheme, output.resolve("test-debugger-$name.png"))
         }
     }
 }
@@ -95,3 +103,57 @@ private fun debuggerAtBreakpoint(browser: Browser, demo: String, scheme: ColorSc
 }
 
 private fun encode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8)
+
+/**
+ * Starts a single-test [DebugSession] on a failing Rego test, steps into the failing check, and saves the page in
+ * [scheme] to [file] (`test-debugger-light.png` and `test-debugger-dark.png`).
+ */
+private fun testDebuggerSession(browser: Browser, scheme: ColorScheme, file: File) {
+    val rego = Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache(maxBytes = 8L * 1024 * 1024))
+    val files = listOf(
+        SourceFile(
+            "orders/approval.rego",
+            """
+            package orders.approval
+
+            default allow := false
+
+            allow if {
+            	input.amount <= data.limits[input.tier]
+            }
+            """.trimIndent(),
+        ),
+        SourceFile(
+            "orders/approval_test.rego",
+            """
+            package orders.approval_test
+
+            import data.orders.approval.allow
+
+            test_standard_order_within_limit if {
+            	order := {"tier": "standard", "amount": 1500}
+            	allow with input as order
+            }
+            """.trimIndent(),
+        ),
+        SourceFile("data.json", """{"limits": {"standard": 1000, "enterprise": 10000}}"""),
+    )
+    DebugSession.start(
+        rego = rego,
+        files = files,
+        title = "data.orders.approval_test.test_standard_order_within_limit",
+        query = "data.orders.approval_test.test_standard_order_within_limit",
+        focusFile = "orders/approval_test.rego",
+    ).use { session ->
+        val page = browser.newPage(Browser.NewPageOptions().setViewportSize(1400, 900).setDeviceScaleFactor(2.0).setColorScheme(scheme))
+        page.navigate(session.uri.toString())
+        page.waitForFunction("() => document.getElementById('status')?.textContent?.startsWith('Paused')")
+        repeat(3) {
+            val paused = page.locator("#status").textContent()
+            page.keyboard().press("F11")
+            page.waitForFunction("(paused) => document.getElementById('status').textContent !== paused", paused)
+        }
+        page.screenshot(Page.ScreenshotOptions().setPath(file.toPath()))
+        page.close()
+    }
+}

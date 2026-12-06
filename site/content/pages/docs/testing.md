@@ -5,7 +5,8 @@ so you don't need the `opa` binary.
 
 [`rego4k-testing-core`](/docs/modules/#rego4k-testing-core) gives you the **outcomes** and the **text** of `opa test` of
 [OPA](https://www.openpolicyagent.org) 1.23.0. [`rego4k-testing-junit`](/docs/modules/#rego4k-testing-junit) turns each
-Rego test into a **JUnit test**.
+Rego test into a **JUnit test**, and [`rego4k-testing-debugger`](/docs/modules/#rego4k-testing-debugger) opens the
+time-travelling debugger when a test fails.
 
 ## Run the tests
 
@@ -36,10 +37,26 @@ You might also want to run the same tests with OPA itself. With the capability *
 `Toolchain.embedded(rego)` runs `TestRunner`, and both give you the same `TestResult`s (see [OPA as an
 engine](/docs/opa/)).
 
+## Launch a rich debugger to quickly understand policy behaviour
+
+We combine these modules with [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) to automatically launch
+[`rego4k-testing-debugger`](/docs/modules/#rego4k-testing-debugger) when tests fail. This is a time-travelling debugger
+that lets you step forwards and backwards through policy execution, seeing exactly how your policy reached the decision
+it did.
+
+<figure class="screenshot"><img class="light" src="/images/test-debugger-light.png" width="1400" height="900" alt="The time-travelling debugger paused on a failed Rego test data.orders.approval_test.test_standard_order_within_limit, with the Continue test run bar at the top."><img class="dark" src="/images/test-debugger-dark.png" width="1400" height="900" alt="The time-travelling debugger paused on a failed Rego test data.orders.approval_test.test_standard_order_within_limit, with the Continue test run bar at the top."></figure>
+
+Add `rego4k-testing-debugger` to your test dependencies and set `REGO4K_DEBUG=true` (or a regex such as
+`REGO4K_DEBUG=test_admin`) when running JUnit, or pass `--debug` to `rego4k test` on the command line. When a matching
+test fails, rego4k starts a dedicated single-session debugger paused on that test, and resumes the test run when you
+click **Continue test run**.
+
 ## In JUnit
 
-If the rest of your tests are in JUnit, your Rego tests can be too. `RegoTests.junit` returns them as **JUnit 5 dynamic
-tests** for a `@TestFactory`, with a container for each **package**.
+If the rest of your tests are in JUnit, your Rego tests can be too. [`rego4k-testing-junit`](/docs/modules/#rego4k-testing-junit)
+gives you both `RegoTestEngine` (a JUnit Platform `TestEngine` for `RegoTestSuite` classes, with real per-test durations
+and single-rule selection) and `RegoTests.junit` (**JUnit 5 dynamic tests** for a `@TestFactory`, with a container for
+each **package**).
 
 Your IDE can jump from a test to its rule, and a **failure** shows the text of `opa test -v`. [Test your Rego with
 JUnit](/guides/junit/) shows you how to set it up.

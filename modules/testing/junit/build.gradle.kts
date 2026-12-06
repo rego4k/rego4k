@@ -13,7 +13,6 @@ sourceSets.named("main") { output.dir(mapOf("builtBy" to serviceFiles), layout.b
 
 dependencies {
     api(project(":testing-core"))
-    api(platform(libs.junit.bom))
     api(libs.junit.jupiter.api)
     api(libs.junit.platform.engine)
 

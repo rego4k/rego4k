@@ -235,12 +235,22 @@ of `opa test`.
 
 ### `rego4k-testing-junit`
 
-This turns your Rego tests into **JUnit 5** dynamic tests, so Gradle, Maven and your IDE show them right next to the
-other tests of your application.
+This runs your Rego tests on **JUnit Platform** (`RegoTestEngine` for `RegoTestSuite` classes) or as **JUnit 5** dynamic
+tests (`RegoTests.junit`), so Gradle, Maven and your IDE show them right next to the other tests of your application.
 
 <!-- module facts -->
 - **Needs**: `rego4k-testing-core`, JUnit 5, and the builtins that your policies call. **Leave out**: an `opa` binary.
 - **Used in**: [In JUnit](/docs/testing/#in-junit), [Test your Rego with JUnit](/guides/junit/)
+
+### `rego4k-testing-debugger`
+
+This launches a single-session **time-travelling debugger** when a Rego test fails in JUnit, gated by `REGO4K_DEBUG` (or
+a custom environment variable).
+
+<!-- module facts -->
+- **Needs**: `rego4k-testing-junit` and `rego4k-server-debugger`. **Leave out**: nothing else; JUnit discovers it
+  automatically.
+- **Used in**: [Launch a rich debugger to quickly understand policy behaviour](/docs/testing/#launch-a-rich-debugger-to-quickly-understand-policy-behaviour)
 
 ## Server
 

@@ -13,7 +13,7 @@ import javax.imageio.ImageIO
  */
 object PlaceholderScreenshots {
     /** The name of each screenshot that a page shows, with its width and height. Each one has a light and a dark image. */
-    private val sizes = mapOf("debugger" to (1400 to 900))
+    private val sizes = mapOf("debugger" to (1400 to 900), "test-debugger" to (1400 to 900))
 
     /** The grey of the placeholder of each colour scheme. */
     private val greys = mapOf("light" to java.awt.Color.LIGHT_GRAY, "dark" to java.awt.Color.DARK_GRAY)
