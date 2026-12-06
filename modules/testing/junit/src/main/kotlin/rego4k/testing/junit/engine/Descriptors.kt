@@ -9,6 +9,7 @@ import org.junit.platform.engine.support.descriptor.FilePosition
 import org.junit.platform.engine.support.descriptor.FileSource
 import rego4k.ast.sources.Location
 import rego4k.testing.TestCase
+import rego4k.testing.junit.RegoTestSuite
 import rego4k.testing.rules.TestRule
 import rego4k.testing.rules.TestRules
 import java.io.File
@@ -17,9 +18,9 @@ import java.io.File
 class SuiteDescriptor(
     uniqueId: UniqueId,
     suiteClass: Class<out RegoTestSuite>,
-    val suite: RegoTestSuite?,
-    val rules: TestRules?,
-    val error: Throwable?,
+    val suite: RegoTestSuite? = null,
+    val rules: TestRules? = null,
+    val error: Throwable? = null,
 ) : AbstractTestDescriptor(uniqueId, suiteClass.simpleName, ClassSource.from(suiteClass)) {
     override fun getType() = TestDescriptor.Type.CONTAINER
 }

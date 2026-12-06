@@ -632,11 +632,11 @@ The modules are:
     runner reads it from `QueryResult.expressions`. The trace shows the capture var as `_`, as OPA's trace does.
   - The text copies a quirk of OPA's `indentingWriter`: it indents at the start of each write. Thus each line of a trace
     in `opa test -v` has two spaces after the location column and two spaces at its end (`PrettyTrace.rows`).
-  - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTestEngine` (package `rego4k.testing.junit.engine`) is a
-    JUnit Platform `TestEngine` (ID `rego4k`, registered through `META-INF/services/org.junit.platform.engine.TestEngine`)
-    that discovers `RegoTestSuite` classes and objects, compiles each suite once, and runs its rules in parallel with
-    real durations and single-rule selection. `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI and the line
-    of each rule. `DemoBundlesTest` in the demo uses it.
+  - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTestEngine` (package `rego4k.testing.junit.engine`, ID
+    `rego4k`, registered through `META-INF/services/org.junit.platform.engine.TestEngine`) is a JUnit Platform
+    `TestEngine` that discovers `RegoTestSuite` classes and objects, compiles each suite once, and runs its rules in
+    parallel with real durations and single-rule selection. `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI
+    and the line of each rule. `DemoBundlesTest` in the demo uses it.
   - `rego4k test` of `modules/cli/opa` is the command line of `opa test` (see below).
   - Not done: the traceback of an error, the list of the values of a conflict (an evaluator change), `--coverage`,
     `--bench`, `--format json`, `--var-values`, time limits, and more than one bundle.

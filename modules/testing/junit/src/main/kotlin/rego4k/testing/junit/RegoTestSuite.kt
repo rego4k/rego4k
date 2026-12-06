@@ -1,11 +1,11 @@
-package rego4k.testing.junit.engine
+package rego4k.testing.junit
 
 import rego4k.Rego
 import rego4k.bundles.Bundle
 
 /**
- * A suite of Rego tests that [RegoTestEngine] discovers and runs on JUnit Platform. Implement this interface in a
- * top-level or static class with a no-arg constructor, or in a Kotlin `object`:
+ * A suite of Rego tests that `RegoTestEngine` discovers and runs on JUnit Platform. Implement this interface in a
+ * public top-level or static class with a no-arg constructor, or in a public Kotlin `object`:
  *
  * ```
  * class PolicySuite : RegoTestSuite {
@@ -14,7 +14,7 @@ import rego4k.bundles.Bundle
  * }
  * ```
  *
- * Unlike `RegoTests.junit` with `@TestFactory`, [RegoTestEngine] discovers the test rules before it evaluates them.
+ * Unlike [RegoTests.junit] with `@TestFactory`, `RegoTestEngine` discovers the test rules before it evaluates them.
  * JUnit then reports the real duration of each Rego test, runs tests in parallel, and can run a single selected rule.
  */
 interface RegoTestSuite {

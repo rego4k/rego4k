@@ -30,6 +30,7 @@ import rego4k.bundles.Bundle
 import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 import rego4k.testing.files.PolicyFiles
+import rego4k.testing.junit.RegoTestSuite
 import rego4k.types.Type
 import rego4k.values.Bool
 import java.io.File
@@ -108,8 +109,7 @@ class RegoTestEngineTest {
             .append("package", "data.failing_test")
             .append("rule", "test_fails")
         val root = engine.discover(request(DiscoverySelectors.selectUniqueId(selected)), engineId)
-        val rules = root.descendants.filterIsInstance<RuleDescriptor>()
-        assertEquals(listOf("test_fails"), rules.map { it.displayName })
+        assertEquals(listOf("test_fails"), root.descendants.filterIsInstance<RuleDescriptor>().map { it.displayName })
 
         val listener = execute(root)
         assertEquals(TestExecutionResult.Status.FAILED, listener.finished[selected]?.status)

@@ -247,8 +247,8 @@ rego4k.testing              `TestRunner`, `TestResult`, `Outcome` and `TestCase`
 
 [`testing/junit`](testing/junit/README.md): the Rego tests as JUnit 5 dynamic tests and a JUnit Platform `TestEngine`.
 ```text
-rego4k.testing.junit        `RegoTests.junit`: a container for each package, and a dynamic test for each test rule
-└── engine                  `RegoTestEngine` and `RegoTestSuite`: a JUnit Platform `TestEngine` that discovers and runs Rego test suites
+rego4k.testing.junit        `RegoTestSuite` and `RegoTests.junit`: suite interface and JUnit 5 dynamic tests
+└── engine                  `RegoTestEngine`, `SuiteDiscovery`, `SuiteExecution` and descriptors for JUnit Platform
 ```
 
 [`cli/core`](cli/core/README.md): the base of the command line: a command, its flags, and the dispatch to the commands.
