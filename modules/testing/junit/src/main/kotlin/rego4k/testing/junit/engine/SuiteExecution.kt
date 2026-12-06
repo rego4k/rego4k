@@ -11,6 +11,8 @@ import rego4k.testing.Outcome
 import rego4k.testing.RegoTestRunner
 import rego4k.testing.TestCase
 import rego4k.testing.TestResult
+import rego4k.testing.junit.RegoTestFailureHandler
+import rego4k.testing.junit.RegoTestSuite
 import rego4k.testing.reports.PrettyReport
 import rego4k.values.Value
 import java.util.concurrent.ExecutionException
@@ -44,11 +46,12 @@ object SuiteExecution {
         val packages = suite.children.filterIsInstance<PackageDescriptor>()
         packages.forEach(listener::executionStarted)
         val runner = RegoTestRunner(config.rego, config.filter, config.strictBuiltinErrors, config.traced, config.parallel)
+        val failureHandler = config.failureHandler
         val lock = Any()
         val outcome = try {
             val (skipped, runnable) = packages.flatMap { it.children.filterIsInstance<RuleDescriptor>() }.partition { it.test.skipped }
             skipped.forEach { listener.executionSkipped(it, "${it.test.document.text()} is a todo_test_") }
-            runnable.forEachParallel(config.parallel) { executeRule(it, runner, policy, data, listener, lock) }
+            runnable.forEachParallel(config.parallel) { executeRule(it, config, runner, policy, data, failureHandler, listener, lock) }
             TestExecutionResult.successful()
         } catch (e: Throwable) {
             TestExecutionResult.failed(e)
@@ -57,13 +60,25 @@ object SuiteExecution {
         listener.executionFinished(suite, outcome)
     }
 
-    private fun executeRule(rule: RuleDescriptor, runner: RegoTestRunner, policy: Rego.Policy, data: Value, listener: EngineExecutionListener, lock: Any) {
+    private fun executeRule(
+        rule: RuleDescriptor,
+        suite: RegoTestSuite,
+        runner: RegoTestRunner,
+        policy: Rego.Policy,
+        data: Value,
+        failureHandler: RegoTestFailureHandler,
+        listener: EngineExecutionListener,
+        lock: Any,
+    ) {
         synchronized(lock) { listener.executionStarted(rule) }
         val result = try {
             runner.run(policy, rule.test, data)
         } catch (e: Throwable) {
             synchronized(lock) { listener.executionFinished(rule, TestExecutionResult.failed(e)) }
             return
+        }
+        if (result.outcome == Outcome.FAIL || result.outcome == Outcome.ERROR) {
+            failureHandler.onFailure(suite.rego, suite.bundle, result)
         }
         synchronized(lock) {
             if (result.cases.isNotEmpty()) {

@@ -24,7 +24,7 @@ class RegoTestsTest {
 
     @Test
     fun `a failure fails its dynamic test with the text of opa test, and a todo test aborts`() {
-        val tests = tests(RegoTests.junit(rego, File("$DIR/failing")))
+        val tests = tests(RegoTests.junit(rego, File("$DIR/failing"), onFailure = RegoTestFailureHandler.NONE))
         val outcomes = tests.associate { (path, test) ->
             path to try {
                 test.executable.execute()

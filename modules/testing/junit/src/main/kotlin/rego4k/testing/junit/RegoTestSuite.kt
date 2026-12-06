@@ -35,4 +35,7 @@ interface RegoTestSuite {
 
     /** The maximum number of tests that run at the same time (at least 1). The default is the number of processors. */
     val parallel: Int get() = Runtime.getRuntime().availableProcessors()
+
+    /** Called when a test rule fails or errors. By default, uses handlers discovered through `ServiceLoader`. */
+    val failureHandler: RegoTestFailureHandler get() = RegoTestFailureHandler.discovered()
 }

@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** A public suite that Gradle's JUnit Platform runner discovers and runs automatically through `ServiceLoader`. */
+@Suppress("unused")
 class PassingPolicySuite : RegoTestSuite {
     override val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
     override val bundle = PolicyFiles.read(Path.of("src/test/kotlin/rego4k/testing/junit/policies/passing"))
