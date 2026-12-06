@@ -6,6 +6,7 @@ import org.http4k.core.Request
 import org.http4k.core.Status.Companion.OK
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicContainer
 import org.junit.jupiter.api.DynamicNode
@@ -34,6 +35,7 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.files.DataFile
 import rego4k.bundles.files.DataFileName
 import rego4k.debugger.server.DebugSession
+import rego4k.debugger.server.SessionDecision
 import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 import rego4k.testing.Outcome
@@ -43,7 +45,6 @@ import rego4k.testing.junit.RegoTestFailureHandler
 import rego4k.testing.junit.RegoTestSuite
 import rego4k.testing.junit.RegoTests
 import rego4k.testing.junit.engine.RegoTestEngine
-import java.net.URI
 import java.nio.file.Path
 import java.util.Optional
 import java.util.ServiceLoader
@@ -64,6 +65,10 @@ class RegoTestDebuggerTest {
                 test_denied if {
                     "root" in data.roles
                 }
+
+                test_other_denied if {
+                    "owner" in data.roles
+                }
                 """.trimIndent(),
             ),
         ),
@@ -79,29 +84,52 @@ class RegoTestDebuggerTest {
     }
 
     @Test
-    fun `env var controls whether the debugger launches`() {
+    fun `env var controls mode and filter`() {
         for (off in listOf(null, "", "   ", "false", "FALSE", "0")) {
             val debugger = RegoTestDebugger(env = { off })
+            assertNull(debugger.mode(), "value: $off")
             assertFalse(debugger.shouldDebug(failedResult), "value: $off")
         }
-        for (on in listOf("true", "TRUE", "1")) {
-            val debugger = RegoTestDebugger(env = { on })
-            assertTrue(debugger.shouldDebug(failedResult), "value: $on")
-            assertTrue(debugger.shouldDebug(otherFailedResult), "value: $on")
+        for (suite in listOf("true", "TRUE", "1", "suite", "all")) {
+            val debugger = RegoTestDebugger(env = { suite })
+            assertEquals(DebugMode.AFTER_SUITE, debugger.mode(), "value: $suite")
+            assertTrue(debugger.shouldDebug(failedResult), "value: $suite")
+            assertTrue(debugger.shouldDebug(otherFailedResult), "value: $suite")
         }
-        val filtered = RegoTestDebugger(env = { "test_denied" })
-        assertTrue(filtered.shouldDebug(failedResult))
-        assertFalse(filtered.shouldDebug(otherFailedResult))
+        for (each in listOf("each", "EACH", "first")) {
+            val debugger = RegoTestDebugger(env = { each })
+            assertEquals(DebugMode.EACH_FAILURE, debugger.mode(), "value: $each")
+            assertTrue(debugger.shouldDebug(failedResult), "value: $each")
+        }
+        val filteredSuite = RegoTestDebugger(env = { "suite:test_denied" })
+        assertEquals(DebugMode.AFTER_SUITE, filteredSuite.mode())
+        assertTrue(filteredSuite.shouldDebug(failedResult))
+        assertFalse(filteredSuite.shouldDebug(otherFailedResult))
+
+        val filteredEach = RegoTestDebugger(env = { "each:test_denied" })
+        assertEquals(DebugMode.EACH_FAILURE, filteredEach.mode())
+        assertTrue(filteredEach.shouldDebug(failedResult))
+        assertFalse(filteredEach.shouldDebug(otherFailedResult))
+
+        val regexDefault = RegoTestDebugger(env = { "test_denied" })
+        assertEquals(DebugMode.AFTER_SUITE, regexDefault.mode())
+        assertTrue(regexDefault.shouldDebug(failedResult))
+        assertFalse(regexDefault.shouldDebug(otherFailedResult))
     }
 
     @Test
-    fun `a custom env var name overrides the default`() {
-        val debugger = RegoTestDebugger(envVar = "MY_CUSTOM_DEBUG", env = { if (it == "MY_CUSTOM_DEBUG") "1" else null })
+    fun `a custom env var name and default mode override the defaults`() {
+        val debugger = RegoTestDebugger(
+            envVar = "MY_CUSTOM_DEBUG",
+            defaultMode = DebugMode.EACH_FAILURE,
+            env = { if (it == "MY_CUSTOM_DEBUG") "1" else null },
+        )
+        assertEquals(DebugMode.EACH_FAILURE, debugger.mode())
         assertTrue(debugger.shouldDebug(failedResult))
     }
 
     @Test
-    fun `DebugSession serves the failed test already started and resumes on continue`() {
+    fun `DebugSession serves the failed test paused at failure and resumes on continue`() {
         DebugSession.start(rego, RegoTestDebugger.sourceFiles(rego, bundle), failedResult.fullName, failedResult.fullName).use { session ->
             assertTrue(session.uri.port > 0)
             val page = session.handler(Request(GET, "/"))
@@ -109,68 +137,110 @@ class RegoTestDebuggerTest {
             val body = page.bodyString()
             assertTrue("Failed test: data.authz_test.test_denied" in body)
             assertTrue("Continue test run" in body)
-            assertTrue("Paused at step" in body || "data.authz_test.test_denied" in body)
+            assertTrue("Fail" in body)
 
             val resume = session.handler(Request(POST, "/_continue"))
             assertEquals(OK, resume.status)
-            session.awaitDone()
+            assertEquals(SessionDecision.CONTINUE, session.awaitDecision())
         }
     }
 
     @Test
-    fun `RegoTests junit invokes RegoTestDebugger on failure when enabled`() {
-        val opened = ArrayList<URI>()
+    fun `RegoTests junit waits for the full suite by default and opens one session with all failed rules`() {
+        val sessions = ArrayList<List<String>>()
         val debugger = RegoTestDebugger(
             envVar = "CUSTOM_DEBUG",
             env = { if (it == "CUSTOM_DEBUG") "true" else null },
-            openBrowser = { opened += it },
-            waitForClose = { session, _ -> session.handler(Request(POST, "/_continue")) },
+            openBrowser = {},
+            waitForClose = { session, failed ->
+                sessions += failed.map { it.fullName }
+                val html = session.handler(Request(GET, "/")).bodyString()
+                assertTrue("2 failed" in html && "1 passed" in html) { html }
+                assertTrue("test_denied" in html && "test_other_denied" in html) { html }
+                session.handler(Request(POST, "/_continue"))
+                session.awaitDecision()
+            },
         )
         val tests = flatten(RegoTests.junit(TestRunner(rego, traced = true), bundle, onFailure = debugger))
-        tests.single { it.displayName == "test_admin" }.executable.execute()
-        assertTrue(opened.isEmpty(), "passing test must not open debugger")
-
-        val failing = tests.single { it.displayName == "test_denied" }
-        try {
-            failing.executable.execute()
-        } catch (_: AssertionFailedError) {
-            // Expected failure.
+        tests.forEach { test ->
+            try {
+                test.executable.execute()
+            } catch (_: AssertionFailedError) {
+                // Expected failure.
+            }
         }
-        assertEquals(1, opened.size)
+        assertEquals(listOf(listOf("data.authz_test.test_denied", "data.authz_test.test_other_denied")), sessions)
     }
 
     @Test
-    fun `RegoTestEngine invokes RegoTestDebugger on failure when enabled`() {
-        openedInSuite.clear()
+    fun `RegoTestEngine waits for the full suite by default and shows all failures in one session`() {
+        recordedSessions.clear()
+        suiteMode = "true"
         suiteActive = true
         try {
-            val engine = RegoTestEngine()
-            val id = UniqueId.forEngine(RegoTestEngine.ENGINE_ID)
-            val root = engine.discover(request(DiscoverySelectors.selectClass(DebuggedSuite::class.java)), id)
-            val output = object : OutputDirectoryProvider {
-                override fun getRootDirectory(): Path = Path.of(".")
-                override fun createOutputDirectory(testDescriptor: TestDescriptor): Path = Path.of(".")
-            }
-            engine.execute(ExecutionRequest.create(root, NOOP_LISTENER, EMPTY_CONFIG, output, NamespacedHierarchicalStore<Namespace>(null)))
-            assertEquals(1, openedInSuite.size)
+            runEngineSuite()
+            assertEquals(listOf(listOf("data.s_test.test_bad_1", "data.s_test.test_bad_2")), recordedSessions)
         } finally {
             suiteActive = false
         }
     }
 
+    @Test
+    fun `clicking Run rest of suite in each mode skips remaining pauses and opens the full failure view at the end`() {
+        recordedSessions.clear()
+        suiteMode = "each"
+        suiteActive = true
+        try {
+            runEngineSuite()
+            assertEquals(
+                listOf(
+                    listOf("data.s_test.test_bad_1"),
+                    listOf("data.s_test.test_bad_1", "data.s_test.test_bad_2"),
+                ),
+                recordedSessions,
+            )
+        } finally {
+            suiteActive = false
+        }
+    }
+
+    private fun runEngineSuite() {
+        val engine = RegoTestEngine()
+        val id = UniqueId.forEngine(RegoTestEngine.ENGINE_ID)
+        val root = engine.discover(request(DiscoverySelectors.selectClass(DebuggedSuite::class.java)), id)
+        val output = object : OutputDirectoryProvider {
+            override fun getRootDirectory(): Path = Path.of(".")
+            override fun createOutputDirectory(testDescriptor: TestDescriptor): Path = Path.of(".")
+        }
+        engine.execute(ExecutionRequest.create(root, NOOP_LISTENER, EMPTY_CONFIG, output, NamespacedHierarchicalStore<Namespace>(null)))
+    }
+
     class DebuggedSuite : RegoTestSuite {
         override val rego = Rego(Builtins.Pure.stdlib(Re2Engine))
+        override val parallel = 1
         override val bundle
             get() = if (suiteActive) Bundle(
                 modules = mapOf(
-                    RegoFileName("s_test.rego") to RegoFile("package s_test\ntest_ok if true\ntest_bad if false"),
+                    RegoFileName("s_test.rego") to RegoFile(
+                        """
+                        package s_test
+                        test_ok if true
+                        test_bad_1 if false
+                        test_bad_2 if false
+                        """.trimIndent(),
+                    ),
                 ),
             ) else Bundle()
         override val failureHandler = RegoTestDebugger(
             envVar = "SUITE_DEBUG",
-            env = { if (it == "SUITE_DEBUG") "test_bad" else null },
-            openBrowser = { openedInSuite += it },
-            waitForClose = { session, _ -> session.handler(Request(POST, "/_continue")) },
+            env = { if (it == "SUITE_DEBUG") suiteMode else null },
+            openBrowser = {},
+            waitForClose = { session, failed ->
+                recordedSessions += failed.map { it.fullName }
+                val action = if (suiteMode == "each" && recordedSessions.size == 1) "/_wait_for_suite" else "/_continue"
+                session.handler(Request(POST, action))
+                session.awaitDecision()
+            },
         )
     }
 
@@ -190,7 +260,8 @@ class RegoTestDebuggerTest {
 
     private companion object {
         @Volatile var suiteActive = false
-        val openedInSuite = ArrayList<URI>()
+        @Volatile var suiteMode = "true"
+        val recordedSessions = ArrayList<List<String>>()
 
         val EMPTY_CONFIG = object : ConfigurationParameters {
             override fun get(key: String): Optional<String> = Optional.empty()
