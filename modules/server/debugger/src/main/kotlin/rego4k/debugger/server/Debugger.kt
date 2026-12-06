@@ -35,6 +35,7 @@ import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Pages
 import rego4k.debugger.pages.views
 import rego4k.debugger.replays.Breakpoint
+import rego4k.debugger.replays.Command
 import rego4k.debugger.signals.EditorLimits
 import rego4k.debugger.scripts.Script
 import rego4k.debugger.signals.Signals
@@ -203,6 +204,13 @@ class Debugger(
      */
     fun page(signals: Signals): Response =
         Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(signals, null, null)))
+
+    /**
+     * The page with a replay already started on [signals], paused at the first step in a policy (see [Command.START]).
+     * An application uses this to open the debugger directly in a replay, for example on a failed test.
+     */
+    fun started(signals: Signals): Response =
+        Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(requests.command(signals, Command.START)))
 
     /** The response of the action [act] on the signals of the [request]. */
     private fun act(request: Request, act: (Signals) -> PageState): Response {
