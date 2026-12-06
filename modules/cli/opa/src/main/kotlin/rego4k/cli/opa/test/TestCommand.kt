@@ -32,7 +32,7 @@ import kotlin.io.path.exists
  */
 class TestCommand(
     private val rego: Rego,
-    private val debug: ((Rego, Bundle, TestResult) -> Unit)? = null,
+    private val debug: ((Rego, Bundle, List<TestResult>) -> Unit)? = null,
 ) : Command {
     override val name = "test"
     override val arguments = "<path> [path [...]]"
@@ -42,7 +42,7 @@ class TestCommand(
             Flag("bundle", 'b', FlagType.Bool),
             Flag("run", 'r', FlagType.Text),
             Flag("parallel", 'p', FlagType.Int),
-            Flag("debug", null, FlagType.Bool, help = "open the time-travelling debugger for each failing test"),
+            Flag("debug", null, FlagType.Bool, help = "open the time-travelling debugger with all failing tests after the suite finishes"),
             Flag("exit-zero-on-skipped", 'z', FlagType.Bool),
             Flag("strict-builtin-errors", null, FlagType.Bool),
             Flag("fail-on-empty", null, FlagType.Bool),
@@ -69,7 +69,7 @@ class TestCommand(
         val verbose = line.bool("verbose")
         val parallel = line.int("parallel")?.takeIf { it > 0 } ?: Runtime.getRuntime().availableProcessors()
         val (loaded, results) = try {
-            val runner = TestRunner(rego, line.text("run")?.let(::Regex), line.bool("strict-builtin-errors"), traced = verbose, parallel = parallel)
+            val runner = TestRunner(rego, line.text("run")?.let(::Regex), line.bool("strict-builtin-errors"), traced = verbose || debugFlag, parallel = parallel)
             val loaded = if (bundle) PolicyFiles.bundle(paths.single()) else PolicyFiles.read(*paths.toTypedArray())
             loaded to runner.run(loaded)
         } catch (e: RegoException) {
@@ -80,8 +80,8 @@ class TestCommand(
             return 1
         }
         console.out.print(PrettyReport.text(results, verbose))
-        if (debugFlag && debug != null) {
-            results.filter { it.outcome == Outcome.FAIL || it.outcome == Outcome.ERROR }.forEach { debug(rego, loaded, it) }
+        if (debugFlag && debug != null && results.any { it.outcome == Outcome.FAIL || it.outcome == Outcome.ERROR }) {
+            debug(rego, loaded, results)
         }
         if (results.isEmpty() && line.bool("fail-on-empty")) {
             console.err.println("no tests were run")

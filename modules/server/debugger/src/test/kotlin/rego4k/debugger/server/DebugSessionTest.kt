@@ -195,24 +195,27 @@ class DebugSessionTest {
     }
 
     @Test
-    fun `debugSuite opens the browser callback and stops cleanly after continue`() {
+    fun `debug and debugSuite open the browser callback and stop cleanly after continue`() {
         val (failures, summary) = runSuite()
         val opened = ArrayList<URI>()
+        val continueAt: (URI) -> Unit = { uri ->
+            opened += uri
+            java.net.http.HttpClient.newHttpClient().send(
+                java.net.http.HttpRequest.newBuilder(uri.resolve("/_continue"))
+                    .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
+                    .build(),
+                java.net.http.HttpResponse.BodyHandlers.discarding(),
+            )
+        }
         val pool = Executors.newSingleThreadExecutor()
         try {
-            val future = pool.submit {
-                DebugSession.debugSuite(rego, files, failures, summary) { uri ->
-                    opened += uri
-                    java.net.http.HttpClient.newHttpClient().send(
-                        java.net.http.HttpRequest.newBuilder(uri.resolve("/_continue"))
-                            .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
-                            .build(),
-                        java.net.http.HttpResponse.BodyHandlers.discarding(),
-                    )
-                }
-            }
-            future.get(10, TimeUnit.SECONDS)
-            assertEquals(1, opened.size)
+            pool.submit {
+                DebugSession.debug(rego, files, "data.authz_test.test_denied", "data.authz_test.test_denied", "authz_test.rego", continueAt)
+            }.get(10, TimeUnit.SECONDS)
+            pool.submit {
+                DebugSession.debugSuite(rego, files, failures, summary, continueAt)
+            }.get(10, TimeUnit.SECONDS)
+            assertEquals(2, opened.size)
         } finally {
             pool.shutdownNow()
         }

@@ -9,6 +9,7 @@ import rego4k.cli.Cli
 import rego4k.cli.Console
 import rego4k.full.stdlib
 import rego4k.re2.Re2Engine
+import rego4k.testing.Outcome
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -56,9 +57,18 @@ class TestParallelTest {
     }
 
     @Test
-    fun `debug invokes the debugger callback only for failing tests`() {
-        val debugged = ArrayList<String>()
-        val debugCli = Cli(opaCommands(Rego(Builtins.stdlib(Re2Engine)), debugTest = { _, _, result -> debugged += result.fullName }))
+    fun `debug invokes the debugger callback once with all suite results when any test fails`() {
+        val calls = ArrayList<List<String>>()
+        val debugCli = Cli(
+            opaCommands(
+                Rego(Builtins.stdlib(Re2Engine)),
+                debugTests = { _, _, results ->
+                    calls += results.filter { it.outcome == Outcome.FAIL || it.outcome == Outcome.ERROR }.map { it.fullName }
+                    assertTrue(results.any { it.outcome == Outcome.PASS })
+                    assertTrue(results.filter { it.outcome == Outcome.FAIL }.all { it.trace.isNotEmpty() })
+                },
+            ),
+        )
         val out = ByteArrayOutputStream()
         val err = ByteArrayOutputStream()
         val code = debugCli.run(
@@ -66,8 +76,9 @@ class TestParallelTest {
             Console(PrintStream(out, true, Charsets.UTF_8), PrintStream(err, true, Charsets.UTF_8), ByteArrayInputStream(ByteArray(0))),
         )
         assertEquals(2, code)
-        assertTrue(debugged.isNotEmpty())
-        assertTrue(debugged.none { it.endsWith("test_alice") }, "passing test must not open debugger: $debugged")
+        assertEquals(1, calls.size)
+        assertTrue(calls.single().isNotEmpty())
+        assertTrue(calls.single().none { it.endsWith("test_alice") }, "passing test must not appear as failed: $calls")
     }
 
     @Test

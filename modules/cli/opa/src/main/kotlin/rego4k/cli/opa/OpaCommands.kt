@@ -15,17 +15,17 @@ import rego4k.testing.TestResult
 
 /**
  * The commands of `opa` that rego4k shares with OPA, with the engine [rego]: `eval`, `check`, `fmt`, `parse`, `test` and
- * `build`. Give [rego] the builtins that the policies need, for example OPA's builtins. If [debugTest] is given,
- * `test --debug` calls it for each failing or errored test.
+ * `build`. Give [rego] the builtins that the policies need, for example OPA's builtins. If [debugTests] is given,
+ * `test --debug` calls it once after the suite finishes when any test fails or errors.
  */
-fun opaCommands(rego: Rego, debugTest: ((Rego, Bundle, TestResult) -> Unit)? = null): List<Command> {
+fun opaCommands(rego: Rego, debugTests: ((Rego, Bundle, List<TestResult>) -> Unit)? = null): List<Command> {
     val toolchain = Toolchain.embedded(rego)
     return listOf(
         EvalCommand(rego),
         CheckCommand(rego, toolchain),
         FmtCommand(toolchain),
         ParseCommand(toolchain),
-        TestCommand(rego, debugTest),
+        TestCommand(rego, debugTests),
         BuildCommand(rego, toolchain),
     )
 }
