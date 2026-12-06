@@ -50,8 +50,9 @@ import rego4k.debugger.tools.DebuggerTool
                 with(components) { styles() }
             },
             content = {
+                val initialViews = if (state.replayed != null) views(state).map { (part, key) -> part.name.lowercase() to key }.toMap() else state.signals.views
                 div(classes = SIGNALS) {
-                    attributes["data-signals"] = writeSignals(state.signals.copy(open = model.open))
+                    attributes["data-signals"] = writeSignals(state.signals.copy(views = initialViews, open = model.open))
                     unsafe { +element(model) }
                     requestFailure()
                 }
