@@ -60,6 +60,20 @@ import rego4k.optins.Rego4kVolatile
     }
 
     /**
+     * Starts a replay and pauses at the failing step in a policy file when the query fails (see [Replay.failureStep]).
+     * If the query produces a value with no error, pauses at the first step in a policy file as [Command.START] does.
+     */
+    fun startAtFailure(signals: Signals): PageState {
+        val started = command(signals, Command.START)
+        val replayed = started.replayed ?: return started
+        val recorded = started.signals.recorded ?: return started
+        val modules = started.signals.files.filter { it.isModule }
+        val query = rego.compile(modules.associate { RegoFileName(it.name) to RegoFile(it.text) }).prepare(started.signals.query)
+        val failureStep = Replay(query, replayed.input, replayed.data, recorded, started.signals.breakpoints).failureStep()
+        return if (failureStep != null && failureStep >= 1) step(started.signals, failureStep) else started
+    }
+
+    /**
      * Replays the query of the [saved] signals to the step of the [command]. If [follow], the page focuses the file of
      * the step. While the page edits, only a start has an effect.
      */

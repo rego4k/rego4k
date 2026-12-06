@@ -50,6 +50,44 @@ class Replay(
         return if (command == Command.START && snapshot.status != Status.PAUSED) replay(1, Command.SHOW) else snapshot
     }
 
+    /**
+     * The step of the last failure or error in a policy file, or null if the query finishes with a solution and no
+     * error. Used to open a failed test paused where it failed, so the user sees its locals and call stack at once.
+     */
+    fun failureStep(): Int? {
+        var step = 0
+        var lastFailInFile: Int? = null
+        var lastErrorInFile: Int? = null
+        var lastStepInFile: Int? = null
+        val tracer = { event: TraceEvent ->
+            step++
+            if (step > MAX_STEPS) throw TooManySteps()
+            val inFile = !event.location?.file.isNullOrEmpty()
+            if (inFile) {
+                lastStepInFile = step
+                when {
+                    event is TraceEvent.Error -> lastErrorInFile = step
+                    event is TraceEvent.Step && event.op == Op.FAIL -> lastFailInFile = step
+                }
+            }
+        }
+        return try {
+            query.result(
+                input, data, timestamp = recorded.time, localZone = recorded.localZone, runtime = recorded.runtime,
+                tracer = tracer, impureCalls = recorded.impureCalls(),
+            )
+            when {
+                lastErrorInFile != null -> lastErrorInFile
+                recorded.lastSolution == null -> lastFailInFile
+                else -> null
+            }
+        } catch (_: RegoException) {
+            lastErrorInFile ?: lastStepInFile
+        } catch (_: TooManySteps) {
+            lastErrorInFile ?: lastFailInFile ?: lastStepInFile
+        }
+    }
+
     /** Evaluates the query until [pausesAt] is true for a step, or to the end, and gives the snapshot there. */
     private fun replay(current: Int, command: Command): Snapshot {
         val recording = Recording(input, data)

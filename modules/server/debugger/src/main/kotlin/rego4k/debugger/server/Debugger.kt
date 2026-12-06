@@ -212,6 +212,13 @@ class Debugger(
     fun started(signals: Signals): Response =
         Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(requests.command(signals, Command.START)))
 
+    /**
+     * The page with a replay already started on [signals], paused at the failing step in a policy file when the query
+     * fails, or at the first step in a policy file when the query produces a value.
+     */
+    fun startedAtFailure(signals: Signals): Response =
+        Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(requests.startAtFailure(signals)))
+
     /** The response of the action [act] on the signals of the [request]. */
     private fun act(request: Request, act: (Signals) -> PageState): Response {
         val before = signals(request)

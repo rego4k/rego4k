@@ -183,6 +183,32 @@ class DebuggerTest {
         assertEquals("9a79a02152dcb1fed31a8bb5352bc807fdf29f7ceb2e2c02732c9f9730ea5f93", digest.joinToString("") { "%02x".format(it) })
     }
 
+    @Test
+    fun `startedAtFailure pauses at the failing expression in a policy file and falls back to start for a valued rule`() {
+        val failingPolicy = SourceFile(
+            "authz_test.rego",
+            """
+            package authz_test
+
+            test_denied if {
+                "root" in data.roles
+            }
+
+            test_false := false
+            """.trimIndent(),
+        )
+        val dataFile = SourceFile(SourceFile.DATA_FILE, """{"roles": ["admin"]}""")
+
+        val failedHtml = debugger.startedAtFailure(Signals.of(listOf(failingPolicy, dataFile), "data.authz_test.test_denied", "")).bodyString()
+        assertTrue(failedHtml.contains("Paused at step")) { failedHtml }
+        assertTrue(failedHtml.contains("Fail")) { failedHtml }
+        assertTrue(failedHtml.contains("data.roles")) { failedHtml }
+
+        val valuedHtml = debugger.startedAtFailure(Signals.of(listOf(failingPolicy, dataFile), "data.authz_test.test_false", "")).bodyString()
+        assertTrue(valuedHtml.contains("Paused at step")) { valuedHtml }
+        assertTrue(valuedHtml.contains("Enter data.authz_test.test_false")) { valuedHtml }
+    }
+
     /** Posts the [signals] to the action at [path], and returns the signals and the HTML of the response. */
     private fun post(path: String, signals: Signals): Pair<Signals, String> {
         val response: Response = debugger(Request(POST, path).body(writeSignals(signals)))
