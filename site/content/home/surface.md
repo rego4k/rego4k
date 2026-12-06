@@ -1,10 +1,9 @@
-A **CVE** in any of the **84 Go modules** in `opa` will trigger an alert in supply chain scanning.
-
-This creates toil in a highly regulated or security-conscious environment, whether the CVEs represent real security
+`opa` compiles in **84 Go modules** and the **Go standard library**. Any CVE in these dependencies will trigger an alert 
+against the `opa` binary in supply chain scanning. This creates noise and toil, whether the CVEs represent real security 
 risks in OPA or not.
 
-The `opa` binary compiles in the **Go standard library**, which has had >100 CVEs since 2022. Each one flags
-any `opa` binary built with an affected Go version, until OPA releases a new build.
+The **Go standard library**, has had >100 CVEs since 2022. Each one flags any `opa` binary built with an affected Go 
+version, until OPA releases a new build.
 
 This isn't a question of whether Kotlin/JVM or Go is more secure. A JVM application has no choice but to respond to CVEs
 in the JRE you have chosen. Go and the OPA dependencies are an _additional_ surface for CVEs. 
