@@ -1,6 +1,7 @@
 package rego4k.cli.opa
 
 import rego4k.Rego
+import rego4k.bundles.Bundle
 import rego4k.cli.Command
 import rego4k.cli.opa.builds.BuildCommand
 import rego4k.cli.opa.check.CheckCommand
@@ -10,19 +11,21 @@ import rego4k.cli.opa.parse.ParseCommand
 import rego4k.cli.opa.test.TestCommand
 import rego4k.opa.Toolchain
 import rego4k.opa.embedded.embedded
+import rego4k.testing.TestResult
 
 /**
  * The commands of `opa` that rego4k shares with OPA, with the engine [rego]: `eval`, `check`, `fmt`, `parse`, `test` and
- * `build`. Give [rego] the builtins that the policies need, for example OPA's builtins.
+ * `build`. Give [rego] the builtins that the policies need, for example OPA's builtins. If [debugTest] is given,
+ * `test --debug` calls it for each failing or errored test.
  */
-fun opaCommands(rego: Rego): List<Command> {
+fun opaCommands(rego: Rego, debugTest: ((Rego, Bundle, TestResult) -> Unit)? = null): List<Command> {
     val toolchain = Toolchain.embedded(rego)
     return listOf(
         EvalCommand(rego),
         CheckCommand(rego, toolchain),
         FmtCommand(toolchain),
         ParseCommand(toolchain),
-        TestCommand(rego),
+        TestCommand(rego, debugTest),
         BuildCommand(rego, toolchain),
     )
 }

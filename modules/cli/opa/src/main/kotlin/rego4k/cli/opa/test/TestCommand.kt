@@ -1,6 +1,7 @@
 package rego4k.cli.opa.test
 
 import rego4k.Rego
+import rego4k.bundles.Bundle
 import rego4k.bundles.errors.BundleException
 import rego4k.cli.Command
 import rego4k.cli.Console
@@ -29,7 +30,10 @@ import kotlin.io.path.exists
  *
  * With `-b`, the path is one bundle: a directory or a `.tar.gz` file. rego4k reads one bundle only.
  */
-class TestCommand(private val rego: Rego) : Command {
+class TestCommand(
+    private val rego: Rego,
+    private val debug: ((Rego, Bundle, TestResult) -> Unit)? = null,
+) : Command {
     override val name = "test"
     override val arguments = "<path> [path [...]]"
     override val flags = Flags(
@@ -38,6 +42,7 @@ class TestCommand(private val rego: Rego) : Command {
             Flag("bundle", 'b', FlagType.Bool),
             Flag("run", 'r', FlagType.Text),
             Flag("parallel", 'p', FlagType.Int),
+            Flag("debug", null, FlagType.Bool, help = "open the time-travelling debugger for each failing test"),
             Flag("exit-zero-on-skipped", 'z', FlagType.Bool),
             Flag("strict-builtin-errors", null, FlagType.Bool),
             Flag("fail-on-empty", null, FlagType.Bool),
@@ -59,11 +64,14 @@ class TestCommand(private val rego: Rego) : Command {
             console.err.println(if (bundle) "unable to load bundle $missing: ${error.text}" else error.text)
             return 1
         }
+        val debugFlag = line.bool("debug")
+        if (debugFlag && debug == null) throw UsageException("not supported by rego4k: --debug")
         val verbose = line.bool("verbose")
         val parallel = line.int("parallel")?.takeIf { it > 0 } ?: Runtime.getRuntime().availableProcessors()
-        val results = try {
+        val (loaded, results) = try {
             val runner = TestRunner(rego, line.text("run")?.let(::Regex), line.bool("strict-builtin-errors"), traced = verbose, parallel = parallel)
-            runner.run(if (bundle) PolicyFiles.bundle(paths.single()) else PolicyFiles.read(*paths.toTypedArray()))
+            val loaded = if (bundle) PolicyFiles.bundle(paths.single()) else PolicyFiles.read(*paths.toTypedArray())
+            loaded to runner.run(loaded)
         } catch (e: RegoException) {
             console.err.println(if (e.code == RegoException.PARSE) e.report.replaceFirst(" occurred", " occurred during loading") else e.report)
             return 1
@@ -72,6 +80,9 @@ class TestCommand(private val rego: Rego) : Command {
             return 1
         }
         console.out.print(PrettyReport.text(results, verbose))
+        if (debugFlag && debug != null) {
+            results.filter { it.outcome == Outcome.FAIL || it.outcome == Outcome.ERROR }.forEach { debug(rego, loaded, it) }
+        }
         if (results.isEmpty() && line.bool("fail-on-empty")) {
             console.err.println("no tests were run")
             return 1

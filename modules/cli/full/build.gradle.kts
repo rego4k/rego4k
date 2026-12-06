@@ -8,6 +8,7 @@ dependencies {
     implementation(project(":cli-decision-signing"))
     implementation(project(":cli-shaking"))
     implementation(project(":cli-server"))
+    implementation(project(":server-debugger"))
     implementation(project(":builtins-stdlib"))
     implementation(project(":builtins-re2"))
 }

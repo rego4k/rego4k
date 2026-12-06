@@ -37,7 +37,7 @@ See [`rego4k-cli-full`](../full/README.md) for the jar and its start script. An 
 | `check <path>...` | `-b`, `-f` (`pretty`, `json`) |
 | `fmt [path...]` | `-w`, `-l`, `-d` (`--diff`), `--fail` |
 | `parse <path>` | `-f` (`pretty`, `json`), `--json-include` (`locations`, `comments`, and `-` before an option to exclude it) |
-| `test <path>...` | `-v`, `-b`, `-r` (`--run`), `-p` (`--parallel`), `-z`, `--strict-builtin-errors`, `--fail-on-empty` |
+| `test <path>...` | `-v`, `-b`, `-r` (`--run`), `-p` (`--parallel`), `--debug` (rego4k extension: opens the time-travelling debugger on failing tests), `-z`, `--strict-builtin-errors`, `--fail-on-empty` |
 | `build <path>...` | `-b`, `-o`, `-r` (`--revision`) |
 
 A flag has the forms of OPA's flags: `--format json`, `--format=json`, `-f json`, `-fjson` and `-f=json`. A bool flag

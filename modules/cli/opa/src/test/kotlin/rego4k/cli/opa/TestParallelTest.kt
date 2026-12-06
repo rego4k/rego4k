@@ -52,5 +52,28 @@ class TestParallelTest {
         assertEquals(0, code)
         assertEquals("", err)
         assertTrue("  -p, --parallel int" in out, out)
+        assertTrue("      --debug" in out, out)
+    }
+
+    @Test
+    fun `debug invokes the debugger callback only for failing tests`() {
+        val debugged = ArrayList<String>()
+        val debugCli = Cli(opaCommands(Rego(Builtins.stdlib(Re2Engine)), debugTest = { _, _, result -> debugged += result.fullName }))
+        val out = ByteArrayOutputStream()
+        val err = ByteArrayOutputStream()
+        val code = debugCli.run(
+            listOf("test", "--debug", "src/test/kotlin/rego4k/cli/opa/files/tests/outcomes"),
+            Console(PrintStream(out, true, Charsets.UTF_8), PrintStream(err, true, Charsets.UTF_8), ByteArrayInputStream(ByteArray(0))),
+        )
+        assertEquals(2, code)
+        assertTrue(debugged.isNotEmpty())
+        assertTrue(debugged.none { it.endsWith("test_alice") }, "passing test must not open debugger: $debugged")
+    }
+
+    @Test
+    fun `debug fails with unsupported error when no debugger callback is wired`() {
+        val (code, _, err) = run("test", "--debug", policies)
+        assertEquals(1, code)
+        assertTrue("not supported by rego4k: --debug" in err, err)
     }
 }
