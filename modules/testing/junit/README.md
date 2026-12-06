@@ -8,6 +8,21 @@ test with the tests of the application. It offers two ways to run them:
   reports each test's real duration, and supports single-rule selection.
 - `RegoTests.junit`: JUnit 5 dynamic tests for a `@TestFactory`.
 
+## Which one to use
+
+Use `RegoTestEngine` (`RegoTestSuite`) for standalone Rego suites when you want:
+- Real per-test durations in Gradle, Maven and your IDE.
+- Single-rule selection, so re-running one failed test evaluates only that rule.
+- Minimal boilerplate with no `@TestFactory` method.
+
+Use `RegoTests.junit` (`@TestFactory`) when you need:
+- JUnit Jupiter annotations or extensions, such as `@TempDir`, `@Tag`, `@Disabled`, `@BeforeAll`, `@ExtendWith`, Spring
+  Boot test contexts or Testcontainers.
+- More than one bundle or engine setup inside a single test class, for example wrapping several bundles in
+  `dynamicContainer`.
+- A custom `TestRunner` implementation instead of `RegoTestRunner`.
+- IDE gutter run buttons on individual methods out of the box.
+
 ## Contents
 
 ### JUnit Platform `TestEngine`
