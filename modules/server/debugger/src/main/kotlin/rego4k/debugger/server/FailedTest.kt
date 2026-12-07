@@ -11,7 +11,7 @@ import rego4k.testing.TestResult
  * [reason] is a one-line hint of why the rule failed: the error message, the failing test case names, or the last
  * failing expression and its location. [output] holds the trimmed `print` output of the test, if any.
  */
-data class FailedTest(
+data class FailedTest @JvmOverloads constructor(
     val fullName: String,
     val pkg: String,
     val name: String,
@@ -40,6 +40,8 @@ data class FailedTest(
 
     companion object {
         /** Creates a [FailedTest] for a single query with no [TestResult], as in [DebugSession.start]. */
+        @JvmStatic
+        @JvmOverloads
         fun forQuery(title: String, query: String, file: String? = null): FailedTest = FailedTest(
             fullName = query,
             pkg = query.substringBeforeLast('.', ""),
@@ -51,6 +53,7 @@ data class FailedTest(
         )
 
         /** Builds a [FailedTest] from a [TestResult], extracting a one-line failure hint from its error, cases or trace. */
+        @JvmStatic
         fun from(result: TestResult): FailedTest = FailedTest(
             fullName = result.fullName,
             pkg = result.pkg,

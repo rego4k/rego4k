@@ -30,7 +30,7 @@ import kotlin.io.path.exists
  *
  * With `-b`, the path is one bundle: a directory or a `.tar.gz` file. rego4k reads one bundle only.
  */
-class TestCommand(
+class TestCommand @JvmOverloads constructor(
     private val rego: Rego,
     private val debug: ((Rego, Bundle, List<TestResult>) -> Unit)? = null,
 ) : Command {

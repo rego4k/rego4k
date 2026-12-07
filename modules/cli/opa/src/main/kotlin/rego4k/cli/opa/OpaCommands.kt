@@ -18,6 +18,7 @@ import rego4k.testing.TestResult
  * `build`. Give [rego] the builtins that the policies need, for example OPA's builtins. If [debugTests] is given,
  * `test --debug` calls it once after the suite finishes when any test fails or errors.
  */
+@JvmOverloads
 fun opaCommands(rego: Rego, debugTests: ((Rego, Bundle, List<TestResult>) -> Unit)? = null): List<Command> {
     val toolchain = Toolchain.embedded(rego)
     return listOf(

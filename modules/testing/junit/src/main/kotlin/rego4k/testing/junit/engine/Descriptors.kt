@@ -15,7 +15,7 @@ import rego4k.testing.rules.TestRules
 import java.io.File
 
 /** The container of one [RegoTestSuite] class, with its parsed [rules] or the [error] of discovery. */
-class SuiteDescriptor(
+class SuiteDescriptor @JvmOverloads constructor(
     uniqueId: UniqueId,
     suiteClass: Class<out RegoTestSuite>,
     val suite: RegoTestSuite? = null,

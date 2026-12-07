@@ -58,6 +58,8 @@ class DebugSession(
 
     companion object {
         /** Starts a single-test debugger session on a free localhost port for [query] over [files]. */
+        @JvmStatic
+        @JvmOverloads
         fun start(
             rego: Rego,
             files: List<SourceFile>,
@@ -79,6 +81,8 @@ class DebugSession(
          * [summary] shows the full suite counts (failed, passed and skipped) in the top bar when non-null. If
          * [allowWaitForSuite] is true, the top bar also shows **Run rest of suite** (`POST /_wait_for_suite`).
          */
+        @JvmStatic
+        @JvmOverloads
         fun startSuite(
             rego: Rego,
             files: List<SourceFile>,
@@ -113,6 +117,8 @@ class DebugSession(
         }
 
         /** Starts a single-test [DebugSession], opens it in the browser, waits until the user continues, and stops the server. */
+        @JvmStatic
+        @JvmOverloads
         fun debug(
             rego: Rego,
             files: List<SourceFile>,
@@ -129,6 +135,8 @@ class DebugSession(
         }
 
         /** Starts a multi-failure [DebugSession], opens it in the browser, waits until the user continues, and stops the server. */
+        @JvmStatic
+        @JvmOverloads
         fun debugSuite(
             rego: Rego,
             files: List<SourceFile>,
@@ -144,6 +152,7 @@ class DebugSession(
         }
 
         /** Opens [uri] in the default desktop browser if supported. */
+        @JvmStatic
         fun browse(uri: URI) {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 runCatching { Desktop.getDesktop().browse(uri) }
