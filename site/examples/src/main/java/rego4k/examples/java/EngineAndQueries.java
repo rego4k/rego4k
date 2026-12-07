@@ -32,6 +32,7 @@ import java.util.List;
 /**
  * Demonstrates Java ergonomics for {@link Rego}, compilation, queries, caches, budgets, and errors.
  */
+@SuppressWarnings({"UnnecessaryLocalVariable", "NullableProblems"})
 public final class EngineAndQueries {
     private EngineAndQueries() {
     }
@@ -62,12 +63,14 @@ public final class EngineAndQueries {
         // example java-builder
         Builtins builtins = PureBuiltins.stdlib(Re2Engine.INSTANCE)
             .plus(ProvidedBuiltins.stdlib());
+
         Rego rego = Rego.builder(builtins)
             .clock(InstantSource.fixed(fixedTime))
             .localZone(ZoneId.of("Europe/London"))
             .cache(cache)
             .pure(true)
             .build();
+
         // example end
         return rego;
     }

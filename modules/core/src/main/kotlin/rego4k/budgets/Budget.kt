@@ -21,7 +21,10 @@ import kotlin.time.toKotlinDuration
  * val rego = Rego(Builtins.Pure.stdlib(Re2Engine), budget = Budget(time = 2.seconds, steps = 1_000_000))
  * ```
  */
-data class Budget(val time: Duration = Duration.INFINITE, val steps: Long = Long.MAX_VALUE) {
+data class Budget(
+    val time: Duration = Duration.INFINITE,
+    val steps: Long = Long.MAX_VALUE
+) {
     init {
         require(time.isPositive()) { "the time of a budget must be positive: $time" }
         require(steps > 0) { "the steps of a budget must be positive: $steps" }
