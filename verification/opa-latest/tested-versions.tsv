@@ -1,1 +1,2 @@
 version	date	baseline	tests	fuzz-gate	fuzz	differences	not-documented	stale
+v1.23.1	2026-12-09	v1.23.0	success	success	success	0	0	0
