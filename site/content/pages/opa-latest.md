@@ -10,11 +10,12 @@ The record is [verification/opa-latest/tested-versions.tsv](verification/opa-lat
 
 | Version | Date | Baseline | Tests | Fuzz gate | Fuzz run | Differences | Not documented | Stale |
 |---|---|---|---|---|---|---|---|---|
+| v1.23.2 | 2026-12-10 | v1.23.0 | success | success | success | 0 | 0 | 0 |
 | v1.23.1 | 2026-12-09 | v1.23.0 | success | success | success | 0 | 0 | 0 |
 
-## The differences of OPA v1.23.1
+## The differences of OPA v1.23.2
 
-OPA v1.23.1 has 0 differences from OPA v1.23.0. Differences that are not documented: 0. Documented differences that do not occur: 0. The workflow fails until each difference is fixed or documented, and each documented difference occurs.
+OPA v1.23.2 has 0 differences from OPA v1.23.0. Differences that are not documented: 0. Documented differences that do not occur: 0. The workflow fails until each difference is fixed or documented, and each documented difference occurs.
 
 For each difference that is not documented, do these steps:
 1. Run the command of the difference, with `OPA_BIN` set to the opa binary of the release.
@@ -24,13 +25,13 @@ For each difference that is not documented, do these steps:
 To get the opa binary of the release, run these commands. For a platform other than Linux on amd64, change `linux_amd64`.
 
 ```sh
-mkdir -p build/opa-v1.23.1 && cd build/opa-v1.23.1
-curl -fLO https://github.com/open-policy-agent/opa/releases/download/v1.23.1/opa_linux_amd64_static
-curl -fL https://github.com/open-policy-agent/opa/releases/download/v1.23.1/opa_linux_amd64_static.sha256 | sha256sum -c
+mkdir -p build/opa-v1.23.2 && cd build/opa-v1.23.2
+curl -fLO https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64_static
+curl -fL https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64_static.sha256 | sha256sum -c
 chmod +x opa_linux_amd64_static && export OPA_BIN=$PWD/opa_linux_amd64_static && cd -
 ```
 
-No difference occurs with OPA v1.23.1. You can update the pinned version. See [Update the pinned version of OPA](/verification/#update-the-pinned-version-of-opa).
+No difference occurs with OPA v1.23.2. You can update the pinned version. See [Update the pinned version of OPA](/verification/#update-the-pinned-version-of-opa).
 
 ## The fuzz run
 
