@@ -3,16 +3,19 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1025, of which **6 are not triaged**.
-- **Security advisories:** 5, of which **0 are not triaged**.
+- **Bug reports:** 1028, of which **9 are not triaged**.
+- **Security advisories:** 6, of which **1 are not triaged**.
 
 ## Security advisories
 
-None.
+- [GHSA-3286-9922-cjp3](https://github.com/open-policy-agent/opa/security/advisories/GHSA-3286-9922-cjp3) In-place mutation of interned empty set leaks across policies (critical, 2026-12-09)
 
 ## Bug reports
 
-- [#9728](https://github.com/open-policy-agent/opa/issues/9728) `opa fmt` changes policy semantics by removing parentheses in arithmetic expressions (open)
+- [#9749](https://github.com/open-policy-agent/opa/issues/9749) net.cidr_merge panics on merged IPv6 ranges in ::/8, such as ::1/128 listed twice (open)
+- [#9747](https://github.com/open-policy-agent/opa/issues/9747) io.jwt.decode panics on a token with a non-string cty header (open)
+- [#9746](https://github.com/open-policy-agent/opa/issues/9746) io.jwt.decode_verify is undefined for malformed tokens; deny-style JWT checks are skipped (open)
+- [#9728](https://github.com/open-policy-agent/opa/issues/9728) `opa fmt` changes policy semantics by removing parentheses in arithmetic expressions (closed)
 - [#9724](https://github.com/open-policy-agent/opa/issues/9724) test: Using refs in test names has all tests fail (open; usability)
 - [#9720](https://github.com/open-policy-agent/opa/issues/9720) Compile API: an untranslatable reference not raised as fragment error (closed)
 - [#9710](https://github.com/open-policy-agent/opa/issues/9710) fmt: template strings can lose backslashes when formatting escaped braces (closed)
