@@ -3,7 +3,7 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1028, of which **9 are not triaged**.
+- **Bug reports:** 1030, of which **11 are not triaged**.
 - **Security advisories:** 6, of which **1 are not triaged**.
 
 ## Security advisories
@@ -12,8 +12,10 @@
 
 ## Bug reports
 
+- [#9761](https://github.com/open-policy-agent/opa/issues/9761) Queries can return undefined or wrong results while a delta bundle is being activated (closed)
+- [#9758](https://github.com/open-policy-agent/opa/issues/9758) opa fmt generates invalid Rego escapes for control characters (open)
 - [#9749](https://github.com/open-policy-agent/opa/issues/9749) net.cidr_merge panics on merged IPv6 ranges in ::/8, such as ::1/128 listed twice (open)
-- [#9747](https://github.com/open-policy-agent/opa/issues/9747) io.jwt.decode panics on a token with a non-string cty header (open)
+- [#9747](https://github.com/open-policy-agent/opa/issues/9747) io.jwt.decode panics on a token with a non-string cty header (closed)
 - [#9746](https://github.com/open-policy-agent/opa/issues/9746) io.jwt.decode_verify is undefined for malformed tokens; deny-style JWT checks are skipped (open)
 - [#9728](https://github.com/open-policy-agent/opa/issues/9728) `opa fmt` changes policy semantics by removing parentheses in arithmetic expressions (closed)
 - [#9724](https://github.com/open-policy-agent/opa/issues/9724) test: Using refs in test names has all tests fail (open; usability)
