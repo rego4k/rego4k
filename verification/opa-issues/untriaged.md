@@ -3,7 +3,7 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1030, of which **11 are not triaged**.
+- **Bug reports:** 1031, of which **12 are not triaged**.
 - **Security advisories:** 6, of which **1 are not triaged**.
 
 ## Security advisories
@@ -12,6 +12,7 @@
 
 ## Bug reports
 
+- [#9771](https://github.com/open-policy-agent/opa/issues/9771) Partial evaluation (-O 1 / -O 2) miscompiles `every` + `with`: `plugBody` omits `expr.With`, causing `rego_unsafe_var_error` (open)
 - [#9761](https://github.com/open-policy-agent/opa/issues/9761) Queries can return undefined or wrong results while a delta bundle is being activated (closed)
 - [#9758](https://github.com/open-policy-agent/opa/issues/9758) opa fmt generates invalid Rego escapes for control characters (open)
 - [#9749](https://github.com/open-policy-agent/opa/issues/9749) net.cidr_merge panics on merged IPv6 ranges in ::/8, such as ::1/128 listed twice (open)
