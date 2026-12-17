@@ -98,7 +98,10 @@ class SignedDecisions : Target<SigningCase> {
     private fun crash(case: SigningCase, e: Throwable) =
         PropertyBreak("CRASH", "CRASH | ${e.javaClass.simpleName}", "the verifier threw $e", "the verifier threw $e, not a DecisionException\n\n${case.text}")
 
-    private fun certificate(file: String) = File("src/main/kotlin/rego4k/fuzz/signing/certificates/$file").readText()
+    private fun certificate(file: String) = certificates.resolve(file).readText()
+
+    /** A caller gives the path if it runs the fuzzer from another module. */
+    private val certificates = File(System.getProperty("fuzz.signing.certificates", "src/main/kotlin/rego4k/fuzz/signing/certificates"))
 
     private companion object {
         /** The clock of the signer. The ES256 certificates of `certificates/` are valid from 2026 to 2036. */

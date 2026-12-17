@@ -51,6 +51,8 @@ configure<PitestPluginExtension> {
         "-Dopa.report=${layout.buildDirectory.file("opa-report.tsv").get().asFile}",
         "-Dfuzz.opa=${System.getenv("OPA_BIN") ?: rootProject.file(".bench-tools/opa").absolutePath}",
         "-Dfuzz.gate=${project(":fuzz").file("known-differences.txt").absolutePath}",
+        "-Dfuzz.signing.certificates=${project(":fuzz").file("src/main/kotlin/rego4k/fuzz/signing/certificates").absolutePath}",
+        "-Dbundle.test.examples=${project(":bundles-core").file("src/test/kotlin/rego4k/bundles/examples").absolutePath}",
     ))
 }
 tasks.named<PitestTask>("pitest") {

@@ -32,8 +32,8 @@ import rego4k.re2.Re2Engine
 class BundleTest {
     private val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml)
 
-    /** The example bundles. Gradle runs the tests in the directory of the module. */
-    private val examples = Path.of("src/test/kotlin/rego4k/bundles/examples")
+    /** PIT gives the path because it runs the tests from another module. */
+    private val examples = Path.of(System.getProperty("bundle.test.examples", "src/test/kotlin/rego4k/bundles/examples"))
     private fun bytes(bundle: Bundle) = ByteArrayOutputStream().also { bundle.write(it) }.toByteArray()
     private fun allowed(bundle: Bundle, user: String) =
         rego.compile(bundle.modules).eval("data.authz.allow", Obj.of("user" to Str(user)), bundle.data(rego))

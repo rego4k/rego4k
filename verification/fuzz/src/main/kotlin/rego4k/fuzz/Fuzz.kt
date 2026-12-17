@@ -57,6 +57,7 @@ fun fuzz(argv: Array<String>): Boolean {
         fuzzer.run(flags["seed"]?.toLong() ?: 1, indexes, records, print = case != null)
     }
     if (!continued) {
+        facts.write(directory)
         val section = FuzzSection(records, targets.map { it.name })
         val report = Report(flags["title"] ?: "Fuzz run", "complete", facts, FuzzSection.time(records), listOf(section))
         report.write(File(directory, "report.md"))

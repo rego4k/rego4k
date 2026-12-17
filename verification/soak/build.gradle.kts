@@ -52,6 +52,7 @@ tasks.register<JavaExec>("soak") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("rego4k.soak.SoakKt")
     maxHeapSize = "512m"
+    jvmArgs("-Dfuzz.signing.certificates=${project(":fuzz").file("src/main/kotlin/rego4k/fuzz/signing/certificates").absolutePath}")
     dependsOn(mutationTargets)
     // `project`, because in this block `findProperty` and `hasProperty` give the properties of the task.
     val flags = listOf("hours", "targets", "seconds", "mutate").mapNotNull { p -> project.findProperty(p)?.let { "--$p=$it" } } +
@@ -68,9 +69,12 @@ tasks.register<JavaExec>("recordReport") {
     description = "Adds the report of the run in -Prun=<directory> to verification/reports. See verification/reports/README.md"
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("rego4k.soak.RecordKt")
-    val run = providers.gradleProperty("run").map { file(it).absolutePath }
+    val run = providers.gradleProperty("run")
+    val repository = rootDir
+    workingDir = repository
+    val history = repository.resolve("verification/reports").absolutePath
     val flags = listOfNotNull(project.findProperty("title")?.let { "--title=$it" }, "--only-news".takeIf { project.hasProperty("onlyNews") })
-    argumentProviders.add(CommandLineArgumentProvider { listOf(run.get(), rootDir.resolve("verification/reports").absolutePath) + flags })
+    argumentProviders.add(CommandLineArgumentProvider { listOf(run.get(), history) + flags })
 }
 
 dependencies {

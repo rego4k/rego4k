@@ -8,4 +8,10 @@ package rego4k.caches.lru
  * - [entries]: the policies in the cache now.
  * - [bytes]: the estimated size of the policies in the cache now.
  */
-data class CacheStatistics(val hits: Long, val misses: Long, val evictions: Long, val entries: Int, val bytes: Long)
+data class CacheStatistics(
+    val hits: Long,
+    val misses: Long,
+    val evictions: Long,
+    val entries: Int,
+    val bytes: Long
+)
