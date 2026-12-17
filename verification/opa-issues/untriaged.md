@@ -3,15 +3,23 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1033, of which **14 are not triaged**.
-- **Security advisories:** 6, of which **1 are not triaged**.
+- **Bug reports:** 1034, of which **15 are not triaged**.
+- **Security advisories:** 13, of which **8 are not triaged**.
 
 ## Security advisories
 
 - [GHSA-3286-9922-cjp3](https://github.com/open-policy-agent/opa/security/advisories/GHSA-3286-9922-cjp3) In-place mutation of interned empty set leaks across policies (critical, 2026-12-09)
+- [GHSA-5g9p-48c5-fv9h](https://github.com/open-policy-agent/opa/security/advisories/GHSA-5g9p-48c5-fv9h) glob.match: rule indexer mismatch can skip rule bodies (medium, 2026-12-16)
+- [GHSA-7f3v-xhx9-r8wj](https://github.com/open-policy-agent/opa/security/advisories/GHSA-7f3v-xhx9-r8wj) Compiled Wasm policy with `json.is_valid` can cause Wasm VM heap-corruption (high, 2026-12-16)
+- [GHSA-3vxw-p2w9-mgrj](https://github.com/open-policy-agent/opa/security/advisories/GHSA-3vxw-p2w9-mgrj) Object lookups can miss keys when an object comprehension repeats a key (medium, 2026-12-16)
+- [GHSA-j899-53v3-qr3r](https://github.com/open-policy-agent/opa/security/advisories/GHSA-j899-53v3-qr3r) object.subset: repeated array elements can stand in for missing set elements (medium, 2026-12-16)
+- [GHSA-23v7-jj5x-3vqm](https://github.com/open-policy-agent/opa/security/advisories/GHSA-23v7-jj5x-3vqm) Optimized bundles with several entrypoints could evaluate the wrong negation (high, 2026-12-16)
+- [GHSA-vr2q-gvqr-8546](https://github.com/open-policy-agent/opa/security/advisories/GHSA-vr2q-gvqr-8546) OPA Policy API allows takeover of the authorization policy through `system` packages (high, 2026-12-16)
+- [GHSA-9fg8-2894-vcxm](https://github.com/open-policy-agent/opa/security/advisories/GHSA-9fg8-2894-vcxm) Partial evaluation and optimized builds drop authored defined-checks of variables when only used in negation (high, 2026-12-16)
 
 ## Bug reports
 
+- [#9807](https://github.com/open-policy-agent/opa/issues/9807) Type checker skips expressions in `not` blocks with `future.keywords.not` (open)
 - [#9790](https://github.com/open-policy-agent/opa/issues/9790) PE copy-propagation can move unintended refs into the scope of a `with` target (open; partial-eval)
 - [#9783](https://github.com/open-policy-agent/opa/issues/9783) wasm: `regex.match` aborts or hangs after more than 100 distinct patterns, because the regex cache frees a pattern that is still in use (closed)
 - [#9771](https://github.com/open-policy-agent/opa/issues/9771) Partial evaluation (-O 1 / -O 2) miscompiles `every` + `with`: `plugBody` omits `expr.With`, causing `rego_unsafe_var_error` (open)
