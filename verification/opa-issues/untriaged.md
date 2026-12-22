@@ -3,7 +3,7 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1034, of which **15 are not triaged**.
+- **Bug reports:** 1038, of which **19 are not triaged**.
 - **Security advisories:** 13, of which **8 are not triaged**.
 
 ## Security advisories
@@ -19,12 +19,16 @@
 
 ## Bug reports
 
+- [#9839](https://github.com/open-policy-agent/opa/issues/9839) compile: -O=2 inlining drops runtime eval_conflict_error for conflicting complete and partial-object rules (open)
+- [#9837](https://github.com/open-policy-agent/opa/issues/9837) Regression in OPA 1.24.0-dev: negated calls fail on missing fields (open)
+- [#9830](https://github.com/open-policy-agent/opa/issues/9830) Regression in v1.23.0: zero-argument call with with silently fails (closed)
+- [#9827](https://github.com/open-policy-agent/opa/issues/9827) Bug: Leakage of FD. (open)
 - [#9807](https://github.com/open-policy-agent/opa/issues/9807) Type checker skips expressions in `not` blocks with `future.keywords.not` (open)
 - [#9790](https://github.com/open-policy-agent/opa/issues/9790) PE copy-propagation can move unintended refs into the scope of a `with` target (open; partial-eval)
 - [#9783](https://github.com/open-policy-agent/opa/issues/9783) wasm: `regex.match` aborts or hangs after more than 100 distinct patterns, because the regex cache frees a pattern that is still in use (closed)
 - [#9771](https://github.com/open-policy-agent/opa/issues/9771) Partial evaluation (-O 1 / -O 2) miscompiles `every` + `with`: `plugBody` omits `expr.With`, causing `rego_unsafe_var_error` (open)
 - [#9761](https://github.com/open-policy-agent/opa/issues/9761) Queries can return undefined or wrong results while a delta bundle is being activated (closed)
-- [#9758](https://github.com/open-policy-agent/opa/issues/9758) opa fmt generates invalid Rego escapes for control characters (open)
+- [#9758](https://github.com/open-policy-agent/opa/issues/9758) opa fmt generates invalid Rego escapes for control characters (closed)
 - [#9749](https://github.com/open-policy-agent/opa/issues/9749) net.cidr_merge panics on merged IPv6 ranges in ::/8, such as ::1/128 listed twice (closed)
 - [#9747](https://github.com/open-policy-agent/opa/issues/9747) io.jwt.decode panics on a token with a non-string cty header (closed)
 - [#9746](https://github.com/open-policy-agent/opa/issues/9746) io.jwt.decode_verify is undefined for malformed tokens; deny-style JWT checks are skipped (open)
@@ -33,4 +37,4 @@
 - [#9720](https://github.com/open-policy-agent/opa/issues/9720) Compile API: an untranslatable reference not raised as fragment error (closed)
 - [#9710](https://github.com/open-policy-agent/opa/issues/9710) fmt: template strings can lose backslashes when formatting escaped braces (closed)
 - [#9706](https://github.com/open-policy-agent/opa/issues/9706) ast: `import rego.v2` relatively expensive (closed; performance)
-- [#9693](https://github.com/open-policy-agent/opa/issues/9693) bundle: delta bundle upsert with empty/root patch path panics in applyPatches (slice bounds out of range \[:-1\]) (open)
+- [#9693](https://github.com/open-policy-agent/opa/issues/9693) bundle: delta bundle upsert with empty/root patch path panics in applyPatches (slice bounds out of range \[:-1\]) (closed)
