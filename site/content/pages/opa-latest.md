@@ -10,13 +10,13 @@ The record is [verification/opa-latest/tested-versions.tsv](verification/opa-lat
 
 | Version | Date | Baseline | Tests | Fuzz gate | Fuzz run | Differences | Not documented | Stale |
 |---|---|---|---|---|---|---|---|---|
-| v1.23.3 | 2026-12-24 | v1.23.0 | failure | success | failure | 72 | 72 | 0 |
+| v1.23.3 | 2026-12-25 | v1.23.0 | failure | success | success | 71 | 71 | 0 |
 | v1.23.2 | 2026-12-10 | v1.23.0 | success | success | success | 0 | 0 | 0 |
 | v1.23.1 | 2026-12-09 | v1.23.0 | success | success | success | 0 | 0 | 0 |
 
 ## The differences of OPA v1.23.3
 
-OPA v1.23.3 has 72 differences from OPA v1.23.0. Differences that are not documented: 72. Documented differences that do not occur: 0. The workflow fails until each difference is fixed or documented, and each documented difference occurs.
+OPA v1.23.3 has 71 differences from OPA v1.23.0. Differences that are not documented: 71. Documented differences that do not occur: 0. The workflow fails until each difference is fixed or documented, and each documented difference occurs.
 
 For each difference that is not documented, do these steps:
 1. Run the command of the difference, with `OPA_BIN` set to the opa binary of the release.
@@ -31,10 +31,6 @@ curl -fLO https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa
 curl -fL https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static.sha256 | sha256sum -c
 chmod +x opa_linux_amd64_static && export OPA_BIN=$PWD/opa_linux_amd64_static && cd -
 ```
-
-### `step:fuzz`
-
-**Not documented.** The step `fuzz` fails, but no test and no case fails. For example, the code does not compile. See the log of the step in the run of the workflow `opa-latest`.
 
 ### `conformance:subset/test-subset.yaml#subset/array and set duplicate elements`
 
