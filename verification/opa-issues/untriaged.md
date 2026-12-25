@@ -3,7 +3,7 @@
 `verification/opa-issues/issues.py` writes this page. Do not change it by hand. See
 [the README](README.md) for how to triage an issue.
 
-- **Bug reports:** 1038, of which **19 are not triaged**.
+- **Bug reports:** 1039, of which **20 are not triaged**.
 - **Security advisories:** 13, of which **8 are not triaged**.
 
 ## Security advisories
@@ -19,6 +19,7 @@
 
 ## Bug reports
 
+- [#9852](https://github.com/open-policy-agent/opa/issues/9852) opa fmt replaces the rule head when a second body has a comment in it (open)
 - [#9839](https://github.com/open-policy-agent/opa/issues/9839) compile: -O=2 inlining drops runtime eval_conflict_error for conflicting complete and partial-object rules (open)
 - [#9837](https://github.com/open-policy-agent/opa/issues/9837) Regression in OPA 1.24.0-dev: negated calls fail on missing fields (open)
 - [#9830](https://github.com/open-policy-agent/opa/issues/9830) Regression in v1.23.0: zero-argument call with with silently fails (closed)
